@@ -1,0 +1,14 @@
+ilyvion's Laboratory is a library/framework mod for use by my other mods to avoid code duplication across my mods. Anyone is free to make use of this as a dependency, but I don't want to promise that things won't break for third parties, so depend on it at your own risk. I'll do my utmost to prevent breakage, though, so there's a very low (but still non-zero) chance you'll be screwed as a third-party mod creator.
+
+[h1]Version support[/h1]
+
+This mod supports RimWorld 1.6, 1.5, 1.4 and 1.3
+
+[h1]Source code[/h1]
+
+Source code can be found on [url=https://github.com/ilyvion/ilyvion-laboratory/]GitHub[/url]. Report any bugs or feature suggestions/requests on the [url=https://github.com/ilyvion/ilyvion-laboratory/issues]issue tracker[/url].
+
+[h1]Like my work?[/h1]
+[url=https://ko-fi.com/ilyvion][img]https://alexanderschroeder.net/files/steam/kofi_brandasset/support_me_on_kofi_beige.png[/img][/url]
+
+Feel free to [url=https://discord.gg/J9Q78avHgM]join my Discord server[/url] if you want to talk to me (and other members) about my projects, or just to hang out, I guess. :)
