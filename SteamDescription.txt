@@ -1,8 +1,6 @@
 ilyvion's Laboratory is a library/framework mod for use by my other mods to avoid code duplication across my mods. Anyone is free to make use of this as a dependency, but I don't want to promise that things won't break for third parties, so depend on it at your own risk. I'll do my utmost to prevent breakage, though, so there's a very low (but still non-zero) chance you'll be screwed as a third-party mod creator.
 
-[h1]Version support[/h1]
-
-This mod supports RimWorld 1.6, 1.5, 1.4 and 1.3
+For players: you only need this mod because another mod you use depends on it. It doesn't change the game on its own, apart from a main-menu popup announcing updates to the mods that use it (which can be turned off in this mod's settings) and a warning popup when an installed mod is older than another mod requires.
 
 [h1]Source code[/h1]
 

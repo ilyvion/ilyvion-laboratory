@@ -6,6 +6,8 @@
 
 ilyvion's Laboratory is a library/framework mod for use by my other mods to avoid code duplication across my mods. Anyone is free to make use of this as a dependency, but I don't want to promise that things won't break for third parties, so depend on it at your own risk. I'll do my utmost to prevent breakage, though, so there's a very low (but still non-zero) chance you'll be screwed.
 
+For players: you only need this mod because another mod you use depends on it. It doesn't change the game on its own, apart from a main-menu popup announcing updates to the mods that use it (which can be turned off in this mod's settings) and a warning popup when an installed mod is older than another mod requires.
+
 Just to be perfectly clear: **_I take no responsibility whatsoever if your mod blows up due to me making a change to this mod — depend on it at your own risk and don't @ me if something breaks for you!_**
 
 ## Building from source
