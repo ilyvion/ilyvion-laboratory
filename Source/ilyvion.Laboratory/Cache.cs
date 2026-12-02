@@ -7,13 +7,44 @@ using ilyvion.Laboratory.Coroutines;
 namespace ilyvion.Laboratory;
 
 /// <summary>
-/// Indirection point for the current game tick, used by <see cref="CachedValue{T}"/> and
-/// <see cref="MultiTickCachedValue{T}"/> instead of calling <see cref="TickManager.TicksGame"/>
-/// directly so tests can substitute a controllable clock.
+/// Indirection point for the current game and its tick, used by <see cref="CachedValue{T}"/> and
+/// <see cref="MultiTickCachedValue{T}"/> instead of <see cref="Current.Game"/> and
+/// <see cref="TickManager.TicksGame"/> so tests can substitute a controllable clock.
 /// </summary>
 internal static class CacheClock
 {
     internal static Func<int> CurrentTick { get; set; } = () => Find.TickManager.TicksGame;
+
+    internal static Func<object?> CurrentGame { get; set; } = () => Current.Game;
+
+    // Weak, so that a game that has been left can be garbage collected.
+    private static System.WeakReference<object>? lastSeenGame;
+    private static int lastGameId;
+
+    /// <summary>
+    /// A number identifying the current game. Ticks are only comparable when they were read under
+    /// the same id.
+    /// </summary>
+    /// <returns>the id of the current game, or 0 if there is none</returns>
+    internal static int GetCurrentGameId()
+    {
+        var game = CurrentGame();
+        if (game == null)
+        {
+            return 0;
+        }
+
+        if (
+            lastSeenGame == null
+            || !lastSeenGame.TryGetTarget(out var lastGame)
+            || !ReferenceEquals(lastGame, game)
+        )
+        {
+            lastGameId++;
+            lastSeenGame = new(game);
+        }
+        return lastGameId;
+    }
 
     // Null when there is no tick manager yet (e.g. a value constructed at the main menu).
     internal static int? TryGetCurrentTick()
@@ -29,6 +60,8 @@ internal static class CacheClock
     }
 
     internal static void ResetCurrentTick() => CurrentTick = () => Find.TickManager.TicksGame;
+
+    internal static void ResetCurrentGame() => CurrentGame = () => Current.Game;
 }
 
 public class CachedValues<TKey, TValue>(int updateInterval = 250)
@@ -96,12 +129,19 @@ public class CachedValues<TKey, TValue>(int updateInterval = 250)
     }
 }
 
+/// <summary>
+/// A value that stays fresh for a number of ticks after it was last updated. A value from another
+/// game is always stale, so an instance can be kept across games.
+/// </summary>
 public class CachedValue<T>
 {
     private readonly int _updateInterval;
     private readonly Func<T>? _updater;
     private T? _cached;
     private int? _lastUpdateTick;
+
+    // The game _lastUpdateTick belongs to.
+    private int _gameId;
 
     [Obsolete(
         "Whether the initial value starts out fresh or stale is easy to get wrong. Use the "
@@ -126,6 +166,7 @@ public class CachedValue<T>
         _updateInterval = updateInterval;
         _cached = initial;
         _lastUpdateTick = updated ? CacheClock.TryGetCurrentTick() : null;
+        _gameId = CacheClock.GetCurrentGameId();
     }
 
     public CachedValue(Func<T>? updater, int updateInterval = 250)
@@ -146,6 +187,7 @@ public class CachedValue<T>
     {
         if (
             _lastUpdateTick.HasValue
+            && _gameId == CacheClock.GetCurrentGameId()
             && CacheClock.CurrentTick() - _lastUpdateTick.Value <= _updateInterval
         )
         {
@@ -168,6 +210,7 @@ public class CachedValue<T>
     {
         _cached = value;
         _lastUpdateTick = CacheClock.CurrentTick();
+        _gameId = CacheClock.GetCurrentGameId();
         return _cached;
     }
 
@@ -181,6 +224,11 @@ public class CachedValue<T>
     public void Invalidate() => _lastUpdateTick = null;
 }
 
+/// <summary>
+/// A value that is updated by a coroutine, at most once per update interval unless forced. An
+/// instance can be kept across games: the first update requested in another game is always started,
+/// and <see cref="Value"/> keeps the previous game's value until that update has finished.
+/// </summary>
 public class MultiTickCachedValue<T>(
     T initial,
     Func<AnyBoxed<T?>, IEnumerable<IResumeCondition>> updaterCoroutine,
@@ -195,12 +243,25 @@ public class MultiTickCachedValue<T>(
     private int _lastUpdateTick = -1;
     private CoroutineHandle? _updaterCoroutineHandle;
 
+    // The game _lastUpdateTick and _updaterCoroutineHandle belong to.
+    private int _gameId;
+
     [Obsolete(
         "This overload will be made private in a future version. Use the parameterless "
             + "DoUpdateIfNeeded() or ForceUpdate() instead."
     )]
     public CoroutineHandle? DoUpdateIfNeeded(bool force = false)
     {
+        var gameId = CacheClock.GetCurrentGameId();
+        if (_gameId != gameId)
+        {
+            // An update left unfinished in another game never completes, since that game's
+            // coroutines no longer run.
+            _gameId = gameId;
+            _updaterCoroutineHandle = null;
+            _lastUpdateTick = -1;
+        }
+
         // A cancelled update is completed too, even when it never got to run.
         if (_updaterCoroutineHandle is null or { IsCompleted: true })
         {

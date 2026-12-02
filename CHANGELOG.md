@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When a coroutine's finished or failed callback throws, other coroutines keep running, the callback is no longer called again every tick, and coroutines waiting for that coroutine resume. The exception is logged as an error. RunImmediatelyToCompletion and RunCoroutineImmediatelyToCompletion no longer throw it, but include it in 'exceptions'.
 - Cancelling a MultiTickCachedValue's update before it has started running no longer keeps the value from ever being updated again.
 - When a coroutine's resume condition throws, such as the function given to ResumeWhenTrue, or a coroutine yields null, only that coroutine fails, and other coroutines keep running. Before, the condition was checked again every tick and coroutines from any mod could stop running. The failure is reported like any other exception in a coroutine: through its CoroutineHandle, its failed callback and the 'exceptions' of RunImmediatelyToCompletion and RunCoroutineImmediatelyToCompletion.
+- A CachedValue, CachedValues or MultiTickCachedValue that a mod keeps when the player starts or loads another game, such as in a static field, no longer treats the previous game's value as up to date. A MultiTickCachedValue also no longer stops updating when the previous game was left in the middle of an update.
 
 ## [0.29.0] - 2026-11-25
 

@@ -9,16 +9,69 @@ namespace ilyvion.Laboratory.Tests;
 internal sealed class CacheTests
 {
     private static int _tick;
+    private static object _game = new();
 
     [SetUp]
     public static void SetUp()
     {
         _tick = 0;
+        _game = new();
         CacheClock.CurrentTick = () => _tick;
+        CacheClock.CurrentGame = () => _game;
     }
 
     [TearDown]
-    public static void TearDown() => CacheClock.ResetCurrentTick();
+    public static void TearDown()
+    {
+        CacheClock.ResetCurrentTick();
+        CacheClock.ResetCurrentGame();
+    }
+
+    private static void SwitchToNewGame(int tick)
+    {
+        _game = new();
+        _tick = tick;
+    }
+
+    [Test]
+    public static void GameIdChangesOnlyWithTheGame()
+    {
+        var first = CacheClock.GetCurrentGameId();
+        Expect.AreEqual(first, CacheClock.GetCurrentGameId());
+
+        SwitchToNewGame(0);
+        var second = CacheClock.GetCurrentGameId();
+        Expect.AreNotEqual(first, second);
+        Expect.AreEqual(second, CacheClock.GetCurrentGameId());
+
+        CacheClock.CurrentGame = () => null;
+        Expect.AreEqual(0, CacheClock.GetCurrentGameId());
+    }
+
+    // A game with a lower tick makes the value's age negative, which must not count as fresh.
+    [Test]
+    public static void ValueFromAnotherGameIsStale()
+    {
+        _tick = 1000;
+        var initial = new CachedValue<int>(1, updated: true, updateInterval: 10);
+        var cache = new CachedValues<string, int>(updateInterval: 10);
+        cache.Update("key", 1);
+        var runs = 0;
+        var withUpdater = new CachedValue<int>(() => ++runs, updateInterval: 10);
+        Expect.AreEqual(1, withUpdater.Value);
+
+        SwitchToNewGame(5);
+
+        Expect.IsFalse(initial.TryGetValue(out _));
+        Expect.IsFalse(cache.TryGetValue("key", out _));
+        Expect.AreEqual(2, withUpdater.Value);
+
+        // Once updated, the value is fresh in the new game.
+        cache.Update("key", 3);
+        Expect.IsTrue(cache.TryGetValue("key", out var value));
+        Expect.AreEqual(3, value);
+        Expect.AreEqual(2, withUpdater.Value);
+    }
 
     // Regression guard for commit b0a00fb: CachedValues<TKey, TValue>.Update() on a key that
     // hadn't been Add()-ed yet used to construct the new CachedValue via the "initial value"
@@ -379,6 +432,74 @@ internal sealed class CacheTests
         Expect.AreEqual(42, cached.Value);
 
         _ = RunUpdate(cached, force: true);
+        Expect.AreEqual(2, cached.Value);
+    }
+
+    // Regression guard for BO-13: the age of the value is negative in a game with a lower tick,
+    // which used to count as fresh.
+    [Test]
+    public static void MultiTickValueFromAnotherGameIsUpdated()
+    {
+        var runs = 0;
+
+        Coroutine Updater(AnyBoxed<int> box)
+        {
+            yield return ResumeImmediately.Singleton;
+            box.Value = ++runs;
+        }
+
+        MultiTickCachedValue<int> cached = new(42, Updater, updateInterval: 10);
+        _tick = 1000;
+        _ = RunUpdate(cached);
+        Expect.AreEqual(1, cached.Value);
+
+        SwitchToNewGame(5);
+
+        Expect.IsNotNull(RunUpdate(cached));
+        Expect.AreEqual(2, cached.Value);
+        // The value is fresh in the new game.
+        Expect.IsNull(RunUpdate(cached));
+    }
+
+    // Regression guard for BO-13: an update left unfinished in another game never completes, and
+    // used to block every later update.
+    [Test]
+    public static void MultiTickUpdateLeftUnfinishedInAnotherGameIsStartedAgain()
+    {
+        var starts = 0;
+
+        Coroutine Updater(AnyBoxed<int> box)
+        {
+            var start = ++starts;
+            if (start == 1)
+            {
+                yield return new ResumeWhenTrue(() => false);
+            }
+            box.Value = start;
+        }
+
+        MultiTickCachedValue<int> cached = new(42, Updater);
+        CoroutineHandle? abandoned = null;
+        CoroutineHandle? restarted = null;
+
+        Coroutine Root()
+        {
+            abandoned = cached.ForceUpdate();
+            yield return ResumeImmediately.Singleton;
+
+            SwitchToNewGame(0);
+            restarted = cached.DoUpdateIfNeeded();
+            yield return new ResumeAfterTicks(5);
+
+            // Lets the run end; the coroutines of a game that has been left just stop running.
+            abandoned.Cancel();
+        }
+
+        Root().RunImmediatelyToCompletion(out _);
+
+        Expect.IsNotNull(restarted);
+        Expect.IsFalse(ReferenceEquals(abandoned, restarted));
+        Expect.AreEqual(2, starts);
         Expect.AreEqual(2, cached.Value);
     }
 
