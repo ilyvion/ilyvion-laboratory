@@ -10,10 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - IlyvionMod.LogVerboseMessage and LogVerboseMessageOnce log a message only when RimWorld's 'Verbose logging' option is on, so mods can keep diagnostic output out of normal logs. LogVerboseMessage also accepts a function that builds the message, which is only called when the message will be logged.
+- RunImmediatelyToCompletion and RunCoroutineImmediatelyToCompletion have an overload with an 'out List<Exception>? exceptions' argument, which gives the caller the exceptions thrown by the coroutine and by any coroutines started while it ran, or null if there were none.
 
 ### Changed
 
 - On RimWorld 1.6 and earlier, the startup message saying how many injected fields were bound is only logged when RimWorld's 'Verbose logging' option is on. Problems with injected fields are still always logged as errors.
+- The overloads of RunImmediatelyToCompletion and RunCoroutineImmediatelyToCompletion without an 'exceptions' argument are obsolete. They still work, but mods should switch to the new overloads.
 
 ### Fixed
 

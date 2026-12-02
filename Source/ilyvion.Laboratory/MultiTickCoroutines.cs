@@ -21,7 +21,12 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
 {
     private readonly List<CoroutineHandle> _coroutines = [];
 
-    public override void GameComponentTick() => RunSingleTick(_coroutines);
+    public override void GameComponentTick()
+    {
+        // Consumers check for failures through the handle or failed callback of each coroutine.
+        List<Exception>? exceptions = null;
+        RunSingleTick(_coroutines, ref exceptions);
+    }
 
     private static CoroutineHandle? currentlyRunningCoroutine;
 
@@ -33,7 +38,10 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     // the immediate-completion loop spins.
     private static List<CoroutineHandle>? currentCoroutineList;
 
-    private static void RunSingleTick(List<CoroutineHandle> coroutines)
+    private static void RunSingleTick(
+        List<CoroutineHandle> coroutines,
+        ref List<Exception>? exceptions
+    )
     {
         // Bail early when there's nothing to do
         var coroutineCount = coroutines.Count;
@@ -54,7 +62,14 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
         var anyFinished = false;
         try
         {
-            RunCoroutines(coroutines, 0, coroutineCount, finishedCoroutines, ref anyFinished);
+            RunCoroutines(
+                coroutines,
+                0,
+                coroutineCount,
+                finishedCoroutines,
+                ref anyFinished,
+                ref exceptions
+            );
 
             List<bool>? additionallyFinishedCoroutines =
                 coroutines.Count > coroutineCount ? [] : null;
@@ -89,7 +104,8 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                     coroutineCount,
                     coroutines.Count,
                     additionallyFinishedCoroutinesSpan,
-                    ref anyFinished
+                    ref anyFinished,
+                    ref exceptions
                 );
 
                 additionalCoroutinesStartIndex += newCoroutineCount;
@@ -142,7 +158,8 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
             int start,
             int end,
             Span<bool> finishedCoroutines,
-            ref bool anyFinished
+            ref bool anyFinished,
+            ref List<Exception>? exceptions
         )
         {
             for (var i = start; i < end; i++)
@@ -159,6 +176,10 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                     currentlyRunningCoroutine = coroutine;
                     coroutine.Resume();
                     currentlyRunningCoroutine = null;
+                    if (coroutine.Exception is { } exception)
+                    {
+                        (exceptions ??= []).Add(exception);
+                    }
                 }
                 else
                 {
@@ -214,14 +235,39 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     }
 
     /// <summary>
-    /// The maximum number of ticks <see cref="RunCoroutineImmediatelyToCompletion"/> will spin
-    /// through before giving up on a coroutine that never completes.
+    /// The maximum number of ticks
+    /// <see cref="RunCoroutineImmediatelyToCompletion(IEnumerable{IResumeCondition}, out List{Exception})"/>
+    /// will spin through before giving up on a coroutine that never completes.
     /// </summary>
     private const int MaxImmediateCompletionIterations = 100_000;
 
-    public static void RunCoroutineImmediatelyToCompletion(IEnumerable<IResumeCondition> coroutine)
+    [Obsolete(
+        "This overload gives no way to tell whether the coroutine failed. Use the overload that "
+            + "takes an 'out List<Exception>? exceptions' argument."
+    )]
+    public static void RunCoroutineImmediatelyToCompletion(
+        IEnumerable<IResumeCondition> coroutine
+    ) => RunCoroutineImmediatelyToCompletion(coroutine, out var _);
+
+    /// <summary>
+    /// Runs a coroutine, and every coroutine started while it runs, to completion before returning.
+    /// </summary>
+    /// <param name="coroutine">The coroutine to run.</param>
+    /// <param name="exceptions">
+    /// The exceptions thrown by <paramref name="coroutine"/> and the coroutines started while it
+    /// ran, in the order they were thrown, or <see langword="null"/> if none threw. This includes
+    /// exceptions the coroutines handled among themselves. Giving up on coroutines that never
+    /// complete is logged as an error and doesn't add an exception.
+    /// </param>
+    [SinceVersion(0, 30, 0)]
+    public static void RunCoroutineImmediatelyToCompletion(
+        IEnumerable<IResumeCondition> coroutine,
+        out List<Exception>? exceptions
+    )
     {
         ArgumentNullException.ThrowIfNull(coroutine);
+
+        exceptions = null;
 
         // A local list rather than a shared static one, so a coroutine that itself calls
         // RunCoroutineImmediatelyToCompletion (reentrancy) gets its own independent batch instead
@@ -256,15 +302,26 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                 break;
             }
 
-            RunSingleTick(immediateCompletionList);
+            RunSingleTick(immediateCompletionList, ref exceptions);
         }
     }
 }
 
 public static class MultiTickCoroutineManagerExtensions
 {
+    [Obsolete(
+        "This overload gives no way to tell whether the coroutine failed. Use the overload that "
+            + "takes an 'out List<Exception>? exceptions' argument."
+    )]
     public static void RunImmediatelyToCompletion(this IEnumerable<IResumeCondition> coroutine) =>
-        MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(coroutine);
+        MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(coroutine, out _);
+
+    /// <inheritdoc cref="MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(IEnumerable{IResumeCondition}, out List{Exception})"/>
+    [SinceVersion(0, 30, 0)]
+    public static void RunImmediatelyToCompletion(
+        this IEnumerable<IResumeCondition> coroutine,
+        out List<Exception>? exceptions
+    ) => MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(coroutine, out exceptions);
 }
 
 public class CoroutineHandle

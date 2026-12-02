@@ -33,9 +33,10 @@ internal sealed class MultiTickCoroutinesTests
             yield return child.ResumeWhenOtherCoroutineIsCompleted();
         }
 
-        MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(Parent());
+        MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(Parent(), out var exceptions);
 
         Expect.IsTrue(childCompleted);
+        Expect.IsNull(exceptions);
     }
 
     // Regression guard for BUG-16: RunCoroutineImmediatelyToCompletion() used to track its batch
@@ -51,7 +52,8 @@ internal sealed class MultiTickCoroutinesTests
         Coroutine Outer()
         {
             MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(
-                InnerCoroutine(() => innerCompleted = true)
+                InnerCoroutine(() => innerCompleted = true),
+                out _
             );
             outerCompleted = true;
             yield return ResumeImmediately.Singleton;
@@ -63,7 +65,7 @@ internal sealed class MultiTickCoroutinesTests
             onDone();
         }
 
-        MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(Outer());
+        MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(Outer(), out _);
 
         Expect.IsTrue(innerCompleted);
         Expect.IsTrue(outerCompleted);
@@ -82,6 +84,92 @@ internal sealed class MultiTickCoroutinesTests
             yield return new ResumeWhenTrue(() => false);
         }
 
-        MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(NeverResumes());
+        MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(NeverResumes(), out _);
+    }
+
+    private const string CoroutineFailedLog = "MoveNext caused exception on coroutine";
+
+    private static Coroutine Throws(Exception exception)
+    {
+        yield return ResumeImmediately.Singleton;
+        throw exception;
+    }
+
+    [Test]
+    [WarningsAllowed(CoroutineFailedLog)]
+    public static void ImmediateCompletionReportsTheCoroutinesException()
+    {
+        InvalidOperationException failure = new("expected");
+
+        Throws(failure).RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.IsTrue(exceptions is { Count: 1 } && exceptions[0] == failure);
+    }
+
+    // A parent resumes normally after a child fails, so one run can have several failures.
+    [Test]
+    [WarningsAllowed(CoroutineFailedLog)]
+    public static void ImmediateCompletionReportsChildAndParentExceptionsInOrder()
+    {
+        InvalidOperationException firstChildFailure = new("first child");
+        InvalidOperationException secondChildFailure = new("second child");
+        InvalidOperationException parentFailure = new("parent");
+
+        Coroutine Parent()
+        {
+            yield return Throws(firstChildFailure).ResumeWhenOtherCoroutineIsCompleted();
+            yield return Throws(secondChildFailure).ResumeWhenOtherCoroutineIsCompleted();
+            throw parentFailure;
+        }
+
+        Parent().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.IsTrue(
+            exceptions is { Count: 3 }
+                && exceptions[0] == firstChildFailure
+                && exceptions[1] == secondChildFailure
+                && exceptions[2] == parentFailure
+        );
+    }
+
+    [Test]
+    [WarningsAllowed(CoroutineFailedLog)]
+    public static void NestedImmediateCompletionReportsExceptionsOnlyToItsOwnCaller()
+    {
+        InvalidOperationException failure = new("inner");
+        List<Exception> innerExceptions = [];
+
+        Coroutine Outer()
+        {
+            Throws(failure).RunImmediatelyToCompletion(out var exceptions);
+            innerExceptions.AddRange(exceptions ?? []);
+            yield return ResumeImmediately.Singleton;
+        }
+
+        Outer().RunImmediatelyToCompletion(out var outerExceptions);
+
+        Expect.IsTrue(innerExceptions.Count == 1 && innerExceptions[0] == failure);
+        Expect.IsNull(outerExceptions);
+    }
+
+    [Test]
+    [WarningsAllowed(CoroutineFailedLog)]
+    public static void ObsoleteImmediateCompletionOverloadsRunTheCoroutineWithoutThrowing()
+    {
+        var runs = 0;
+
+        Coroutine CountsThenThrows()
+        {
+            yield return ResumeImmediately.Singleton;
+            runs++;
+            throw new InvalidOperationException("expected");
+        }
+
+#pragma warning disable CS0618 // Verifies the behavior existing callers get
+        CountsThenThrows().RunImmediatelyToCompletion();
+        MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(CountsThenThrows());
+#pragma warning restore CS0618
+
+        Expect.AreEqual(2, runs);
     }
 }
