@@ -172,4 +172,67 @@ internal sealed class MultiTickCoroutinesTests
 
         Expect.AreEqual(2, runs);
     }
+
+    // Runs a coroutine that calls nestedRun and then starts a child in the same step, cancels it,
+    // and checks that the child was cancelled with it.
+    private static void ExpectChildStartedAfterNestedRunIsCancelledWithParent(Action nestedRun)
+    {
+        CoroutineHandle? parent = null;
+        CoroutineHandle? child = null;
+        CoroutineHandle? childsParent = null;
+        var childFinished = false;
+
+        Coroutine Child()
+        {
+            yield return ResumeImmediately.Singleton;
+            childFinished = true;
+        }
+
+        Coroutine Parent()
+        {
+            nestedRun();
+            child = MultiTickCoroutineManager.StartCoroutine(Child());
+            childsParent = child.Parent;
+            yield return new ResumeWhenTrue(() => false);
+        }
+
+        Coroutine Root()
+        {
+            parent = MultiTickCoroutineManager.StartCoroutine(Parent());
+            yield return ResumeImmediately.Singleton;
+            parent.Cancel();
+        }
+
+        Root().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.IsNull(exceptions);
+        Expect.IsNotNull(child);
+        Expect.ReferencesAreEqual(parent, childsParent);
+        Expect.IsFalse(childFinished);
+    }
+
+    [Test]
+    public static void ChildStartedAfterNestedImmediateRunIsCancelledWithItsParent() =>
+        ExpectChildStartedAfterNestedRunIsCancelledWithParent(() =>
+            ImmediatelyDone().RunImmediatelyToCompletion(out _)
+        );
+
+    [Test]
+    public static void ChildStartedAfterThrowingCallbackIsCancelledWithItsParent()
+    {
+        static Coroutine StartsCoroutineWithThrowingCallback()
+        {
+            _ = MultiTickCoroutineManager.StartCoroutine(
+                ImmediatelyDone(),
+                coroutineFinishedCallback: () => throw new InvalidOperationException("expected")
+            );
+            yield return ResumeImmediately.Singleton;
+        }
+
+        ExpectChildStartedAfterNestedRunIsCancelledWithParent(() =>
+            _ = Expect.Throws<InvalidOperationException>(() =>
+                StartsCoroutineWithThrowingCallback().RunImmediatelyToCompletion(out _)
+            )
+        );
+    }
 }

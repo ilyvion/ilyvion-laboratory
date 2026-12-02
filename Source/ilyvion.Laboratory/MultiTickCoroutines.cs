@@ -173,9 +173,18 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                 if (coroutine.ShouldRun())
                 {
                     Logger.LogDebug("...YES! Resuming!", "Coroutines");
+                    // Resuming can run other coroutines (nested immediate completion), and a
+                    // finished or failed callback can throw.
+                    var previouslyRunningCoroutine = currentlyRunningCoroutine;
                     currentlyRunningCoroutine = coroutine;
-                    coroutine.Resume();
-                    currentlyRunningCoroutine = null;
+                    try
+                    {
+                        coroutine.Resume();
+                    }
+                    finally
+                    {
+                        currentlyRunningCoroutine = previouslyRunningCoroutine;
+                    }
                     if (coroutine.Exception is { } exception)
                     {
                         (exceptions ??= []).Add(exception);
