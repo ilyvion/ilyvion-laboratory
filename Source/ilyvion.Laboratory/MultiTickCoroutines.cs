@@ -301,7 +301,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     /// and their resume conditions and finished and failed callbacks, in the order they were
     /// thrown, or <see langword="null"/> if none threw. This includes exceptions the coroutines
     /// handled among themselves. Giving up on coroutines that never complete is logged as an error
-    /// and doesn't add an exception.
+    /// and only adds the exceptions thrown by their <see langword="finally"/> blocks.
     /// </param>
     [SinceVersion(0, 30, 0)]
     public static void RunCoroutineImmediatelyToCompletion(
@@ -341,7 +341,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                 );
                 foreach (var handle in immediateCompletionList)
                 {
-                    handle.Cancel();
+                    handle.Cancel(ref exceptions);
                 }
                 break;
             }
@@ -506,18 +506,7 @@ public class CoroutineHandle
         Exception = exception;
         (exceptions ??= []).Add(exception);
 
-        // A coroutine that is suspended at a yield runs its finally blocks when disposed.
-        try
-        {
-            _coroutine?.Dispose();
-        }
-        catch (Exception disposeException)
-        {
-            Logger.LogError(
-                $"Disposing coroutine {DebugHandle} threw an exception:\n{disposeException}"
-            );
-            exceptions.Add(disposeException);
-        }
+        DisposeCoroutine(_coroutine, ref exceptions);
 
         try
         {
@@ -543,7 +532,7 @@ public class CoroutineHandle
         {
             ReportCallbackException("finished", callbackException, ref exceptions);
         }
-        Cleanup();
+        Cleanup(ref exceptions);
     }
 #pragma warning restore CA1031
 
@@ -560,26 +549,66 @@ public class CoroutineHandle
         (exceptions ??= []).Add(exception);
     }
 
+    /// <summary>
+    /// Cancels the coroutine and the coroutines it started. Exceptions thrown by their
+    /// <see langword="finally"/> blocks are logged as errors.
+    /// </summary>
     public void Cancel()
+    {
+        List<Exception>? exceptions = null;
+        Cancel(ref exceptions);
+    }
+
+    /// <summary>
+    /// Cancels the coroutine and the coroutines it started. Exceptions thrown by their
+    /// <see langword="finally"/> blocks are logged as errors and added to
+    /// <paramref name="exceptions"/>.
+    /// </summary>
+    internal void Cancel(ref List<Exception>? exceptions)
     {
         Logger.LogDebug($"Cancelling coroutine {DebugHandle}", "Coroutines");
         if (!IsCompleted && !_hasEnded)
         {
             IsCancelled = true;
         }
-        foreach (var child in Children)
+        // A child's finally blocks can change this list by starting or cancelling coroutines.
+        while (Children.Count > 0)
         {
-            child.Cancel();
+            var child = Children[0];
+            Children.RemoveAt(0);
+            child.Cancel(ref exceptions);
         }
-        Cleanup();
+        Cleanup(ref exceptions);
     }
 
-    private void Cleanup()
+    private void Cleanup(ref List<Exception>? exceptions)
     {
         Parent = null;
         Children.Clear();
-        _coroutine?.Dispose();
+        var coroutine = _coroutine;
         _coroutine = null;
+        DisposeCoroutine(coroutine, ref exceptions);
+    }
+
+    // A coroutine that is suspended at a yield runs its finally blocks when disposed.
+    private void DisposeCoroutine(
+        IEnumerator<IResumeCondition>? coroutine,
+        ref List<Exception>? exceptions
+    )
+    {
+#pragma warning disable CA1031
+        try
+        {
+            coroutine?.Dispose();
+        }
+        catch (Exception disposeException)
+        {
+            Logger.LogError(
+                $"Disposing coroutine {DebugHandle} threw an exception:\n{disposeException}"
+            );
+            (exceptions ??= []).Add(disposeException);
+        }
+#pragma warning restore CA1031
     }
 }
 

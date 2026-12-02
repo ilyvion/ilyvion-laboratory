@@ -523,4 +523,149 @@ internal sealed class MultiTickCoroutinesTests
                 && exceptions[1] == finallyFailure
         );
     }
+
+    private static Coroutine NeverResumesAndRunsWhenDisposed(Action onDispose)
+    {
+        try
+        {
+            yield return new ResumeWhenTrue(() => false);
+        }
+        finally
+        {
+            onDispose();
+        }
+    }
+
+    [Test]
+    [ErrorsAllowed(CleanupFailedLog)]
+    public static void ThrowingFinallyBlockDoesNotStopCancellationOfSiblingsAndParent()
+    {
+        CoroutineHandle? parent = null;
+        CoroutineHandle? throwingChild = null;
+        CoroutineHandle? sibling = null;
+        var throwingChildFinishedCalls = 0;
+        List<string> disposed = [];
+        Exception? cancelException = null;
+
+        Coroutine Parent()
+        {
+            throwingChild = MultiTickCoroutineManager.StartCoroutine(
+                NeverResumesAndRunsWhenDisposed(() =>
+                {
+                    disposed.Add("throwing child");
+                    throw new InvalidOperationException("expected");
+                }),
+                coroutineFinishedCallback: () => throwingChildFinishedCalls++
+            );
+            sibling = MultiTickCoroutineManager.StartCoroutine(
+                NeverResumesAndRunsWhenDisposed(() => disposed.Add("sibling"))
+            );
+            try
+            {
+                yield return new ResumeWhenTrue(() => false);
+            }
+            finally
+            {
+                disposed.Add("parent");
+            }
+        }
+
+        Coroutine Root()
+        {
+            parent = MultiTickCoroutineManager.StartCoroutine(Parent());
+            yield return new ResumeAfterTicks(3);
+            try
+            {
+                parent.Cancel();
+            }
+            catch (InvalidOperationException e)
+            {
+                cancelException = e;
+            }
+            yield return new ResumeAfterTicks(3);
+        }
+
+        Root().RunImmediatelyToCompletion(out _);
+
+        Expect.IsNull(cancelException);
+        Expect.AreEqual("throwing child, sibling, parent", string.Join(", ", disposed));
+        Expect.IsTrue(throwingChild is { IsCompleted: true, IsCancelled: true });
+        Expect.IsTrue(sibling is { IsCompleted: true, IsCancelled: true });
+        Expect.IsTrue(parent is { IsCompleted: true, IsCancelled: true });
+        Expect.AreEqual(0, throwingChildFinishedCalls);
+    }
+
+    [Test]
+    public static void FinallyBlockCancellingItsParentDoesNotStopCancellationOfSiblings()
+    {
+        CoroutineHandle? parent = null;
+        CoroutineHandle? sibling = null;
+        var childDisposals = 0;
+
+        Coroutine Parent()
+        {
+            _ = MultiTickCoroutineManager.StartCoroutine(
+                NeverResumesAndRunsWhenDisposed(() =>
+                {
+                    childDisposals++;
+                    parent!.Cancel();
+                })
+            );
+            sibling = MultiTickCoroutineManager.StartCoroutine(
+                NeverResumesAndRunsWhenDisposed(() => { })
+            );
+            yield return new ResumeWhenTrue(() => false);
+        }
+
+        Coroutine Root()
+        {
+            parent = MultiTickCoroutineManager.StartCoroutine(Parent());
+            yield return new ResumeAfterTicks(3);
+            parent.Cancel();
+        }
+
+        Root().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.IsNull(exceptions);
+        Expect.AreEqual(1, childDisposals);
+        Expect.IsTrue(sibling is { IsCompleted: true, IsCancelled: true });
+        Expect.IsTrue(parent is { IsCompleted: true, IsCancelled: true });
+    }
+
+    [Test]
+    [ErrorsAllowed(
+        @"RunCoroutineImmediatelyToCompletion aborted after \d+ iterations",
+        CleanupFailedLog
+    )]
+    public static void GivingUpOnImmediateCompletionCancelsEveryCoroutineAndReportsCleanupFailures()
+    {
+        InvalidOperationException rootFailure = new("root");
+        InvalidOperationException firstFailure = new("first");
+        CoroutineHandle? first = null;
+        CoroutineHandle? second = null;
+
+        Coroutine Root()
+        {
+            first = MultiTickCoroutineManager.StartCoroutineWithoutParent(
+                NeverResumesAndRunsWhenDisposed(() => throw firstFailure)
+            );
+            second = MultiTickCoroutineManager.StartCoroutineWithoutParent(
+                NeverResumesAndRunsWhenDisposed(() => { })
+            );
+            foreach (var condition in NeverResumesAndRunsWhenDisposed(() => throw rootFailure))
+            {
+                yield return condition;
+            }
+        }
+
+        Root().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.IsTrue(first is { IsCompleted: true, IsCancelled: true });
+        Expect.IsTrue(second is { IsCompleted: true, IsCancelled: true });
+        Expect.IsTrue(
+            exceptions is { Count: 2 }
+                && exceptions[0] == rootFailure
+                && exceptions[1] == firstFailure
+        );
+    }
 }
