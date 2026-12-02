@@ -753,7 +753,7 @@ public static class Scribe_Either
             && !Scribe_Universal.TryResolveLookMode(typeof(T), out lookMode)
         )
         {
-            Log.Error(
+            Logger.LogError(
                 $"Scribe_Either.Look call with a value of type '{typeof(T).ToStringSafe()}' must have lookMode set explicitly."
             );
             return;

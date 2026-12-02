@@ -1,5 +1,7 @@
 using ilyvion.Laboratory;
 
+[assembly: InternalsVisibleTo("ilyvion.Laboratory.Tests")]
+
 namespace ilyvion.LaboratoryMod;
 
 [System.Diagnostics.CodeAnalysis.SuppressMessage(

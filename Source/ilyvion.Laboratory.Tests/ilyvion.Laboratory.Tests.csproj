@@ -38,6 +38,9 @@
             <CopyLocal>False</CopyLocal>
             <Private>false</Private>
         </ProjectReference>
+        <ProjectReference Include="..\ilyvion.LaboratoryMod\ilyvion.LaboratoryMod.csproj">
+            <Private>false</Private>
+        </ProjectReference>
         <Publicize Include="Assembly-CSharp:Verse.Prefs.data" />
     </ItemGroup>
     <ItemGroup Condition="'$(RimWorldVersion)' != '1.6' And '$(RimWorldVersion)' != '1.7'">

@@ -37,7 +37,7 @@ internal static class Verse_ScribeLoader_InitLoading_Reverse
             );
             if (!codeMatcher.IsValid)
             {
-                Log.Error(
+                Logger.LogError(
                     "Could not reverse patch ScribeLoader.InitLoading, IL does not match expectations: instantiation of StreamReader not found [newobj]."
                 );
                 return codeMatcher.Instructions();
@@ -45,7 +45,7 @@ internal static class Verse_ScribeLoader_InitLoading_Reverse
             _ = codeMatcher.Advance(-1);
             if (!codeMatcher.IsValid || codeMatcher.Instruction.opcode != OpCodes.Ldarg_1)
             {
-                Log.Error(
+                Logger.LogError(
                     "Could not reverse patch ScribeLoader.InitLoading, IL does not match expectations: instantiation of StreamReader not found [ldarg.1]."
                 );
                 return codeMatcher.Instructions();
@@ -56,7 +56,7 @@ internal static class Verse_ScribeLoader_InitLoading_Reverse
             _ = codeMatcher.Advance(2);
             if (!codeMatcher.IsValid || codeMatcher.Instruction.opcode != OpCodes.Stloc_0)
             {
-                Log.Error(
+                Logger.LogError(
                     "Could not reverse patch ScribeLoader.InitLoading, IL does not match expectations: instantiation of StreamReader not found [stloc.0]."
                 );
                 return codeMatcher.Instructions();
@@ -82,7 +82,7 @@ internal static class Verse_ScribeLoader_InitLoading_Reverse
             _ = codeMatcher.SearchForward(i => i.opcode == OpCodes.Stloc_3);
             if (!codeMatcher.IsValid)
             {
-                Log.Error(
+                Logger.LogError(
                     "Could not reverse patch ScribeLoader.InitLoading, IL does not match expectations: storing of Exception not found [stloc.3]."
                 );
                 return codeMatcher.Instructions();
@@ -94,7 +94,7 @@ internal static class Verse_ScribeLoader_InitLoading_Reverse
             _ = codeMatcher.SearchForward(i => i.opcode == OpCodes.Ldarg_0);
             if (!codeMatcher.IsValid)
             {
-                Log.Error(
+                Logger.LogError(
                     "Could not reverse patch ScribeLoader.InitLoading, IL does not match expectations: accessing this not found after storing Exception [ldarg.0]."
                 );
                 return codeMatcher.Instructions();

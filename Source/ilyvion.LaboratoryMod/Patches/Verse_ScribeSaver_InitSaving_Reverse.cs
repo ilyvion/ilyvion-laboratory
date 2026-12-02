@@ -48,7 +48,7 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
             );
             if (!codeMatcher.IsValid)
             {
-                Log.Error(
+                Logger.LogError(
                     "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: assignment of Scribe.mode not found."
                 );
                 return codeMatcher.Instructions();
@@ -56,7 +56,7 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
             _ = codeMatcher.Advance(1);
             if (!codeMatcher.IsValid || codeMatcher.Instruction.opcode != OpCodes.Ldarg_1)
             {
-                Log.Error(
+                Logger.LogError(
                     "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: instantiation of FileStream not found [ldarg.1]."
                 );
                 return codeMatcher.Instructions();
@@ -71,7 +71,7 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
             );
             if (!codeMatcher.IsValid)
             {
-                Log.Error(
+                Logger.LogError(
                     "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: instantiation of FileStream not found [stfld]."
                 );
                 return codeMatcher.Instructions();
@@ -100,7 +100,7 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
             _ = codeMatcher.SearchForward(i => i.opcode == OpCodes.Ldloc_1);
             if (!codeMatcher.IsValid)
             {
-                Log.Error(
+                Logger.LogError(
                     "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: setting XmlWriterSettings fields not found [ldloc.1]."
                 );
                 return codeMatcher.Instructions();
@@ -115,7 +115,7 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
             );
             if (!codeMatcher.IsValid)
             {
-                Log.Error(
+                Logger.LogError(
                     "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: setting XmlWriterSettings fields not found [callvirt]."
                 );
                 return codeMatcher.Instructions();
@@ -140,7 +140,7 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
             _ = codeMatcher.SearchForward(i => i.opcode == OpCodes.Stloc_2);
             if (!codeMatcher.IsValid)
             {
-                Log.Error(
+                Logger.LogError(
                     "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: storing of Exception not found [stloc.2]."
                 );
                 return codeMatcher.Instructions();
@@ -152,7 +152,7 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
             _ = codeMatcher.SearchForward(i => i.opcode == OpCodes.Ldarg_0);
             if (!codeMatcher.IsValid)
             {
-                Log.Error(
+                Logger.LogError(
                     "Could not reverse patch ScribeLoader.InitLoading, IL does not match expectations: accessing this not found after storing Exception [ldarg.0]."
                 );
                 return codeMatcher.Instructions();
@@ -211,7 +211,7 @@ internal static class Verse_ScribeSaver_InitSaving
         codeMatcher.SearchForward(i => i.opcode == OpCodes.Stsfld && i.operand is FieldInfo f && f == _fieldScribeMode);
         if (!codeMatcher.IsValid)
         {
-            Log.Error("Could not patch ScribeSaver.InitSaving, IL does not match expectations: assignment of Scribe.mode not found.");
+            Logger.LogError("Could not patch ScribeSaver.InitSaving, IL does not match expectations: assignment of Scribe.mode not found.");
             return codeMatcher.Instructions();
         }
         var scribeModeAssignmentPosition = codeMatcher.Pos;
@@ -220,7 +220,7 @@ internal static class Verse_ScribeSaver_InitSaving
         codeMatcher.SearchForward(i => i.opcode == OpCodes.Ldarg_0);
         if (!codeMatcher.IsValid)
         {
-            Log.Error("Could not patch ScribeSaver.InitSaving, IL does not match expectations: ldarg.0 never used???");
+            Logger.LogError("Could not patch ScribeSaver.InitSaving, IL does not match expectations: ldarg.0 never used???");
             return codeMatcher.Instructions();
         }
         var fileStreamCreateStartPos = codeMatcher.Pos;
@@ -232,7 +232,7 @@ internal static class Verse_ScribeSaver_InitSaving
         codeMatcher.SearchForward(i => i.opcode == OpCodes.Stfld && i.operand is FieldInfo f && f == _fieldSaveStream);
         if (!codeMatcher.IsValid)
         {
-            Log.Error("Could not patch ScribeSaver.InitSaving, IL does not match expectations: stfld never used???");
+            Logger.LogError("Could not patch ScribeSaver.InitSaving, IL does not match expectations: stfld never used???");
             return codeMatcher.Instructions();
         }
         var fileStreamCreateEndPos = codeMatcher.Pos;
@@ -243,7 +243,7 @@ internal static class Verse_ScribeSaver_InitSaving
         codeMatcher.Advance(1);
         if (codeMatcher.Opcode != OpCodes.Newobj || codeMatcher.Operand is not ConstructorInfo c || c.DeclaringType != typeof(XmlWriterSettings))
         {
-            Log.Error("Could not patch ScribeSaver.InitSaving, IL does not match expectations: XmlWriterSettings never instantiated.");
+            Logger.LogError("Could not patch ScribeSaver.InitSaving, IL does not match expectations: XmlWriterSettings never instantiated.");
             return codeMatcher.Instructions();
         }
         codeMatcher.CreateLabel(out var postFileStreamLabel);

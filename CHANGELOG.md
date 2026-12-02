@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - On RimWorld 1.6 and earlier, the startup message saying how many injected fields were bound is only logged when RimWorld's 'Verbose logging' option is on. Problems with injected fields are still always logged as errors.
 
+### Fixed
+
+- Errors logged when Scribe_Either.Look can't work out a value's LookMode, or when the mod can't patch the game's save and load code, now start with the mod's name, so it's clear which mod they come from.
+
 ## [0.29.0] - 2026-11-25
 
 ### Added

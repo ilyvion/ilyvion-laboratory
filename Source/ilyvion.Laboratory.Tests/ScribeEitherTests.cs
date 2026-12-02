@@ -361,4 +361,23 @@ internal sealed class ScribeEitherTests
         Expect.IsTrue(loaded.IsLeft);
         Expect.IsTrue(loaded.UnwrapLeft() is null);
     }
+
+    private sealed class UnresolvableLookModeValue;
+
+    // Regression guard for BO-1: this error was logged without the mod-name prefix.
+    [Test]
+    [ErrorsAllowed("must have lookMode set explicitly")]
+    public static void UnresolvableLookModeErrorHasModNamePrefix()
+    {
+        _ = ScribeRoundTripHarness<UnresolvableLookModeValue, int>.RoundTrip(
+            Either<UnresolvableLookModeValue, int>.Left(new UnresolvableLookModeValue()),
+            rightLookMode: LookMode.Value
+        );
+
+        var error =
+            $"Scribe_Either.Look call with a value of type '{typeof(UnresolvableLookModeValue)}' must have lookMode set explicitly.";
+        var texts = IlyvionModTests.LoggedTexts(error);
+        Expect.IsNotEmpty(texts);
+        Expect.All(texts, t => t == $"[ilyvion's Laboratory] {error}");
+    }
 }
