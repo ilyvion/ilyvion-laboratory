@@ -101,7 +101,7 @@ internal sealed class IlyvionModTests
 
     // Sets the fields directly because turning Prefs.DevMode off also turns Prefs.LogVerbose off
     // and resets other dev-only preferences.
-    private static void WithPrefs(bool logVerbose, bool devMode, Action action)
+    internal static void WithPrefs(bool logVerbose, bool devMode, Action action)
     {
         var originalLogVerbose = Prefs.data.logVerbose;
         var originalDevMode = Prefs.data.devMode;
@@ -121,14 +121,14 @@ internal sealed class IlyvionModTests
     // The log merges identical messages, so each test logs a message no other run has logged.
     private static string UniqueMessage() => Guid.NewGuid().ToString();
 
-    private static List<string> LoggedTexts(string message) =>
+    internal static List<string> LoggedTexts(string message) =>
         [
             .. Log
                 .Messages.Select(m => m.text)
                 .Where(t => t.EndsWith(message, StringComparison.Ordinal)),
         ];
 
-    private static void ExpectLoggedOnce(string expectedPrefix, string message)
+    internal static void ExpectLoggedOnce(string expectedPrefix, string message)
     {
         var texts = LoggedTexts(message);
         Expect.AreEqual(1, texts.Count);

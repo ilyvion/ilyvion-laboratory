@@ -80,14 +80,18 @@ internal static class InjectedFieldShim
             )
             .SelectMany(GetTypes);
 
-        var result = Process(types, AttributeFullName);
+        LogResult(Process(types, AttributeFullName));
+    }
+
+    internal static void LogResult(Result result)
+    {
         foreach (var error in result.Errors)
         {
             Logger.LogError("Injected field " + error);
         }
         if (result.Bound > 0)
         {
-            Logger.LogDevMessage($"Bound {result.Bound} injected field(s).");
+            Logger.LogVerbose($"Bound {result.Bound} injected field(s).");
         }
     }
 

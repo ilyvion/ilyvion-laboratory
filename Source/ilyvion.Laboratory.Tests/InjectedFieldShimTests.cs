@@ -436,6 +436,31 @@ internal sealed class InjectedFieldShimTests
     public static void AccessorReturningNothingIsRejected() =>
         ExpectSingleError(typeof(VoidReturnFields), "must take exactly the target instance");
 
+    [Test]
+    public static void BoundCountIsLoggedOnlyWithVerboseLoggingOn()
+    {
+        // Counts no other run has logged, because the log merges identical messages.
+        var enabled = Math.Abs(Guid.NewGuid().GetHashCode() / 2) + 1;
+        var disabled = enabled + 1;
+
+        IlyvionModTests.WithPrefs(
+            logVerbose: true,
+            devMode: false,
+            () => InjectedFieldShim.LogResult(new() { Bound = enabled })
+        );
+        IlyvionModTests.WithPrefs(
+            logVerbose: false,
+            devMode: true,
+            () => InjectedFieldShim.LogResult(new() { Bound = disabled })
+        );
+
+        IlyvionModTests.ExpectLoggedOnce(
+            "[ilyvion's Laboratory][VERBOSE]",
+            $"Bound {enabled} injected field(s)."
+        );
+        Expect.IsEmpty(IlyvionModTests.LoggedTexts($"Bound {disabled} injected field(s)."));
+    }
+
     private static void ExpectSingleError(Type type, string text)
     {
         var errors = ErrorsFor(type);
