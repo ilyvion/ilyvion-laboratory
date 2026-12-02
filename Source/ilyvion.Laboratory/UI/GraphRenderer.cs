@@ -109,7 +109,7 @@ public class GraphRenderer(GraphSeries[] series)
         {
             using var _f = GUIScope.Font(GameFont.Tiny);
 
-            Widgets.Label(legendRect, LegendLabel + ":");
+            Widgets.Label(legendRect, $"{LegendLabel}:");
             legendRect.y += rowHeight;
 
             for (var i = 0; i < visibleSeries.Length; i++)
@@ -399,7 +399,7 @@ public class GraphRenderer(GraphSeries[] series)
                     width = plot.width,
                     height = 2 * Text.LineHeight,
                 };
-                Widgets.Label(labelRect, "" + unitPosition + "\n" + distance);
+                Widgets.Label(labelRect, $"{unitPosition}\n{distance}");
 
                 Widgets.DrawLine(mousePosition, realpos, Color.white, 1f);
             });

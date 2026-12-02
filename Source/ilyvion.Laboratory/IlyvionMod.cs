@@ -35,7 +35,7 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         where T : ModSettings, new() =>
         LongEventHandler.ExecuteWhenFinished(() => GetSettings<T>());
 
-    public virtual void LogMessage(string msg) => Log.Message($"[{Content.Name}] " + msg);
+    public virtual void LogMessage(string msg) => Log.Message($"[{Content.Name}] {msg}");
 
     // A lambda capturing a parameter allocates its closure on entry to the method declaring it, so
     // the capture is kept out of the methods that check whether logging is on.
@@ -56,7 +56,7 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         {
             ArgumentNullException.ThrowIfNull(produceMsg);
 
-            Log.Message($"[{Content.Name}][DEV] " + produceMsg());
+            Log.Message($"[{Content.Name}][DEV] {produceMsg()}");
         }
     }
 
@@ -85,7 +85,7 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         {
             ArgumentNullException.ThrowIfNull(produceMsg);
 
-            Log.Message($"[{Content.Name}][VERBOSE] " + produceMsg());
+            Log.Message($"[{Content.Name}][VERBOSE] {produceMsg()}");
         }
     }
 
@@ -96,9 +96,9 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     [SinceVersion(0, 20, 0)]
     public virtual void LogDebug(Func<string> produceMsg) => LogDevMessage(produceMsg);
 
-    public virtual void LogWarning(string msg) => Log.Warning($"[{Content.Name}] " + msg);
+    public virtual void LogWarning(string msg) => Log.Warning($"[{Content.Name}] {msg}");
 
-    public virtual void LogError(string msg) => Log.Error($"[{Content.Name}] " + msg);
+    public virtual void LogError(string msg) => Log.Error($"[{Content.Name}] {msg}");
 
     public virtual void LogException(string msg, Exception e) => LogError($"{msg}\n{e}");
 

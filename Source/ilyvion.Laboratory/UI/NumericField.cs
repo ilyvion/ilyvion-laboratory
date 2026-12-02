@@ -68,11 +68,7 @@ public sealed class NumericField<T>
         if (_focusPending)
         {
             // Widgets.TextFieldNumeric names its control itself, overriding any name set beforehand.
-            GUI.FocusControl(
-                "TextField"
-                    + rect.y.ToString("F0", CultureInfo.CurrentCulture)
-                    + rect.x.ToString("F0", CultureInfo.CurrentCulture)
-            );
+            GUI.FocusControl($"TextField{rect.y:F0}{rect.x:F0}");
             _focusPending = false;
         }
     }

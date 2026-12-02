@@ -120,7 +120,7 @@ internal static class ChangeLogParser
                     text =
                         currentBullets.Count == 0
                             ? null
-                            : string.Join("\n", currentBullets.Select(bullet => "- " + bullet)),
+                            : string.Join("\n", currentBullets.Select(bullet => $"- {bullet}")),
                 }
             );
             currentBullets = [];
@@ -152,7 +152,7 @@ internal static class ChangeLogParser
             var continuationMatch = ContinuationPattern.Match(line);
             if (continuationMatch.Success)
             {
-                currentBullets[^1] += "\n" + continuationMatch.Groups["text"].Value;
+                currentBullets[^1] += $"\n{continuationMatch.Groups["text"].Value}";
             }
         }
         Flush();

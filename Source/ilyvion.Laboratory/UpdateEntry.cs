@@ -54,7 +54,7 @@ internal static class UpdateDefExtensions
             foreach (
                 var entry in ChangeLogParser.Parse(
                     File.ReadAllText(path),
-                    def.defName + ":",
+                    $"{def.defName}:",
                     def.modContentPack.Name,
                     def.banner,
                     def.linkUrl,

@@ -38,6 +38,6 @@ public static class Utils
             i++;
         }
 
-        return value.ToString("0.# " + unitSuffixes[i] + suffix);
+        return value.ToString($"0.# {unitSuffixes[i]}{suffix}");
     }
 }

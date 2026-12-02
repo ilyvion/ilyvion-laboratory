@@ -127,6 +127,6 @@ internal sealed class HttpListenerExtensionsTests
             response.Contains($"Content-Length: {body.Length}\r\n", StringComparison.Ordinal),
             $"Content-Length header missing from:\n{response}"
         );
-        Expect.IsTrue(response.EndsWith("\r\n\r\n" + body, StringComparison.Ordinal));
+        Expect.IsTrue(response.EndsWith($"\r\n\r\n{body}", StringComparison.Ordinal));
     }
 }

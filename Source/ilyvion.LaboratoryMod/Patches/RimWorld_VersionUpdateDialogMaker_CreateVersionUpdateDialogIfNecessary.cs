@@ -134,8 +134,8 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
 
         Find.WindowStack.Add(
             new Dialog_MessageBox(
-                $"Some mod(s) have indicated that they require a newer version of another mod "
-                    + $"than you are currently running. The mod(s) that required newer versions "
+                "Some mod(s) have indicated that they require a newer version of another mod "
+                    + "than you are currently running. The mod(s) that required newer versions "
                     + $"are: \n\t- {modRequirements}\n\n"
                     + "If you use Steam, you can force an update by exiting the game, and unsubscribe and "
                     + "resubscribe to the affected mod(s) on the workshop. If you're manually installing "

@@ -87,7 +87,7 @@ internal static class InjectedFieldShim
     {
         foreach (var error in result.Errors)
         {
-            Logger.LogError("Injected field " + error);
+            Logger.LogError($"Injected field {error}");
         }
         if (result.Bound > 0)
         {
@@ -167,7 +167,7 @@ internal static class InjectedFieldShim
             }
             if (!isStaticClass)
             {
-                errors.Add(Owner(method) + " must be declared in a static class.");
+                errors.Add($"{Owner(method)} must be declared in a static class.");
                 continue;
             }
             CollectAccessorMethod(method, type, attribute, requests, errors);
@@ -197,8 +197,7 @@ internal static class InjectedFieldShim
         if (parameters.Length != 1 || accessor.ReturnType == typeof(void))
         {
             errors.Add(
-                owner
-                    + " must take exactly the target instance and return the field (by value or by ref)."
+                $"{owner} must take exactly the target instance and return the field (by value or by ref)."
             );
             return;
         }
@@ -254,22 +253,20 @@ internal static class InjectedFieldShim
                 $"{container.Assembly.GetName().Name}: {container.FullName}.{property.Name}";
             if (getter is null)
             {
-                errors.Add(owner + " needs a getter.");
+                errors.Add($"{owner} needs a getter.");
                 continue;
             }
             if (getter.IsStatic)
             {
                 errors.Add(
-                    owner
-                        + " is a static extension property. Only instance extension properties can be used for injected fields."
+                    $"{owner} is a static extension property. Only instance extension properties can be used for injected fields."
                 );
                 continue;
             }
             if (marker.IsGenericTypeDefinition || container.IsGenericTypeDefinition)
             {
                 errors.Add(
-                    owner
-                        + " extends a generic type. ilyvion's Laboratory only injects fields into non-generic classes on RimWorld 1.6 and earlier."
+                    $"{owner} extends a generic type. ilyvion's Laboratory only injects fields into non-generic classes on RimWorld 1.6 and earlier."
                 );
                 continue;
             }
@@ -278,8 +275,7 @@ internal static class InjectedFieldShim
             if (receiver is null)
             {
                 errors.Add(
-                    owner
-                        + ": couldn't find the extension receiver type. The compiler output isn't what we expected."
+                    $"{owner}: couldn't find the extension receiver type. The compiler output isn't what we expected."
                 );
                 continue;
             }
@@ -397,8 +393,7 @@ internal static class InjectedFieldShim
         if (!HasMethodBody(method))
         {
             errors.Add(
-                owner
-                    + " has no method body (extern), so ilyvion's Laboratory can't replace it on RimWorld 1.6 and earlier. Give it a body that throws an exception instead."
+                $"{owner} has no method body (extern), so ilyvion's Laboratory can't replace it on RimWorld 1.6 and earlier. Give it a body that throws an exception instead."
             );
             return false;
         }

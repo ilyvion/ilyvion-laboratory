@@ -29,7 +29,7 @@ public class XPathParent : ICustomParentNameHandler
         if (matches == null || matches.Count == 0)
         {
             Logger.LogError(
-                $"No matches found for ilyvion.XPathParent using provided XPath fragment "
+                "No matches found for ilyvion.XPathParent using provided XPath fragment "
                     + $"'{parentNameData}' for node: \"{node.Name}\". "
                     + $"Resolved XPath: '{resolvedXPath}' "
                     + $"Full node: \"{node.OuterXml}\""
@@ -39,7 +39,7 @@ public class XPathParent : ICustomParentNameHandler
         else if (matches.Count > 1)
         {
             Logger.LogError(
-                $"Multiple matches found for ilyvion.XPathParent using provided XPath fragment "
+                "Multiple matches found for ilyvion.XPathParent using provided XPath fragment "
                     + $"'{parentNameData}' for node: \"{node.Name}\". "
                     + $"Resolved XPath: '{resolvedXPath}' "
                     + $"Full node: \"{node.OuterXml}\"; list of matches:\n- {string.Join("\n- ", matches.Cast<XmlNode>().Select(n => n.OuterXml))}"

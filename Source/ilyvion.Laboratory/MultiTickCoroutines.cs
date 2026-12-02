@@ -298,7 +298,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
             if (++iterations > MaxImmediateCompletionIterations)
             {
                 Logger.LogError(
-                    $"RunCoroutineImmediatelyToCompletion aborted after "
+                    "RunCoroutineImmediatelyToCompletion aborted after "
                         + $"{MaxImmediateCompletionIterations} iterations; "
                         + $"{immediateCompletionList.Count} coroutine(s) never completed. "
                         + "This probably means one is waiting on a resume condition that "

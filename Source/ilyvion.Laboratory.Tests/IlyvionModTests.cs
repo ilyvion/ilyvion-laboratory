@@ -213,6 +213,25 @@ internal sealed class IlyvionModTests
 #endif
 
     [Test]
+    [WarningsAllowed("^\\[ilyvion's Laboratory\\] prefixed warning ")]
+    [ErrorsAllowed("^\\[ilyvion's Laboratory\\] prefixed error ")]
+    public static void MessagesWarningsAndErrorsStartWithTheModName()
+    {
+        var mod = CreateMod();
+        var message = UniqueMessage();
+        var warning = $"prefixed warning {UniqueMessage()}";
+        var error = $"prefixed error {UniqueMessage()}";
+
+        mod.LogMessage(message);
+        mod.LogWarning(warning);
+        mod.LogError(error);
+
+        ExpectLoggedOnce($"[{mod.Content.Name}]", message);
+        ExpectLoggedOnce($"[{mod.Content.Name}]", warning);
+        ExpectLoggedOnce($"[{mod.Content.Name}]", error);
+    }
+
+    [Test]
     public static void LogDevMessageLogsWithDevModeOnAndVerboseLoggingOff()
     {
         var mod = CreateMod();

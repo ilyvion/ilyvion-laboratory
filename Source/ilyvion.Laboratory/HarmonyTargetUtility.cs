@@ -85,14 +85,8 @@ public static class HarmonyTargetUtility
             return true;
         }
 
-        var found =
-            list.Count == 0
-                ? ""
-                : ": "
-                    + string.Join(
-                        ", ",
-                        list.Select(m => $"{m.DeclaringType?.FullDescription()}.{m.Name}")
-                    );
+        var names = list.Select(m => $"{m.DeclaringType?.FullDescription()}.{m.Name}");
+        var found = list.Count == 0 ? "" : $": {string.Join(", ", names)}";
         logError(
             $"Could not {target}, expected exactly one target method but found {list.Count}{found}"
         );
