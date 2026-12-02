@@ -314,6 +314,15 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
             handle.Cancel();
             return handle;
         }
+        if (parent is { IsCancelled: true })
+        {
+            Logger.LogDebug(
+                $"Cancelling coroutine {debugHandle} since the coroutine starting it is cancelled",
+                "Coroutines"
+            );
+            handle.Cancel();
+            return handle;
+        }
         Logger.LogDebug(
             $"Adding CoroutineHandle for {debugHandle} to MultiTickCoroutineManager",
             "Coroutines"
@@ -422,10 +431,14 @@ public class CoroutineHandle
     // Set before the callbacks are called, while IsCompleted is still false.
     private bool _hasEnded;
 
+    // Whether the coroutine's MoveNext() is in progress.
+    private bool _isRunning;
+
     public bool IsStarted { get; private set; }
 
     /// <summary>
-    /// Whether the coroutine will not run any more, because it finished, failed or was cancelled.
+    /// Whether the coroutine will not be resumed any more, because it finished, failed or was
+    /// cancelled.
     /// </summary>
     [MemberNotNullWhen(false, nameof(_coroutine))]
     public bool IsCompleted => _coroutine == null;
@@ -509,23 +522,45 @@ public class CoroutineHandle
             return;
         }
 
+        // Cancelling the coroutine while it is running clears the field.
+        var coroutine = _coroutine;
+        var finished = false;
+        Exception? exception = null;
+        Logger.LogDebug($"Calling MoveNext on {DebugHandle}", "Coroutines");
+        _isRunning = true;
 #pragma warning disable CA1031
-        bool finished;
         try
         {
-            Logger.LogDebug($"Calling MoveNext on {DebugHandle}", "Coroutines");
-            finished = !_coroutine.MoveNext();
+            finished = !coroutine.MoveNext();
             IsStarted = true;
         }
         catch (Exception e)
         {
-            Logger.LogWarning($"MoveNext caused exception on coroutine {DebugHandle}:\n{e}");
-            Fail(e, ref exceptions);
-            return;
+            exception = e;
         }
 #pragma warning restore CA1031
+        _isRunning = false;
 
-        if (finished)
+        if (IsCancelled)
+        {
+            if (exception != null)
+            {
+                Logger.LogError(
+                    $"Coroutine {DebugHandle} threw an exception after it was cancelled:\n"
+                        + exception
+                );
+                (exceptions ??= []).Add(exception);
+            }
+            DisposeCoroutine(coroutine, ref exceptions);
+        }
+        else if (exception != null)
+        {
+            Logger.LogWarning(
+                $"MoveNext caused exception on coroutine {DebugHandle}:\n{exception}"
+            );
+            Fail(exception, ref exceptions);
+        }
+        else if (finished)
         {
             Finish(ref exceptions);
         }
@@ -598,6 +633,16 @@ public class CoroutineHandle
     /// Cancels the coroutine and the coroutines it started. Exceptions thrown by their
     /// <see langword="finally"/> blocks are logged as errors.
     /// </summary>
+    /// <remarks>
+    /// The finished and failed callbacks of a cancelled coroutine are not called.
+    /// <para>
+    /// A coroutine that is cancelled while it is running, such as by itself or by code it calls,
+    /// continues until it yields or ends, and its remaining <see langword="finally"/> blocks run
+    /// then. Coroutines it starts after being cancelled never run, and their handles are already
+    /// cancelled when they are returned. If it throws, the exception is logged as an error, and
+    /// <see cref="Exception"/> is not set.
+    /// </para>
+    /// </remarks>
     public void Cancel()
     {
         List<Exception>? exceptions = null;
@@ -632,7 +677,12 @@ public class CoroutineHandle
         Children.Clear();
         var coroutine = _coroutine;
         _coroutine = null;
-        DisposeCoroutine(coroutine, ref exceptions);
+        // Disposing a running iterator doesn't run its finally blocks, so Resume() disposes it once
+        // it has stopped running.
+        if (!_isRunning)
+        {
+            DisposeCoroutine(coroutine, ref exceptions);
+        }
     }
 
     // A coroutine that is suspended at a yield runs its finally blocks when disposed.

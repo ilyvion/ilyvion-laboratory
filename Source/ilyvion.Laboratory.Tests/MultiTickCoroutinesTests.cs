@@ -668,4 +668,211 @@ internal sealed class MultiTickCoroutinesTests
                 && exceptions[1] == firstFailure
         );
     }
+
+    // Starts a coroutine that cancels itself and then continues with rest in the same step, runs it
+    // to completion, and returns its handle and what happened to it.
+    private static CoroutineHandle RunSelfCancellingCoroutine(
+        Func<List<string>, Coroutine> rest,
+        out List<string> events,
+        out List<Exception>? exceptions
+    )
+    {
+        CoroutineHandle? handle = null;
+        List<string> log = [];
+
+        Coroutine CancelsItself()
+        {
+            yield return ResumeImmediately.Singleton;
+            handle!.Cancel();
+            foreach (var condition in rest(log))
+            {
+                yield return condition;
+            }
+        }
+
+        Coroutine Root()
+        {
+            handle = MultiTickCoroutineManager.StartCoroutine(
+                CancelsItself(),
+                coroutineFinishedCallback: () => log.Add("finished"),
+                coroutineFailedCallback: _ => log.Add("failed")
+            );
+            yield return handle.ResumeWhenOtherCoroutineIsCompleted();
+            yield return new ResumeAfterTicks(3);
+            log.Add("root done");
+        }
+
+        Root().RunImmediatelyToCompletion(out exceptions);
+
+        events = log;
+        return handle!;
+    }
+
+    [Test]
+    public static void CoroutineCancelledWhileRunningRunsItsFinallyBlocksAtItsNextYield()
+    {
+        static Coroutine Yields(List<string> events)
+        {
+            try
+            {
+                events.Add("before yield");
+                yield return ResumeImmediately.Singleton;
+                events.Add("resumed");
+            }
+            finally
+            {
+                events.Add("finally");
+            }
+        }
+
+        var handle = RunSelfCancellingCoroutine(Yields, out var events, out var exceptions);
+
+        Expect.AreEqual("before yield, finally, root done", string.Join(", ", events));
+        Expect.IsTrue(handle is { IsCompleted: true, IsCancelled: true, HasException: false });
+        Expect.IsNull(exceptions);
+    }
+
+    [Test]
+    public static void CoroutineCancelledWhileRunningThatEndsDoesNotCallItsCallbacks()
+    {
+        static Coroutine Ends(List<string> events)
+        {
+            try
+            {
+                events.Add("end");
+                yield break;
+            }
+            finally
+            {
+                events.Add("finally");
+            }
+        }
+
+        var handle = RunSelfCancellingCoroutine(Ends, out var events, out var exceptions);
+
+        Expect.AreEqual("end, finally, root done", string.Join(", ", events));
+        Expect.IsTrue(handle is { IsCompleted: true, IsCancelled: true, HasException: false });
+        Expect.IsNull(exceptions);
+    }
+
+    [Test]
+    [ErrorsAllowed("Coroutine .* threw an exception after it was cancelled")]
+    public static void CoroutineCancelledWhileRunningThatThrowsOnlyReportsTheException()
+    {
+        InvalidOperationException failure = new("expected");
+
+        Coroutine ThrowsAtOnce(List<string> events)
+        {
+            try
+            {
+                Throw();
+                yield return ResumeImmediately.Singleton;
+            }
+            finally
+            {
+                events.Add("finally");
+            }
+        }
+
+        void Throw()
+        {
+            throw failure;
+        }
+
+        var handle = RunSelfCancellingCoroutine(ThrowsAtOnce, out var events, out var exceptions);
+
+        Expect.AreEqual("finally, root done", string.Join(", ", events));
+        Expect.IsTrue(handle is { IsCompleted: true, IsCancelled: true, HasException: false });
+        Expect.IsTrue(exceptions is { Count: 1 } && exceptions[0] == failure);
+    }
+
+    [Test]
+    [ErrorsAllowed(CleanupFailedLog)]
+    public static void ThrowingFinallyBlockOfCoroutineCancelledWhileRunningIsReported()
+    {
+        InvalidOperationException failure = new("expected");
+
+        var handle = RunSelfCancellingCoroutine(
+            _ => NeverResumesAndRunsWhenDisposed(() => throw failure),
+            out var events,
+            out var exceptions
+        );
+
+        Expect.AreEqual("root done", string.Join(", ", events));
+        Expect.IsTrue(handle is { IsCompleted: true, IsCancelled: true, HasException: false });
+        Expect.IsTrue(exceptions is { Count: 1 } && exceptions[0] == failure);
+    }
+
+    [Test]
+    public static void CoroutinesStartedByACancelledCoroutineNeverRun()
+    {
+        CoroutineHandle? startedBeforeYield = null;
+        CoroutineHandle? startedInFinally = null;
+
+        static Coroutine Child(List<string> events)
+        {
+            events.Add("child ran");
+            yield return ResumeImmediately.Singleton;
+        }
+
+        Coroutine StartsChildren(List<string> events)
+        {
+            try
+            {
+                startedBeforeYield = MultiTickCoroutineManager.StartCoroutine(Child(events));
+                yield return ResumeImmediately.Singleton;
+            }
+            finally
+            {
+                startedInFinally = MultiTickCoroutineManager.StartCoroutine(Child(events));
+            }
+        }
+
+        _ = RunSelfCancellingCoroutine(StartsChildren, out var events, out var exceptions);
+
+        Expect.AreEqual("root done", string.Join(", ", events));
+        Expect.IsTrue(startedBeforeYield is { IsCompleted: true, IsCancelled: true });
+        Expect.IsTrue(startedInFinally is { IsCompleted: true, IsCancelled: true });
+        Expect.IsNull(exceptions);
+    }
+
+    [Test]
+    public static void ChildCancellingItsParentRunsTheFinallyBlocksOfBoth()
+    {
+        CoroutineHandle? parent = null;
+        CoroutineHandle? child = null;
+        List<string> disposed = [];
+
+        Coroutine Child()
+        {
+            yield return ResumeImmediately.Singleton;
+            parent!.Cancel();
+            foreach (var condition in NeverResumesAndRunsWhenDisposed(() => disposed.Add("child")))
+            {
+                yield return condition;
+            }
+        }
+
+        Coroutine Parent()
+        {
+            child = MultiTickCoroutineManager.StartCoroutine(Child());
+            foreach (var condition in NeverResumesAndRunsWhenDisposed(() => disposed.Add("parent")))
+            {
+                yield return condition;
+            }
+        }
+
+        Coroutine Root()
+        {
+            parent = MultiTickCoroutineManager.StartCoroutine(Parent());
+            yield return parent.ResumeWhenOtherCoroutineIsCompleted();
+        }
+
+        Root().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.AreEqual("parent, child", string.Join(", ", disposed));
+        Expect.IsTrue(parent is { IsCompleted: true, IsCancelled: true });
+        Expect.IsTrue(child is { IsCompleted: true, IsCancelled: true });
+        Expect.IsNull(exceptions);
+    }
 }
