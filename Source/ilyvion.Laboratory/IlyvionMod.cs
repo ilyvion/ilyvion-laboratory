@@ -50,6 +50,29 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         }
     }
 
+    /// <summary>
+    /// Logs a message only when the player has turned on RimWorld's verbose logging
+    /// (<see cref="Prefs.LogVerbose"/>).
+    /// </summary>
+    [SinceVersion(0, 30, 0)]
+    public virtual void LogVerboseMessage(string msg) => LogVerboseMessage(() => msg);
+
+    /// <summary>
+    /// Logs a message only when the player has turned on RimWorld's verbose logging
+    /// (<see cref="Prefs.LogVerbose"/>).
+    /// </summary>
+    /// <param name="produceMsg">Builds the message; only called when it will be logged.</param>
+    [SinceVersion(0, 30, 0)]
+    public virtual void LogVerboseMessage(Func<string> produceMsg)
+    {
+        if (Prefs.LogVerbose)
+        {
+            ArgumentNullException.ThrowIfNull(produceMsg);
+
+            Log.Message($"[{Content.Name}][VERBOSE] " + produceMsg());
+        }
+    }
+
     [Conditional("DEBUG")]
     public virtual void LogDebug(string message) => LogDevMessage(message);
 
@@ -77,6 +100,16 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         if (!hasLogged)
         {
             LogDevMessage(msg);
+            hasLogged = true;
+        }
+    }
+
+    [SinceVersion(0, 30, 0)]
+    public virtual void LogVerboseMessageOnce(string msg, ref bool hasLogged)
+    {
+        if (!hasLogged)
+        {
+            LogVerboseMessage(msg);
             hasLogged = true;
         }
     }

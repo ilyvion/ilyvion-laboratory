@@ -33,6 +33,14 @@ internal static class Logger
         }
     }
 
+    public static void LogVerbose(string msg)
+    {
+        if (Prefs.LogVerbose)
+        {
+            Log.Message($"[ilyvion's Laboratory][VERBOSE] " + msg);
+        }
+    }
+
     [Conditional("DEBUG")]
     public static void LogDebug(string message, string? category = null)
     {
