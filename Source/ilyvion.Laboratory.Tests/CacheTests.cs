@@ -315,4 +315,97 @@ internal sealed class CacheTests
             handle?.Exception?.Message
         );
     }
+
+    // Regression guard for BO-11: an update cancelled before its first tick used to block every
+    // later update.
+    [Test]
+    public static void MultiTickUpdateCancelledBeforeItStartsCanBeStartedAgain()
+    {
+        var runs = 0;
+
+        Coroutine Updater(AnyBoxed<int> box)
+        {
+            yield return ResumeImmediately.Singleton;
+            box.Value = ++runs;
+        }
+
+        MultiTickCachedValue<int> cached = new(42, Updater, updateInterval: 10);
+
+        Coroutine CancelUpdate()
+        {
+            cached.ForceUpdate().Cancel();
+            yield break;
+        }
+
+        CancelUpdate().RunImmediatelyToCompletion(out _);
+        Expect.AreEqual(42, cached.Value);
+
+        _ = RunUpdate(cached, force: true);
+        Expect.AreEqual(1, cached.Value);
+
+        CancelUpdate().RunImmediatelyToCompletion(out _);
+        // The value is still fresh, so there is no update to return a handle for.
+        Expect.IsNull(RunUpdate(cached));
+
+        _tick = 11;
+        Expect.IsNotNull(RunUpdate(cached));
+        Expect.AreEqual(2, cached.Value);
+    }
+
+    [Test]
+    public static void MultiTickUpdateCancelledWhileRunningCanBeStartedAgain()
+    {
+        var starts = 0;
+
+        Coroutine Updater(AnyBoxed<int> box)
+        {
+            var start = ++starts;
+            yield return new ResumeAfterTicks(5);
+            box.Value = start;
+        }
+
+        MultiTickCachedValue<int> cached = new(42, Updater);
+
+        Coroutine CancelRunningUpdate()
+        {
+            var handle = cached.ForceUpdate();
+            yield return ResumeImmediately.Singleton;
+            Expect.IsTrue(handle is { IsStarted: true, IsCompleted: false });
+            handle.Cancel();
+        }
+
+        CancelRunningUpdate().RunImmediatelyToCompletion(out _);
+        Expect.AreEqual(1, starts);
+        Expect.AreEqual(42, cached.Value);
+
+        _ = RunUpdate(cached, force: true);
+        Expect.AreEqual(2, cached.Value);
+    }
+
+    [Test]
+    public static void MultiTickUpdateInProgressIsNotStartedTwice()
+    {
+        var starts = 0;
+
+        Coroutine Updater(AnyBoxed<int> box)
+        {
+            box.Value = ++starts;
+            yield return new ResumeAfterTicks(5);
+        }
+
+        MultiTickCachedValue<int> cached = new(42, Updater);
+
+        Coroutine Root()
+        {
+            var handle = cached.ForceUpdate();
+            Expect.ReferencesAreEqual(handle, cached.ForceUpdate());
+            yield return ResumeImmediately.Singleton;
+            Expect.ReferencesAreEqual(handle, cached.ForceUpdate());
+            Expect.ReferencesAreEqual(handle, cached.DoUpdateIfNeeded());
+        }
+
+        Root().RunImmediatelyToCompletion(out _);
+        Expect.AreEqual(1, starts);
+        Expect.AreEqual(1, cached.Value);
+    }
 }

@@ -201,8 +201,10 @@ public class MultiTickCachedValue<T>(
     )]
     public CoroutineHandle? DoUpdateIfNeeded(bool force = false)
     {
-        if (_updaterCoroutineHandle == null)
+        // A cancelled update is completed too, even when it never got to run.
+        if (_updaterCoroutineHandle is null or { IsCompleted: true })
         {
+            _updaterCoroutineHandle = null;
             if (
                 force
                 || _lastUpdateTick == -1
@@ -234,8 +236,6 @@ public class MultiTickCachedValue<T>(
 
     private IEnumerable<IResumeCondition> UpdateValueCoroutine()
     {
-        using var _ = new DoOnDispose(() => _updaterCoroutineHandle = null);
-
         AnyBoxed<T?> newCount = new(default);
         var updaterHandle = MultiTickCoroutineManager.StartCoroutine(_updaterCoroutine(newCount));
         yield return updaterHandle.ResumeWhenOtherCoroutineIsCompleted();
