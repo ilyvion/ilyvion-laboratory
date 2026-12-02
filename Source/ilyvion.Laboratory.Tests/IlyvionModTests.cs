@@ -135,6 +135,129 @@ internal sealed class IlyvionModTests
         Expect.AreEqual($"{expectedPrefix} {message}", texts.FirstOrDefault());
     }
 
+    private sealed class ProducerOverridingMod(ModContentPack content) : IlyvionMod(content)
+    {
+        public List<string> DevMessages { get; } = [];
+
+        public List<string> VerboseMessages { get; } = [];
+
+        public override void LogDevMessage(Func<string> produceMsg) =>
+            DevMessages.Add(produceMsg());
+
+        public override void LogVerboseMessage(Func<string> produceMsg) =>
+            VerboseMessages.Add(produceMsg());
+    }
+
+    [Test]
+    public static void StringMessagesReachOverriddenProducerOverloads()
+    {
+        var mod = new ProducerOverridingMod(CreateMod().Content);
+
+        WithPrefs(
+            logVerbose: true,
+            devMode: true,
+            () =>
+            {
+                mod.LogDevMessage("dev");
+                mod.LogVerboseMessage("verbose");
+            }
+        );
+
+        Expect.AreEqual("dev", string.Join(",", mod.DevMessages));
+        Expect.AreEqual("verbose", string.Join(",", mod.VerboseMessages));
+    }
+
+#if v1_7_OR_GREATER
+    private static long AllocatedBytesPerThousandCalls(Action<string> log)
+    {
+        // The first call may allocate for one-time initialization.
+        log("message");
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1000; i++)
+        {
+            log("message");
+        }
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    [Test]
+    public static void LogDevMessageAllocatesNothingWithDevModeOff()
+    {
+        var mod = CreateMod();
+        var allocated = -1L;
+
+        WithPrefs(
+            logVerbose: true,
+            devMode: false,
+            () => allocated = AllocatedBytesPerThousandCalls(mod.LogDevMessage)
+        );
+
+        Expect.AreEqual(0L, allocated);
+    }
+
+    [Test]
+    public static void LogVerboseMessageAllocatesNothingWithVerboseLoggingOff()
+    {
+        var mod = CreateMod();
+        var allocated = -1L;
+
+        WithPrefs(
+            logVerbose: false,
+            devMode: true,
+            () => allocated = AllocatedBytesPerThousandCalls(mod.LogVerboseMessage)
+        );
+
+        Expect.AreEqual(0L, allocated);
+    }
+#endif
+
+    [Test]
+    public static void LogDevMessageLogsWithDevModeOnAndVerboseLoggingOff()
+    {
+        var mod = CreateMod();
+        var message = UniqueMessage();
+        var producedMessage = UniqueMessage();
+
+        WithPrefs(
+            logVerbose: false,
+            devMode: true,
+            () =>
+            {
+                mod.LogDevMessage(message);
+                mod.LogDevMessage(() => producedMessage);
+            }
+        );
+
+        ExpectLoggedOnce($"[{mod.Content.Name}][DEV]", message);
+        ExpectLoggedOnce($"[{mod.Content.Name}][DEV]", producedMessage);
+    }
+
+    [Test]
+    public static void LogDevMessageLogsNothingWithDevModeOffAndVerboseLoggingOn()
+    {
+        var mod = CreateMod();
+        var message = UniqueMessage();
+        var produced = false;
+
+        WithPrefs(
+            logVerbose: true,
+            devMode: false,
+            () =>
+            {
+                mod.LogDevMessage(message);
+                mod.LogDevMessage(() =>
+                {
+                    produced = true;
+                    return message;
+                });
+            }
+        );
+
+        Expect.IsEmpty(LoggedTexts(message));
+        Expect.IsFalse(produced);
+    }
+
     [Test]
     public static void LogVerboseMessageLogsWithVerboseLoggingOnAndDevModeOff()
     {

@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Errors logged when Scribe_Either.Look can't work out a value's LookMode, or when the mod can't patch the game's save and load code, now start with the mod's name, so it's clear which mod they come from.
 - One of the errors logged when the mod can't patch the game's save code no longer says that it was the load code that couldn't be patched.
+- Passing a string to IlyvionMod.LogDevMessage no longer allocates memory when dev mode is off, so mods that call it often create less garbage. A mod that overrides the LogDevMessage overload taking a function only gets these messages through it when dev mode is on.
 
 ## [0.29.0] - 2026-11-25
 

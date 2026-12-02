@@ -37,7 +37,17 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
 
     public virtual void LogMessage(string msg) => Log.Message($"[{Content.Name}] " + msg);
 
-    public virtual void LogDevMessage(string msg) => LogDevMessage(() => msg);
+    // A lambda capturing a parameter allocates its closure on entry to the method declaring it, so
+    // the capture is kept out of the methods that check whether logging is on.
+    private static Func<string> ProducerOf(string msg) => () => msg;
+
+    public virtual void LogDevMessage(string msg)
+    {
+        if (Prefs.DevMode)
+        {
+            LogDevMessage(ProducerOf(msg));
+        }
+    }
 
     [SinceVersion(0, 20, 0)]
     public virtual void LogDevMessage(Func<string> produceMsg)
@@ -55,7 +65,13 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     /// (<see cref="Prefs.LogVerbose"/>).
     /// </summary>
     [SinceVersion(0, 30, 0)]
-    public virtual void LogVerboseMessage(string msg) => LogVerboseMessage(() => msg);
+    public virtual void LogVerboseMessage(string msg)
+    {
+        if (Prefs.LogVerbose)
+        {
+            LogVerboseMessage(ProducerOf(msg));
+        }
+    }
 
     /// <summary>
     /// Logs a message only when the player has turned on RimWorld's verbose logging
