@@ -153,7 +153,7 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
             if (!codeMatcher.IsValid)
             {
                 Logger.LogError(
-                    "Could not reverse patch ScribeLoader.InitLoading, IL does not match expectations: accessing this not found after storing Exception [ldarg.0]."
+                    "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: accessing this not found after storing Exception [ldarg.0]."
                 );
                 return codeMatcher.Instructions();
             }

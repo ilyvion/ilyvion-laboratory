@@ -55,4 +55,39 @@ internal sealed class ScribeInitReversePatchTests
     [Test]
     public static void InitSavingTranspilerLogsOnlyThroughLogger() =>
         ExpectNoDirectLogCalls(typeof(Verse_ScribeSaver_InitSaving_Reverse));
+
+    private static void ExpectMismatchErrorsName(Type patchType, string patchedMethod)
+    {
+        var errors = PatchProcessor
+            .GetOriginalInstructions(TranspilerOf(patchType))
+            .Select(i => i.operand)
+            .OfType<string>()
+            .Where(s => s.Contains("IL does not match expectations", StringComparison.Ordinal))
+            .ToList();
+
+        Expect.IsNotEmpty(errors);
+        Expect.All(
+            errors,
+            e =>
+                e.StartsWith(
+                    $"Could not reverse patch {patchedMethod}, IL does not match expectations: ",
+                    StringComparison.Ordinal
+                )
+        );
+    }
+
+    [Test]
+    public static void InitLoadingMismatchErrorsNameThePatchedMethod() =>
+        ExpectMismatchErrorsName(
+            typeof(Verse_ScribeLoader_InitLoading_Reverse),
+            "ScribeLoader.InitLoading"
+        );
+
+    // Regression guard for BO-5: one of the saving patch's errors named ScribeLoader.InitLoading.
+    [Test]
+    public static void InitSavingMismatchErrorsNameThePatchedMethod() =>
+        ExpectMismatchErrorsName(
+            typeof(Verse_ScribeSaver_InitSaving_Reverse),
+            "ScribeSaver.InitSaving"
+        );
 }
