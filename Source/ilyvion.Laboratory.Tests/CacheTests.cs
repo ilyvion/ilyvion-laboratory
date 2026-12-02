@@ -435,6 +435,91 @@ internal sealed class CacheTests
         Expect.AreEqual(2, cached.Value);
     }
 
+    // Regression guard for BO-14: the update used to be cancelled along with the coroutine that
+    // requested it, so others waiting on it resumed with the old value.
+    [Test]
+    public static void MultiTickUpdateOutlivesTheCancelledCoroutineThatRequestedIt()
+    {
+        static Coroutine Updater(AnyBoxed<int> box)
+        {
+            yield return new ResumeAfterTicks(5);
+            box.Value = 1;
+        }
+
+        MultiTickCachedValue<int> cached = new(42, Updater);
+        CoroutineHandle? requestedUpdate = null;
+        CoroutineHandle? awaitedUpdate = null;
+        int? valueSeenByWaiter = null;
+
+        Coroutine Requester()
+        {
+            requestedUpdate = cached.ForceUpdate();
+            yield return requestedUpdate.ResumeWhenOtherCoroutineIsCompleted();
+        }
+
+        Coroutine Waiter()
+        {
+            awaitedUpdate = cached.ForceUpdate();
+            yield return awaitedUpdate.ResumeWhenOtherCoroutineIsCompleted();
+            valueSeenByWaiter = cached.Value;
+        }
+
+        Coroutine Root()
+        {
+            var requester = MultiTickCoroutineManager.StartCoroutine(Requester());
+            _ = MultiTickCoroutineManager.StartCoroutine(Waiter());
+            yield return new ResumeAfterTicks(1);
+            Expect.IsTrue(requestedUpdate is { IsStarted: true, IsCompleted: false });
+            requester.Cancel();
+            Expect.IsTrue(requester.IsCancelled);
+        }
+
+        Root().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.IsNull(exceptions);
+        Expect.IsNotNull(awaitedUpdate);
+        Expect.ReferencesAreEqual(requestedUpdate, awaitedUpdate);
+        Expect.IsTrue(awaitedUpdate is { IsCompleted: true, IsCancelled: false });
+        Expect.AreEqual(1, valueSeenByWaiter);
+    }
+
+    [Test]
+    public static void CancellingAMultiTickUpdatesHandleCancelsItsUpdaterAndIsVisibleToWaiters()
+    {
+        var updaterFinished = false;
+
+        Coroutine Updater(AnyBoxed<int> box)
+        {
+            yield return new ResumeAfterTicks(5);
+            updaterFinished = true;
+            box.Value = 1;
+        }
+
+        MultiTickCachedValue<int> cached = new(42, Updater);
+        bool? cancellationSeenByWaiter = null;
+
+        Coroutine Waiter()
+        {
+            var update = cached.ForceUpdate();
+            yield return update.ResumeWhenOtherCoroutineIsCompleted();
+            cancellationSeenByWaiter = update.IsCancelled;
+        }
+
+        Coroutine Root()
+        {
+            _ = MultiTickCoroutineManager.StartCoroutine(Waiter());
+            yield return new ResumeAfterTicks(1);
+            cached.ForceUpdate().Cancel();
+        }
+
+        Root().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.IsNull(exceptions);
+        Expect.IsTrue(cancellationSeenByWaiter == true);
+        Expect.IsFalse(updaterFinished);
+        Expect.AreEqual(42, cached.Value);
+    }
+
     // Regression guard for BO-13: the age of the value is negative in a game with a lower tick,
     // which used to count as fresh.
     [Test]

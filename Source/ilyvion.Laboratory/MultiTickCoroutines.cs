@@ -206,6 +206,38 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
         Action? coroutineFinishedCallback = null,
         Action<Exception>? coroutineFailedCallback = null,
         string? debugHandle = null
+    ) =>
+        StartCoroutine(
+            coroutine,
+            currentlyRunningCoroutine,
+            coroutineFinishedCallback,
+            coroutineFailedCallback,
+            debugHandle
+        );
+
+    /// <summary>
+    /// Starts a coroutine that isn't cancelled along with the coroutine that started it.
+    /// </summary>
+    internal static CoroutineHandle StartCoroutineWithoutParent(
+        IEnumerable<IResumeCondition> coroutine,
+        Action? coroutineFinishedCallback = null,
+        Action<Exception>? coroutineFailedCallback = null,
+        string? debugHandle = null
+    ) =>
+        StartCoroutine(
+            coroutine,
+            null,
+            coroutineFinishedCallback,
+            coroutineFailedCallback,
+            debugHandle
+        );
+
+    private static CoroutineHandle StartCoroutine(
+        IEnumerable<IResumeCondition> coroutine,
+        CoroutineHandle? parent,
+        Action? coroutineFinishedCallback,
+        Action<Exception>? coroutineFailedCallback,
+        string? debugHandle
     )
     {
         ArgumentNullException.ThrowIfNull(coroutine);
@@ -215,7 +247,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
         Logger.LogDebug($"Creating CoroutineHandle for {debugHandle}", "Coroutines");
         CoroutineHandle handle = new(
             coroutine.GetEnumerator(),
-            currentlyRunningCoroutine,
+            parent,
             debugHandle,
             coroutineFinishedCallback,
             coroutineFailedCallback
@@ -342,10 +374,23 @@ public class CoroutineHandle
     private readonly Action? _coroutineFinishedCallback;
     private readonly Action<Exception>? _coroutineFailedCallback;
 
+    // Set before the callbacks are called, while IsCompleted is still false.
+    private bool _hasEnded;
+
     public bool IsStarted { get; private set; }
 
+    /// <summary>
+    /// Whether the coroutine will not run any more, because it finished, failed or was cancelled.
+    /// </summary>
     [MemberNotNullWhen(false, nameof(_coroutine))]
     public bool IsCompleted => _coroutine == null;
+
+    /// <summary>
+    /// Whether the coroutine was cancelled, directly or along with the coroutine that started it,
+    /// before it finished or failed.
+    /// </summary>
+    [SinceVersion(0, 30, 0)]
+    public bool IsCancelled { get; private set; }
 
     internal CoroutineHandle? Parent { get; private set; }
 
@@ -457,6 +502,7 @@ public class CoroutineHandle
 #pragma warning disable CA1031
     private void Fail(Exception exception, ref List<Exception>? exceptions)
     {
+        _hasEnded = true;
         Exception = exception;
         (exceptions ??= []).Add(exception);
 
@@ -487,6 +533,7 @@ public class CoroutineHandle
 
     private void Finish(ref List<Exception>? exceptions)
     {
+        _hasEnded = true;
         Logger.LogDebug($"Cleaning up coroutine {DebugHandle} since it finished", "Coroutines");
         try
         {
@@ -516,6 +563,10 @@ public class CoroutineHandle
     public void Cancel()
     {
         Logger.LogDebug($"Cancelling coroutine {DebugHandle}", "Coroutines");
+        if (!IsCompleted && !_hasEnded)
+        {
+            IsCancelled = true;
+        }
         foreach (var child in Children)
         {
             child.Cancel();
@@ -572,7 +623,8 @@ public class ResumeAfterTicks(int ticksToWait) : IResumeCondition
 
 /// <summary>
 /// Resumes the returning coroutine after the coroutine given by the provided handle has finished
-/// running.
+/// running, failed or been cancelled. Check <see cref="CoroutineHandle.Exception"/> and
+/// <see cref="CoroutineHandle.IsCancelled"/> to tell which.
 /// </summary>
 public class ResumeWhenOtherCoroutineIsCompleted(CoroutineHandle handle) : IResumeCondition
 {

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - IlyvionMod.LogVerboseMessage and LogVerboseMessageOnce log a message only when RimWorld's 'Verbose logging' option is on, so mods can keep diagnostic output out of normal logs. LogVerboseMessage also accepts a function that builds the message, which is only called when the message will be logged.
 - RunImmediatelyToCompletion and RunCoroutineImmediatelyToCompletion have an overload with an 'out List<Exception>? exceptions' argument, which gives the caller the exceptions thrown by the coroutine and by any coroutines started while it ran, or null if there were none.
+- CoroutineHandle.IsCancelled tells whether a coroutine was cancelled before it finished or failed. IsCompleted is true in all three cases.
 
 ### Changed
 
@@ -29,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cancelling a MultiTickCachedValue's update before it has started running no longer keeps the value from ever being updated again.
 - When a coroutine's resume condition throws, such as the function given to ResumeWhenTrue, or a coroutine yields null, only that coroutine fails, and other coroutines keep running. Before, the condition was checked again every tick and coroutines from any mod could stop running. The failure is reported like any other exception in a coroutine: through its CoroutineHandle, its failed callback and the 'exceptions' of RunImmediatelyToCompletion and RunCoroutineImmediatelyToCompletion.
 - A CachedValue, CachedValues or MultiTickCachedValue that a mod keeps when the player starts or loads another game, such as in a static field, no longer treats the previous game's value as up to date. A MultiTickCachedValue also no longer stops updating when the previous game was left in the middle of an update.
+- Cancelling a coroutine that requested a MultiTickCachedValue update no longer cancels the update, so other coroutines waiting for the same update get the new value. Cancelling the update's own CoroutineHandle still cancels it for everyone.
 
 ## [0.29.0] - 2026-11-25
 

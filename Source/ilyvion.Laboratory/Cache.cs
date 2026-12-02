@@ -229,6 +229,12 @@ public class CachedValue<T>
 /// instance can be kept across games: the first update requested in another game is always started,
 /// and <see cref="Value"/> keeps the previous game's value until that update has finished.
 /// </summary>
+/// <remarks>
+/// Everyone requesting an update while one is in progress gets the same handle. The update keeps
+/// running if the coroutine that requested it is cancelled, but cancelling the handle itself cancels
+/// the update for everyone. <see cref="Coroutines.CoroutineHandle.IsCancelled"/> tells whether that
+/// happened.
+/// </remarks>
 public class MultiTickCachedValue<T>(
     T initial,
     Func<AnyBoxed<T?>, IEnumerable<IResumeCondition>> updaterCoroutine,
@@ -272,7 +278,8 @@ public class MultiTickCachedValue<T>(
                 || CacheClock.CurrentTick() - _lastUpdateTick > _updateInterval
             )
             {
-                _updaterCoroutineHandle = MultiTickCoroutineManager.StartCoroutine(
+                // The handle is shared, so the update can't belong to the coroutine requesting it.
+                _updaterCoroutineHandle = MultiTickCoroutineManager.StartCoroutineWithoutParent(
                     UpdateValueCoroutine(),
                     // Also called after a failure, so a failed update is retried after the interval.
                     () => _lastUpdateTick = CacheClock.CurrentTick(),

@@ -217,6 +217,71 @@ internal sealed class MultiTickCoroutinesTests
             ImmediatelyDone().RunImmediatelyToCompletion(out _)
         );
 
+    [Test]
+    public static void CancellingACoroutineMarksItAndItsUnfinishedChildrenAsCancelled()
+    {
+        CoroutineHandle? parent = null;
+        CoroutineHandle? finishedChild = null;
+        CoroutineHandle? runningChild = null;
+
+        static Coroutine NeverResumes()
+        {
+            yield return new ResumeWhenTrue(() => false);
+        }
+
+        Coroutine Parent()
+        {
+            finishedChild = MultiTickCoroutineManager.StartCoroutine(ImmediatelyDone());
+            runningChild = MultiTickCoroutineManager.StartCoroutine(NeverResumes());
+            yield return finishedChild.ResumeWhenOtherCoroutineIsCompleted();
+            yield return new ResumeWhenTrue(() => false);
+        }
+
+        Coroutine Root()
+        {
+            parent = MultiTickCoroutineManager.StartCoroutine(Parent());
+            yield return new ResumeAfterTicks(5);
+            Expect.IsTrue(parent is { IsCompleted: false, IsCancelled: false });
+            parent.Cancel();
+        }
+
+        Root().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.IsNull(exceptions);
+        Expect.IsTrue(parent is { IsCompleted: true, IsCancelled: true });
+        Expect.IsTrue(runningChild is { IsCompleted: true, IsCancelled: true });
+        Expect.IsTrue(finishedChild is { IsCompleted: true, IsCancelled: false });
+    }
+
+    // IsCompleted is still false while the callbacks are called.
+    [Test]
+    [WarningsAllowed(CoroutineFailedLog)]
+    public static void CancellingACoroutineThatHasEndedDoesNotMarkItAsCancelled()
+    {
+        CoroutineHandle? finished = null;
+        CoroutineHandle? failed = null;
+
+        Coroutine Root()
+        {
+            finished = MultiTickCoroutineManager.StartCoroutine(
+                ImmediatelyDone(),
+                coroutineFinishedCallback: () => finished!.Cancel()
+            );
+            failed = MultiTickCoroutineManager.StartCoroutine(
+                Throws(new InvalidOperationException("expected")),
+                coroutineFailedCallback: _ => failed!.Cancel()
+            );
+            yield return finished.ResumeWhenOtherCoroutineIsCompleted();
+            yield return failed.ResumeWhenOtherCoroutineIsCompleted();
+            finished.Cancel();
+        }
+
+        Root().RunImmediatelyToCompletion(out _);
+
+        Expect.IsTrue(finished is { IsCompleted: true, IsCancelled: false });
+        Expect.IsTrue(failed is { IsCompleted: true, IsCancelled: false, HasException: true });
+    }
+
     private const string FinishedCallbackFailedLog = "The finished callback of coroutine .* threw";
     private const string FailedCallbackFailedLog = "The failed callback of coroutine .* threw";
 
