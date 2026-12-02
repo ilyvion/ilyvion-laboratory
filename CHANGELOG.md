@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-02
+
 ### Added
 
 - IlyvionMod.LogVerboseMessage and LogVerboseMessageOnce log a message only when RimWorld's 'Verbose logging' option is on, so mods can keep diagnostic output out of normal logs. LogVerboseMessage also accepts a function that builds the message, which is only called when the message will be logged.
@@ -328,7 +330,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First implementation of the library.
 
-[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.29.0..v0.30.0
 [0.29.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.28.0..v0.29.0
 [0.28.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.27.0..v0.28.0
 [0.27.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.26.0..v0.27.0
