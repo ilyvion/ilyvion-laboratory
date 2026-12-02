@@ -323,4 +323,139 @@ internal sealed class MultiTickCoroutinesTests
             StartsCoroutineWithThrowingCallback().RunImmediatelyToCompletion(out _)
         );
     }
+
+    private const string ResumeConditionFailedLog = "The resume condition of coroutine .* threw";
+    private const string CleanupFailedLog = "Disposing coroutine .* threw";
+
+    [Test]
+    [WarningsAllowed(ResumeConditionFailedLog)]
+    public static void ThrowingResumeConditionFailsItsCoroutineOnceAndDoesNotStopOtherCoroutines()
+    {
+        InvalidOperationException conditionFailure = new("condition");
+        var conditionChecks = 0;
+        var stepsOfLaterCoroutine = 0;
+        var resumedAfterCondition = false;
+        var waiterResumed = false;
+        List<string> events = [];
+        CoroutineHandle? handle = null;
+
+        Coroutine WaitsOnThrowingCondition()
+        {
+            try
+            {
+                yield return new ResumeWhenTrue(() =>
+                {
+                    conditionChecks++;
+                    throw conditionFailure;
+                });
+                resumedAfterCondition = true;
+            }
+            finally
+            {
+                events.Add("finally");
+            }
+        }
+
+        Coroutine Later()
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                stepsOfLaterCoroutine++;
+                yield return ResumeImmediately.Singleton;
+            }
+        }
+
+        Coroutine Root()
+        {
+            handle = MultiTickCoroutineManager.StartCoroutine(
+                WaitsOnThrowingCondition(),
+                coroutineFinishedCallback: () => events.Add("finished"),
+                coroutineFailedCallback: e =>
+                    events.Add(e == conditionFailure ? "failed" : "failed with another exception")
+            );
+            _ = MultiTickCoroutineManager.StartCoroutine(Later());
+            yield return handle.ResumeWhenOtherCoroutineIsCompleted();
+            waiterResumed = true;
+        }
+
+        Root().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.AreEqual(1, conditionChecks);
+        Expect.AreEqual(5, stepsOfLaterCoroutine);
+        Expect.IsFalse(resumedAfterCondition);
+        Expect.IsTrue(waiterResumed);
+        Expect.AreEqual("finally, failed, finished", string.Join(", ", events));
+        Expect.IsTrue(handle is { IsCompleted: true } && handle.Exception == conditionFailure);
+        Expect.IsTrue(exceptions is { Count: 1 } && exceptions[0] == conditionFailure);
+    }
+
+    [Test]
+    [WarningsAllowed(ResumeConditionFailedLog)]
+    public static void YieldingNullFailsTheCoroutine()
+    {
+        List<string> events = [];
+
+        Coroutine YieldsNull()
+        {
+            yield return null!;
+            events.Add("resumed");
+        }
+
+        YieldsNull().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.IsEmpty(events);
+        Expect.IsTrue(exceptions is { Count: 1 } && exceptions[0] is NullReferenceException);
+    }
+
+    // A coroutine that fails on its resume condition is suspended, so disposing it runs its
+    // finally blocks, which can throw too.
+    [Test]
+    [WarningsAllowed(ResumeConditionFailedLog)]
+    [ErrorsAllowed(CleanupFailedLog)]
+    public static void ThrowingFinallyBlockAfterThrowingResumeConditionDoesNotPreventCompletion()
+    {
+        InvalidOperationException conditionFailure = new("condition");
+        InvalidOperationException finallyFailure = new("finally");
+        var failedCalls = 0;
+        var finishedCalls = 0;
+        CoroutineHandle? handle = null;
+
+        Coroutine ThrowsInFinally()
+        {
+            try
+            {
+                yield return new ResumeWhenTrue(() => throw conditionFailure);
+            }
+            finally
+            {
+                ThrowFinallyFailure();
+            }
+        }
+
+        void ThrowFinallyFailure()
+        {
+            throw finallyFailure;
+        }
+
+        Coroutine Root()
+        {
+            handle = MultiTickCoroutineManager.StartCoroutine(
+                ThrowsInFinally(),
+                coroutineFinishedCallback: () => finishedCalls++,
+                coroutineFailedCallback: _ => failedCalls++
+            );
+            yield return handle.ResumeWhenOtherCoroutineIsCompleted();
+        }
+
+        Root().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.AreEqual(1, failedCalls);
+        Expect.AreEqual(1, finishedCalls);
+        Expect.IsTrue(handle is { IsCompleted: true } && handle.Exception == conditionFailure);
+        Expect.IsTrue(
+            exceptions is { Count: 2 }
+                && exceptions[0] == conditionFailure
+                && exceptions[1] == finallyFailure
+        );
+    }
 }

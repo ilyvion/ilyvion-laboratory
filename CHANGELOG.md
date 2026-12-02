@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When a MultiTickCachedValue's updater throws, the cached value is kept instead of being replaced with 0, null or a partial result. The CoroutineHandle for the update reports the failure, and DoUpdateIfNeeded tries again once the update interval has passed.
 - When a coroutine's finished or failed callback throws, other coroutines keep running, the callback is no longer called again every tick, and coroutines waiting for that coroutine resume. The exception is logged as an error. RunImmediatelyToCompletion and RunCoroutineImmediatelyToCompletion no longer throw it, but include it in 'exceptions'.
 - Cancelling a MultiTickCachedValue's update before it has started running no longer keeps the value from ever being updated again.
+- When a coroutine's resume condition throws, such as the function given to ResumeWhenTrue, or a coroutine yields null, only that coroutine fails, and other coroutines keep running. Before, the condition was checked again every tick and coroutines from any mod could stop running. The failure is reported like any other exception in a coroutine: through its CoroutineHandle, its failed callback and the 'exceptions' of RunImmediatelyToCompletion and RunCoroutineImmediatelyToCompletion.
 
 ## [0.29.0] - 2026-11-25
 
