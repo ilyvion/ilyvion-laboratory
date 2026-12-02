@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cancelling a coroutine now also cancels the coroutines it started right after calling RunImmediatelyToCompletion or RunCoroutineImmediatelyToCompletion. Before, those kept running.
 - When a coroutine's finished or failed callback throws, a coroutine started afterwards is no longer treated as that coroutine's child, so it's no longer cancelled along with it.
 - When a MultiTickCachedValue's updater throws, the cached value is kept instead of being replaced with 0, null or a partial result. The CoroutineHandle for the update reports the failure, and DoUpdateIfNeeded tries again once the update interval has passed.
+- When a coroutine's finished or failed callback throws, other coroutines keep running, the callback is no longer called again every tick, and coroutines waiting for that coroutine resume. The exception is logged as an error. RunImmediatelyToCompletion and RunCoroutineImmediatelyToCompletion no longer throw it, but include it in 'exceptions'.
 
 ## [0.29.0] - 2026-11-25
 

@@ -173,21 +173,16 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                 if (coroutine.ShouldRun())
                 {
                     Logger.LogDebug("...YES! Resuming!", "Coroutines");
-                    // Resuming can run other coroutines (nested immediate completion), and a
-                    // finished or failed callback can throw.
+                    // Resuming can run other coroutines (nested immediate completion).
                     var previouslyRunningCoroutine = currentlyRunningCoroutine;
                     currentlyRunningCoroutine = coroutine;
                     try
                     {
-                        coroutine.Resume();
+                        coroutine.Resume(ref exceptions);
                     }
                     finally
                     {
                         currentlyRunningCoroutine = previouslyRunningCoroutine;
-                    }
-                    if (coroutine.Exception is { } exception)
-                    {
-                        (exceptions ??= []).Add(exception);
                     }
                 }
                 else
@@ -263,10 +258,11 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     /// </summary>
     /// <param name="coroutine">The coroutine to run.</param>
     /// <param name="exceptions">
-    /// The exceptions thrown by <paramref name="coroutine"/> and the coroutines started while it
-    /// ran, in the order they were thrown, or <see langword="null"/> if none threw. This includes
-    /// exceptions the coroutines handled among themselves. Giving up on coroutines that never
-    /// complete is logged as an error and doesn't add an exception.
+    /// The exceptions thrown by <paramref name="coroutine"/>, the coroutines started while it ran,
+    /// and their finished and failed callbacks, in the order they were thrown, or
+    /// <see langword="null"/> if none threw. This includes exceptions the coroutines handled among
+    /// themselves. Giving up on coroutines that never complete is logged as an error and doesn't
+    /// add an exception.
     /// </param>
     [SinceVersion(0, 30, 0)]
     public static void RunCoroutineImmediatelyToCompletion(
@@ -376,10 +372,10 @@ public class CoroutineHandle
     internal bool ShouldRun() => !IsCompleted && (!IsStarted || _coroutine.Current.ShouldResume());
 
     /// <summary>
-    /// Resumes the coroutine.
+    /// Resumes the coroutine. Exceptions thrown by the coroutine or its callbacks are logged and
+    /// added to <paramref name="exceptions"/>.
     /// </summary>
-    /// <returns>true when coroutine finishes</returns>
-    internal void Resume()
+    internal void Resume(ref List<Exception>? exceptions)
     {
         if (IsCompleted)
         {
@@ -402,16 +398,44 @@ public class CoroutineHandle
             Logger.LogWarning($"MoveNext caused exception on coroutine {DebugHandle}:\n{e}");
             finished = true;
             Exception = e;
-            _coroutineFailedCallback?.Invoke(e);
+            (exceptions ??= []).Add(e);
+            try
+            {
+                _coroutineFailedCallback?.Invoke(e);
+            }
+            catch (Exception callbackException)
+            {
+                ReportCallbackException("failed", callbackException, ref exceptions);
+            }
         }
 
         if (finished)
         {
             Logger.LogDebug($"Cleaning up coroutine {DebugHandle} since it finished", "Coroutines");
-            _coroutineFinishedCallback?.Invoke();
+            try
+            {
+                _coroutineFinishedCallback?.Invoke();
+            }
+            catch (Exception callbackException)
+            {
+                ReportCallbackException("finished", callbackException, ref exceptions);
+            }
             Cleanup();
         }
 #pragma warning restore CA1031
+    }
+
+    private void ReportCallbackException(
+        string callbackName,
+        Exception exception,
+        ref List<Exception>? exceptions
+    )
+    {
+        Logger.LogError(
+            $"The {callbackName} callback of coroutine {DebugHandle} threw an exception:\n"
+                + exception
+        );
+        (exceptions ??= []).Add(exception);
     }
 
     public void Cancel()

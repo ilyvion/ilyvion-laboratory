@@ -217,7 +217,97 @@ internal sealed class MultiTickCoroutinesTests
             ImmediatelyDone().RunImmediatelyToCompletion(out _)
         );
 
+    private const string FinishedCallbackFailedLog = "The finished callback of coroutine .* threw";
+    private const string FailedCallbackFailedLog = "The failed callback of coroutine .* threw";
+
     [Test]
+    [ErrorsAllowed(FinishedCallbackFailedLog)]
+    public static void ThrowingFinishedCallbackIsCalledOnceAndDoesNotStopOtherCoroutines()
+    {
+        InvalidOperationException callbackFailure = new("callback");
+        var callbackCalls = 0;
+        var stepsOfLaterCoroutine = 0;
+        var waiterResumed = false;
+        CoroutineHandle? handle = null;
+
+        Coroutine Later()
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                stepsOfLaterCoroutine++;
+                yield return ResumeImmediately.Singleton;
+            }
+        }
+
+        Coroutine Root()
+        {
+            handle = MultiTickCoroutineManager.StartCoroutine(
+                ImmediatelyDone(),
+                coroutineFinishedCallback: () =>
+                {
+                    callbackCalls++;
+                    throw callbackFailure;
+                }
+            );
+            _ = MultiTickCoroutineManager.StartCoroutine(Later());
+            yield return handle.ResumeWhenOtherCoroutineIsCompleted();
+            waiterResumed = true;
+        }
+
+        Root().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.AreEqual(1, callbackCalls);
+        Expect.AreEqual(5, stepsOfLaterCoroutine);
+        Expect.IsTrue(waiterResumed);
+        Expect.IsTrue(handle is { IsCompleted: true, HasException: false });
+        Expect.IsTrue(exceptions is { Count: 1 } && exceptions[0] == callbackFailure);
+    }
+
+    [Test]
+    [WarningsAllowed(CoroutineFailedLog)]
+    [ErrorsAllowed(FailedCallbackFailedLog, FinishedCallbackFailedLog)]
+    public static void ThrowingFailedCallbackDoesNotPreventFinishedCallbackOrCompletion()
+    {
+        InvalidOperationException failure = new("coroutine");
+        InvalidOperationException failedCallbackFailure = new("failed callback");
+        InvalidOperationException finishedCallbackFailure = new("finished callback");
+        var failedCalls = 0;
+        var finishedCalls = 0;
+        CoroutineHandle? handle = null;
+
+        Coroutine Root()
+        {
+            handle = MultiTickCoroutineManager.StartCoroutine(
+                Throws(failure),
+                coroutineFinishedCallback: () =>
+                {
+                    finishedCalls++;
+                    throw finishedCallbackFailure;
+                },
+                coroutineFailedCallback: _ =>
+                {
+                    failedCalls++;
+                    throw failedCallbackFailure;
+                }
+            );
+            yield return handle.ResumeWhenOtherCoroutineIsCompleted();
+        }
+
+        Root().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.AreEqual(1, failedCalls);
+        Expect.AreEqual(1, finishedCalls);
+        Expect.IsTrue(handle is { IsCompleted: true } && handle.Exception == failure);
+        Expect.IsTrue(
+            exceptions is { Count: 3 }
+                && exceptions[0] == failure
+                && exceptions[1] == failedCallbackFailure
+                && exceptions[2] == finishedCallbackFailure
+        );
+    }
+
+    [Test]
+    [ErrorsAllowed(FinishedCallbackFailedLog)]
     public static void ChildStartedAfterThrowingCallbackIsCancelledWithItsParent()
     {
         static Coroutine StartsCoroutineWithThrowingCallback()
@@ -230,9 +320,7 @@ internal sealed class MultiTickCoroutinesTests
         }
 
         ExpectChildStartedAfterNestedRunIsCancelledWithParent(() =>
-            _ = Expect.Throws<InvalidOperationException>(() =>
-                StartsCoroutineWithThrowingCallback().RunImmediatelyToCompletion(out _)
-            )
+            StartsCoroutineWithThrowingCallback().RunImmediatelyToCompletion(out _)
         );
     }
 }
