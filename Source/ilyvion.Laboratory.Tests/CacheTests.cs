@@ -158,4 +158,161 @@ internal sealed class CacheTests
         Expect.IsTrue(cached.TryGetValue(out var value));
         Expect.AreEqual(42, value);
     }
+
+    private const string CoroutineFailedLog = "MoveNext caused exception on coroutine";
+
+    // Runs an update to completion and returns its handle, or null if no update was needed.
+    private static CoroutineHandle? RunUpdate<T>(MultiTickCachedValue<T> cached, bool force = false)
+    {
+        AnyBoxed<CoroutineHandle?> handle = new(null);
+
+        Coroutine Root()
+        {
+            handle.Value = force ? cached.ForceUpdate() : cached.DoUpdateIfNeeded();
+            if (handle.Value != null)
+            {
+                yield return handle.Value.ResumeWhenOtherCoroutineIsCompleted();
+            }
+        }
+
+        Root().RunImmediatelyToCompletion(out _);
+        return handle.Value;
+    }
+
+    [Test]
+    public static void MultiTickUpdateStoresTheUpdatersValueUntilTheIntervalHasPassed()
+    {
+        var runs = 0;
+
+        Coroutine Updater(AnyBoxed<int> box)
+        {
+            yield return ResumeImmediately.Singleton;
+            box.Value = ++runs;
+        }
+
+        MultiTickCachedValue<int> cached = new(42, Updater, updateInterval: 10);
+        Expect.AreEqual(42, cached.Value);
+
+        var handle = RunUpdate(cached);
+        Expect.IsTrue(handle is { IsCompleted: true, HasException: false });
+        Expect.AreEqual(1, cached.Value);
+
+        _tick = 10;
+        Expect.IsNull(RunUpdate(cached));
+
+        _tick = 11;
+        Expect.IsNotNull(RunUpdate(cached));
+        Expect.AreEqual(2, cached.Value);
+    }
+
+    // Regression guard for BO-8: a failed updater leaves its box at default, which used to be
+    // stored as the new value.
+    [Test]
+    [WarningsAllowed(CoroutineFailedLog)]
+    public static void FailedMultiTickUpdateKeepsTheValueAndReportsTheFailure()
+    {
+        InvalidOperationException failure = new("expected");
+
+        Coroutine Updater(AnyBoxed<int> box)
+        {
+            yield return ResumeImmediately.Singleton;
+            throw failure;
+        }
+
+        MultiTickCachedValue<int> cached = new(42, Updater);
+
+        var handle = RunUpdate(cached);
+
+        Expect.AreEqual(42, cached.Value);
+        Expect.ReferencesAreEqual(failure, handle?.Exception?.InnerException);
+    }
+
+    [Test]
+    [WarningsAllowed(CoroutineFailedLog)]
+    public static void FailedMultiTickUpdateKeepsTheValueWhenNullIsAllowed()
+    {
+        static Coroutine Updater(AnyBoxed<string?> box)
+        {
+            yield return ResumeImmediately.Singleton;
+            throw new InvalidOperationException("expected");
+        }
+
+        MultiTickCachedValue<string?> cached = new("initial", Updater, allowNull: true);
+
+        var handle = RunUpdate(cached);
+
+        Expect.AreEqual("initial", cached.Value);
+        Expect.IsTrue(handle is { HasException: true });
+    }
+
+    [Test]
+    [WarningsAllowed(CoroutineFailedLog)]
+    public static void FailedMultiTickUpdateDiscardsAValueSetBeforeTheFailure()
+    {
+        static Coroutine Updater(AnyBoxed<int> box)
+        {
+            box.Value = 7;
+            yield return ResumeImmediately.Singleton;
+            throw new InvalidOperationException("expected");
+        }
+
+        MultiTickCachedValue<int> cached = new(42, Updater);
+
+        _ = RunUpdate(cached);
+
+        Expect.AreEqual(42, cached.Value);
+    }
+
+    [Test]
+    [WarningsAllowed(CoroutineFailedLog)]
+    public static void FailedMultiTickUpdateIsRetriedAfterTheIntervalOrWhenForced()
+    {
+        var runs = 0;
+
+        Coroutine Updater(AnyBoxed<int> box)
+        {
+            yield return ResumeImmediately.Singleton;
+            if (++runs < 3)
+            {
+                throw new InvalidOperationException("expected");
+            }
+            box.Value = runs;
+        }
+
+        MultiTickCachedValue<int> cached = new(42, Updater, updateInterval: 10);
+
+        _ = RunUpdate(cached);
+        _tick = 10;
+        Expect.IsNull(RunUpdate(cached));
+        Expect.AreEqual(1, runs);
+
+        _tick = 11;
+        _ = RunUpdate(cached);
+        Expect.AreEqual(2, runs);
+        Expect.AreEqual(42, cached.Value);
+
+        _ = RunUpdate(cached, force: true);
+        Expect.AreEqual(3, cached.Value);
+    }
+
+    [Test]
+    [WarningsAllowed(CoroutineFailedLog)]
+    public static void MultiTickUpdateProducingADisallowedNullKeepsTheValue()
+    {
+        static Coroutine Updater(AnyBoxed<string?> box)
+        {
+            yield return ResumeImmediately.Singleton;
+            box.Value = null;
+        }
+
+        MultiTickCachedValue<string> cached = new("initial", Updater);
+
+        var handle = RunUpdate(cached);
+
+        Expect.AreEqual("initial", cached.Value);
+        Expect.AreEqual(
+            "MultiTickCachedValue's updater must return a non-null value",
+            handle?.Exception?.Message
+        );
+    }
 }

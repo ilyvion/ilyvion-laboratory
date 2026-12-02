@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Passing a string to IlyvionMod.LogDevMessage no longer allocates memory when dev mode is off, so mods that call it often create less garbage. A mod that overrides the LogDevMessage overload taking a function only gets these messages through it when dev mode is on.
 - Cancelling a coroutine now also cancels the coroutines it started right after calling RunImmediatelyToCompletion or RunCoroutineImmediatelyToCompletion. Before, those kept running.
 - When a coroutine's finished or failed callback throws, a coroutine started afterwards is no longer treated as that coroutine's child, so it's no longer cancelled along with it.
+- When a MultiTickCachedValue's updater throws, the cached value is kept instead of being replaced with 0, null or a partial result. The CoroutineHandle for the update reports the failure, and DoUpdateIfNeeded tries again once the update interval has passed.
 
 ## [0.29.0] - 2026-11-25
 

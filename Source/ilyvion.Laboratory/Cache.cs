@@ -211,6 +211,7 @@ public class MultiTickCachedValue<T>(
             {
                 _updaterCoroutineHandle = MultiTickCoroutineManager.StartCoroutine(
                     UpdateValueCoroutine(),
+                    // Also called after a failure, so a failed update is retried after the interval.
                     () => _lastUpdateTick = CacheClock.CurrentTick(),
                     debugHandle: $"{nameof(MultiTickCachedValue<>)}.{nameof(UpdateValueCoroutine)}"
                 );
@@ -236,12 +237,21 @@ public class MultiTickCachedValue<T>(
         using var _ = new DoOnDispose(() => _updaterCoroutineHandle = null);
 
         AnyBoxed<T?> newCount = new(default);
-        yield return _updaterCoroutine(newCount).ResumeWhenOtherCoroutineIsCompleted();
+        var updaterHandle = MultiTickCoroutineManager.StartCoroutine(_updaterCoroutine(newCount));
+        yield return updaterHandle.ResumeWhenOtherCoroutineIsCompleted();
+
+        if (updaterHandle.Exception is { } exception)
+        {
+            throw new InvalidOperationException(
+                $"{nameof(MultiTickCachedValue<>)}'s updater failed",
+                exception
+            );
+        }
 
         if (newCount.Value == null && !_allowNull)
         {
             throw new InvalidOperationException(
-                $"{nameof(MultiTickCachedValue<>)}'s updater" + "must return a non-null value"
+                $"{nameof(MultiTickCachedValue<>)}'s updater must return a non-null value"
             );
         }
 
