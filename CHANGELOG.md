@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A CachedValue, CachedValues or MultiTickCachedValue that a mod keeps when the player starts or loads another game, such as in a static field, no longer treats the previous game's value as up to date. A MultiTickCachedValue also no longer stops updating when the previous game was left in the middle of an update.
 - Cancelling a coroutine that requested a MultiTickCachedValue update no longer cancels the update, so other coroutines waiting for the same update get the new value. Cancelling the update's own CoroutineHandle still cancels it for everyone.
 - When a coroutine's 'finally' block throws while the coroutine is being cancelled, the coroutine, the one that started it and any others being cancelled with it are still cancelled. The exception is logged as an error, and CoroutineHandle.Cancel no longer throws it. When RunImmediatelyToCompletion or RunCoroutineImmediatelyToCompletion gives up on coroutines that never complete, such exceptions are included in 'exceptions'.
+- When the player goes to the main menu or loads another save, the coroutines of the game being left are cancelled, so their 'finally' blocks run and their CoroutineHandles complete. Before, they were abandoned, which could leave a mod's static state stuck in the next game. A coroutine started while the game is being left never runs, and its CoroutineHandle is already cancelled.
 
 ## [0.29.0] - 2026-11-25
 

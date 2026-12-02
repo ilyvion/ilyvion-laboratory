@@ -14,6 +14,11 @@ namespace ilyvion.Laboratory.Coroutines;
 /// It's important to keep in mind that coroutine state is not saved across games, so if the
 /// task cannot be interrupted safely, you must either have your own mechanism for safe resumption
 /// upon a game load, or find another mechanism for executing your task.
+/// <para>
+/// When the player leaves the game, its coroutines are cancelled, which runs the
+/// <see langword="finally"/> blocks of suspended ones. Coroutines started after that, while the game
+/// is being left, never run, and their handles are already cancelled when they are returned.
+/// </para>
 /// </remarks>
 #pragma warning disable CS9113 // Parameter is unread.
 public class MultiTickCoroutineManager(Game _) : GameComponent
@@ -21,11 +26,43 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
 {
     private readonly List<CoroutineHandle> _coroutines = [];
 
+    // Whether the player is leaving this manager's game.
+    private bool _isLeavingGame;
+
     public override void GameComponentTick()
     {
         // Consumers check for failures through the handle or failed callback of each coroutine.
         List<Exception>? exceptions = null;
         RunSingleTick(_coroutines, ref exceptions);
+    }
+
+    /// <summary>
+    /// Cancels every coroutine of the current game, if there is one, and keeps new ones from being
+    /// started in it. Must be called while the game's maps and world are still intact. Does nothing
+    /// outside the main thread, since <see langword="finally"/> blocks must not run there.
+    /// </summary>
+    internal static void Notify_LeavingCurrentGame()
+    {
+        if (UnityData.IsInMainThread)
+        {
+            Current.Game?.GetComponent<MultiTickCoroutineManager>()?.CancelAllAndRefuseNew();
+        }
+    }
+
+    private void CancelAllAndRefuseNew()
+    {
+        if (_isLeavingGame)
+        {
+            return;
+        }
+        _isLeavingGame = true;
+
+        // This can be called by a coroutine, while RunSingleTick is processing the list, so the
+        // cancelled coroutines have to stay in it.
+        foreach (var handle in _coroutines)
+        {
+            handle.Cancel();
+        }
     }
 
     private static CoroutineHandle? currentlyRunningCoroutine;
@@ -266,9 +303,17 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                     + $"{nameof(RunCoroutineImmediatelyToCompletion)} instead."
             );
         }
-        var targetList =
-            currentCoroutineList
-            ?? Current.Game.GetComponent<MultiTickCoroutineManager>()._coroutines;
+        var manager = Current.Game?.GetComponent<MultiTickCoroutineManager>();
+        var targetList = currentCoroutineList ?? manager!._coroutines;
+        if (manager is { _isLeavingGame: true } && targetList == manager._coroutines)
+        {
+            Logger.LogDebug(
+                $"Cancelling coroutine {debugHandle} since its game is being left",
+                "Coroutines"
+            );
+            handle.Cancel();
+            return handle;
+        }
         Logger.LogDebug(
             $"Adding CoroutineHandle for {debugHandle} to MultiTickCoroutineManager",
             "Coroutines"
