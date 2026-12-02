@@ -23,13 +23,13 @@ public static class IlyvionDebugLogCategories
 
 internal static class Logger
 {
-    public static void LogMessage(string msg) => Log.Message($"[ilyvion's Laboratory] " + msg);
+    public static void LogMessage(string msg) => Log.Message($"[ilyvion's Laboratory] {msg}");
 
     public static void LogDevMessage(string msg)
     {
         if (Prefs.DevMode)
         {
-            Log.Message($"[ilyvion's Laboratory][DEV] " + msg);
+            Log.Message($"[ilyvion's Laboratory][DEV] {msg}");
         }
     }
 
@@ -37,7 +37,7 @@ internal static class Logger
     {
         if (Prefs.LogVerbose)
         {
-            Log.Message($"[ilyvion's Laboratory][VERBOSE] " + msg);
+            Log.Message($"[ilyvion's Laboratory][VERBOSE] {msg}");
         }
     }
 
@@ -50,7 +50,7 @@ internal static class Logger
         }
     }
 
-    public static void LogWarning(string msg) => Log.Warning($"[ilyvion's Laboratory] " + msg);
+    public static void LogWarning(string msg) => Log.Warning($"[ilyvion's Laboratory] {msg}");
 
-    public static void LogError(string msg) => Log.Error($"[ilyvion's Laboratory] " + msg);
+    public static void LogError(string msg) => Log.Error($"[ilyvion's Laboratory] {msg}");
 }

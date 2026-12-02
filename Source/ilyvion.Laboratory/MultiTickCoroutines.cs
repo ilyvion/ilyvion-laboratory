@@ -172,7 +172,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                 );
                 if (coroutine.ShouldRun())
                 {
-                    Logger.LogDebug($"...YES! Resuming!", "Coroutines");
+                    Logger.LogDebug("...YES! Resuming!", "Coroutines");
                     currentlyRunningCoroutine = coroutine;
                     coroutine.Resume();
                     currentlyRunningCoroutine = null;
@@ -183,7 +183,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                 }
                 else
                 {
-                    Logger.LogDebug($"...NO! Skipping!", "Coroutines");
+                    Logger.LogDebug("...NO! Skipping!", "Coroutines");
                 }
                 anyFinished |= finishedCoroutines[i - start] = coroutine.IsCompleted;
             }
