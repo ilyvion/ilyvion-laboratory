@@ -77,4 +77,39 @@ internal sealed class GUIScopeTests
         Expect.IsTrue(ScrollViewScope.TryMarkDisposed(status));
         Expect.IsTrue(status.Disposed);
     }
+
+    // ScrollViewScope.IsOutsideViewport (behind CanCull): a 100-pixel viewport scrolled to
+    // y = 100 shows y in [100, 200].
+
+    private static bool Culled(float entryY, float entryHeight) =>
+        ScrollViewScope.IsOutsideViewport(100f, 100f, entryHeight, entryY);
+
+    [Test]
+    public static void EntryInsideTheViewportIsNotCulled() => Expect.IsFalse(Culled(120f, 20f));
+
+    [Test]
+    public static void EntryWhoseBottomTouchesTheTopEdgeIsNotCulled()
+    {
+        Expect.IsFalse(Culled(80f, 20f));
+        Expect.IsTrue(Culled(79f, 20f));
+    }
+
+    [Test]
+    public static void EntryStartingAtTheBottomEdgeIsNotCulled()
+    {
+        Expect.IsFalse(Culled(200f, 20f));
+        Expect.IsTrue(Culled(201f, 20f));
+    }
+
+    [Test]
+    public static void ZeroHeightEntryFollowsTheSameEdges()
+    {
+        Expect.IsFalse(Culled(100f, 0f));
+        Expect.IsFalse(Culled(200f, 0f));
+        Expect.IsTrue(Culled(99f, 0f));
+        Expect.IsTrue(Culled(201f, 0f));
+    }
+
+    [Test]
+    public static void EntryTallerThanTheViewportIsNotCulled() => Expect.IsFalse(Culled(50f, 300f));
 }

@@ -314,6 +314,17 @@ public readonly record struct ScrollViewScope : IDisposable
     }
 
     public bool CanCull(float entryHeight, float entryY) =>
-        entryY + entryHeight < _scrollViewStatus.Position.y
-        || entryY > _scrollViewStatus.Position.y + _outRectHeight;
+        IsOutsideViewport(_scrollViewStatus.Position.y, _outRectHeight, entryHeight, entryY);
+
+    /// <summary>
+    /// Whether an entry is entirely outside the viewport that shows
+    /// [<paramref name="scrollY"/>, <paramref name="scrollY"/> + <paramref name="viewportHeight"/>].
+    /// An entry touching either edge counts as visible.
+    /// </summary>
+    internal static bool IsOutsideViewport(
+        float scrollY,
+        float viewportHeight,
+        float entryHeight,
+        float entryY
+    ) => entryY + entryHeight < scrollY || entryY > scrollY + viewportHeight;
 }
