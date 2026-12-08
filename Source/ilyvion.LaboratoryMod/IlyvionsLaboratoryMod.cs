@@ -57,7 +57,7 @@ internal sealed class IlyvionsLaboratoryMod : IlyvionMod
     public override void DoSettingsWindowContents(Rect inRect)
     {
         base.DoSettingsWindowContents(inRect);
-        IlyvionsLaboratorySettings.DoWindowContents(inRect);
+        Settings.DoWindowContents(inRect);
     }
 }
 

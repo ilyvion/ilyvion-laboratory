@@ -16,9 +16,8 @@ public static class UpdateNotifications
     private static List<UpdateEntry>? AllUpdatesCached { get; set; }
 
     /// <summary>
-    /// Whether the update-notifications popup should be shown at all. Config plumbing for the
-    /// hosting mod's settings, which needs to pass this to <c>Scribe_Values.Look</c> by
-    /// reference - not for other mods to poke at directly, hence internal rather than public.
+    /// Whether the update-notifications popup should be shown at all. Set by the hosting mod's
+    /// settings - not for other mods to poke at directly, hence internal rather than public.
     /// </summary>
     internal static bool ShowModUpdates = true;
 

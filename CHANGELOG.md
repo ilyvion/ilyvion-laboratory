@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The main-menu mod update notifications are off by default while the 'Show Mod Updates' mod is active, since it already shows mod updates. Turning the setting on or off yourself overrides this default, and your choice is kept even if 'Show Mod Updates' is later enabled or disabled.
+
 ## [0.30.0] - 2026-12-02
 
 ### Added
