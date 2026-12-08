@@ -1,6 +1,6 @@
 <Project>
     <Import Project="../rimworld-utils/Common.props" />
     <PropertyGroup>
-        <VersionPrefix>0.30.1</VersionPrefix>
+        <VersionPrefix>0.31.0</VersionPrefix>
     </PropertyGroup>
 </Project>

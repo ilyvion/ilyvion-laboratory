@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-08
+
 ### Added
 
 - ResumeWhenOtherCoroutineSucceeds works like ResumeWhenOtherCoroutineIsCompleted, but if the awaited coroutine fails, the waiting coroutine fails with the same exception instead of resuming, and if the awaited coroutine is cancelled, the waiting coroutine fails with an OperationCanceledException.
@@ -349,7 +351,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First implementation of the library.
 
-[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.30.1...HEAD
+[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.30.1..v0.31.0
 [0.30.1]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.30.0..v0.30.1
 [0.30.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.29.0..v0.30.0
 [0.29.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.28.0..v0.29.0
