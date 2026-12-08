@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.ExceptionServices;
 
 namespace ilyvion.Laboratory.Coroutines;
 
@@ -253,20 +254,24 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
         );
 
     /// <summary>
-    /// Starts a coroutine that isn't cancelled along with the coroutine that started it.
+    /// Starts a coroutine that isn't cancelled along with the coroutine that started it. See
+    /// <see cref="CoroutineHandle.SuppressFailureWarnings"/> for
+    /// <paramref name="suppressFailureWarnings"/>.
     /// </summary>
     internal static CoroutineHandle StartCoroutineWithoutParent(
         IEnumerable<IResumeCondition> coroutine,
         Action? coroutineFinishedCallback = null,
         Action<Exception>? coroutineFailedCallback = null,
-        string? debugHandle = null
+        string? debugHandle = null,
+        bool suppressFailureWarnings = false
     ) =>
         StartCoroutine(
             coroutine,
             null,
             coroutineFinishedCallback,
             coroutineFailedCallback,
-            debugHandle
+            debugHandle,
+            suppressFailureWarnings
         );
 
     private static CoroutineHandle StartCoroutine(
@@ -274,7 +279,8 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
         CoroutineHandle? parent,
         Action? coroutineFinishedCallback,
         Action<Exception>? coroutineFailedCallback,
-        string? debugHandle
+        string? debugHandle,
+        bool suppressFailureWarnings = false
     )
     {
         ArgumentNullException.ThrowIfNull(coroutine);
@@ -287,7 +293,8 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
             parent,
             debugHandle,
             coroutineFinishedCallback,
-            coroutineFailedCallback
+            coroutineFailedCallback,
+            suppressFailureWarnings
         );
         // If this coroutine is being started while another coroutine is being resumed, add it to
         // whichever list is currently being processed (the immediate-completion list, if that's
@@ -456,6 +463,12 @@ public class CoroutineHandle
 
     internal string DebugHandle { get; }
 
+    /// <summary>
+    /// Whether the warnings about this coroutine failing are left out, for a caller that reports
+    /// the failures itself. Coroutines it starts inherit this.
+    /// </summary>
+    internal bool SuppressFailureWarnings { get; }
+
     public bool HasException => Exception != null;
     public Exception? Exception { get; private set; }
 
@@ -464,7 +477,8 @@ public class CoroutineHandle
         CoroutineHandle? parent,
         string debugHandle,
         Action? coroutineFinishedCallback,
-        Action<Exception>? coroutineFailedCallback
+        Action<Exception>? coroutineFailedCallback,
+        bool suppressFailureWarnings = false
     )
     {
         _coroutine = coroutine;
@@ -473,6 +487,8 @@ public class CoroutineHandle
         DebugHandle = debugHandle;
         _coroutineFinishedCallback = coroutineFinishedCallback;
         _coroutineFailedCallback = coroutineFailedCallback;
+        SuppressFailureWarnings =
+            suppressFailureWarnings || parent?.SuppressFailureWarnings == true;
     }
 
     /// <summary>
@@ -555,9 +571,12 @@ public class CoroutineHandle
         }
         else if (exception != null)
         {
-            Logger.LogWarning(
-                $"MoveNext caused exception on coroutine {DebugHandle}:\n{exception}"
-            );
+            if (!SuppressFailureWarnings)
+            {
+                Logger.LogWarning(
+                    $"MoveNext caused exception on coroutine {DebugHandle}:\n{exception}"
+                );
+            }
             Fail(exception, ref exceptions);
         }
         else if (finished)
@@ -573,9 +592,12 @@ public class CoroutineHandle
     /// </summary>
     internal void FailResumeCondition(Exception exception, ref List<Exception>? exceptions)
     {
-        Logger.LogWarning(
-            $"The resume condition of coroutine {DebugHandle} threw an exception:\n{exception}"
-        );
+        if (!SuppressFailureWarnings)
+        {
+            Logger.LogWarning(
+                $"The resume condition of coroutine {DebugHandle} threw an exception:\n{exception}"
+            );
+        }
         Fail(exception, ref exceptions);
     }
 
@@ -775,6 +797,64 @@ public static class ResumeWhenOtherCoroutineIsCompletedExtensions
             .ResumeWhenOtherCoroutineIsCompleted();
 
     public static ResumeWhenOtherCoroutineIsCompleted ResumeWhenOtherCoroutineIsCompleted(
+        this CoroutineHandle coroutineHandle
+    ) => new(coroutineHandle);
+}
+
+/// <summary>
+/// Resumes the returning coroutine after the coroutine given by the provided handle has finished
+/// running. If that coroutine failed, the returning coroutine fails with the same exception instead
+/// of resuming; if it was cancelled, the returning coroutine fails with an
+/// <see cref="OperationCanceledException"/>.
+/// </summary>
+[SinceVersion(0, 31, 0)]
+public class ResumeWhenOtherCoroutineSucceeds(CoroutineHandle handle) : IResumeCondition
+{
+    private readonly CoroutineHandle _handle = handle;
+
+    public bool ShouldResume()
+    {
+        if (!_handle.IsCompleted)
+        {
+            return false;
+        }
+        if (_handle.Exception is { } exception)
+        {
+            ExceptionDispatchInfo.Capture(exception).Throw();
+        }
+        return _handle.IsCancelled
+            ? throw new OperationCanceledException(
+                $"Coroutine {_handle.DebugHandle} was cancelled before it finished"
+            )
+            : true;
+    }
+}
+
+public static class ResumeWhenOtherCoroutineSucceedsExtensions
+{
+    /// <summary>
+    /// Starts <paramref name="coroutine"/> and returns a resume condition that waits for it to
+    /// finish, and fails the returning coroutine if it failed or was cancelled.
+    /// </summary>
+    [SinceVersion(0, 31, 0)]
+    public static ResumeWhenOtherCoroutineSucceeds ResumeWhenOtherCoroutineSucceeds(
+        this IEnumerable<IResumeCondition> coroutine,
+        Action? coroutineFinishedCallback = null,
+        Action<Exception>? coroutineFailedCallback = null,
+        string? debugHandle = null
+    ) =>
+        MultiTickCoroutineManager
+            .StartCoroutine(
+                coroutine,
+                coroutineFinishedCallback,
+                coroutineFailedCallback,
+                debugHandle
+            )
+            .ResumeWhenOtherCoroutineSucceeds();
+
+    /// <inheritdoc cref="ilyvion.Laboratory.Coroutines.ResumeWhenOtherCoroutineSucceeds"/>
+    [SinceVersion(0, 31, 0)]
+    public static ResumeWhenOtherCoroutineSucceeds ResumeWhenOtherCoroutineSucceeds(
         this CoroutineHandle coroutineHandle
     ) => new(coroutineHandle);
 }

@@ -133,6 +133,98 @@ internal sealed class MultiTickCoroutinesTests
     }
 
     [Test]
+    public static void ResumeWhenOtherCoroutineSucceedsResumesAfterAChildThatFinished()
+    {
+        List<string> events = [];
+
+        Coroutine Child()
+        {
+            yield return ResumeImmediately.Singleton;
+            events.Add("child finished");
+        }
+
+        Coroutine Parent()
+        {
+            yield return Child().ResumeWhenOtherCoroutineSucceeds();
+            events.Add("parent resumed");
+        }
+
+        Parent().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.IsTrue(events.SequenceEqual(["child finished", "parent resumed"]));
+        Expect.IsNull(exceptions);
+    }
+
+    [Test]
+    [WarningsAllowed(CoroutineFailedLog, ResumeConditionFailedLog)]
+    public static void ResumeWhenOtherCoroutineSucceedsFailsTheParentWithTheChildsException()
+    {
+        InvalidOperationException childFailure = new("child");
+        var resumed = false;
+        var parentFinallyRan = false;
+        CoroutineHandle? parent = null;
+
+        Coroutine Parent()
+        {
+            try
+            {
+                yield return Throws(childFailure).ResumeWhenOtherCoroutineSucceeds();
+                resumed = true;
+            }
+            finally
+            {
+                parentFinallyRan = true;
+            }
+        }
+
+        Coroutine Outer()
+        {
+            parent = MultiTickCoroutineManager.StartCoroutine(Parent());
+            yield return parent.ResumeWhenOtherCoroutineIsCompleted();
+        }
+
+        Outer().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.IsFalse(resumed);
+        Expect.IsTrue(parentFinallyRan);
+        Expect.IsTrue(parent is { IsCompleted: true, IsCancelled: false });
+        Expect.IsTrue(parent!.Exception == childFailure);
+        Expect.IsTrue(
+            exceptions is { Count: 2 }
+                && exceptions[0] == childFailure
+                && exceptions[1] == childFailure
+        );
+    }
+
+    [Test]
+    [WarningsAllowed(ResumeConditionFailedLog)]
+    public static void ResumeWhenOtherCoroutineSucceedsFailsTheParentWhenTheChildIsCancelled()
+    {
+        var resumed = false;
+        CoroutineHandle? parent = null;
+
+        Coroutine Parent()
+        {
+            var child = MultiTickCoroutineManager.StartCoroutine([new ResumeWhenTrue(() => false)]);
+            child.Cancel();
+            yield return child.ResumeWhenOtherCoroutineSucceeds();
+            resumed = true;
+        }
+
+        Coroutine Outer()
+        {
+            parent = MultiTickCoroutineManager.StartCoroutine(Parent());
+            yield return parent.ResumeWhenOtherCoroutineIsCompleted();
+        }
+
+        Outer().RunImmediatelyToCompletion(out var exceptions);
+
+        Expect.IsFalse(resumed);
+        Expect.IsTrue(parent!.Exception is OperationCanceledException);
+        Expect.IsTrue(exceptions is { Count: 1 } && exceptions[0] is OperationCanceledException);
+    }
+
+    [Test]
     [WarningsAllowed(CoroutineFailedLog)]
     public static void NestedImmediateCompletionReportsExceptionsOnlyToItsOwnCaller()
     {

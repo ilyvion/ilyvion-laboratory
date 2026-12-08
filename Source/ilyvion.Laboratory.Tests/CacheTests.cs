@@ -213,6 +213,31 @@ internal sealed class CacheTests
     }
 
     private const string CoroutineFailedLog = "MoveNext caused exception on coroutine";
+    private const string UpdateFailedLog = "MultiTickCachedValue's updater";
+
+    // Runs action and returns the warnings it logged.
+    private static List<string> CaptureWarnings(Action action)
+    {
+        List<string> warnings = [];
+        void Handler(string message, string stackTrace, LogType type)
+        {
+            if (type == LogType.Warning)
+            {
+                warnings.Add(message);
+            }
+        }
+
+        Application.logMessageReceived += Handler;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            Application.logMessageReceived -= Handler;
+        }
+        return warnings;
+    }
 
     // Runs an update to completion and returns its handle, or null if no update was needed.
     private static CoroutineHandle? RunUpdate<T>(MultiTickCachedValue<T> cached, bool force = false)
@@ -261,7 +286,7 @@ internal sealed class CacheTests
     // Regression guard for BO-8: a failed updater leaves its box at default, which used to be
     // stored as the new value.
     [Test]
-    [WarningsAllowed(CoroutineFailedLog)]
+    [WarningsAllowed(UpdateFailedLog)]
     public static void FailedMultiTickUpdateKeepsTheValueAndReportsTheFailure()
     {
         InvalidOperationException failure = new("expected");
@@ -278,10 +303,63 @@ internal sealed class CacheTests
 
         Expect.AreEqual(42, cached.Value);
         Expect.ReferencesAreEqual(failure, handle?.Exception?.InnerException);
+        Expect.IsTrue(cached.IsFailed);
+        Expect.ReferencesAreEqual(handle?.Exception, cached.LastFailure);
     }
 
     [Test]
-    [WarningsAllowed(CoroutineFailedLog)]
+    [WarningsAllowed(UpdateFailedLog, CoroutineFailedLog)]
+    public static void FailedMultiTickUpdatesAreLoggedOnceUntilAnUpdateSucceeds()
+    {
+        var fail = true;
+        InvalidOperationException failure = new("expected");
+
+        Coroutine FailingChild()
+        {
+            yield return ResumeImmediately.Singleton;
+            throw failure;
+        }
+
+        // The failure comes from a child, so the warnings of the coroutines the update starts are
+        // covered too.
+        Coroutine Updater(AnyBoxed<int> box)
+        {
+            if (fail)
+            {
+                yield return FailingChild().ResumeWhenOtherCoroutineSucceeds();
+            }
+            box.Value = 7;
+        }
+
+        MultiTickCachedValue<int> cached = new(42, Updater);
+
+        var warnings = CaptureWarnings(() =>
+        {
+            _ = RunUpdate(cached, force: true);
+            _ = RunUpdate(cached, force: true);
+            _ = RunUpdate(cached, force: true);
+        });
+        Expect.AreEqual(1, warnings.Count, string.Join("\n", warnings));
+        Expect.IsTrue(warnings[0].Contains(UpdateFailedLog, StringComparison.Ordinal));
+        Expect.IsTrue(cached.IsFailed);
+
+        fail = false;
+        _ = RunUpdate(cached, force: true);
+        Expect.AreEqual(7, cached.Value);
+        Expect.IsFalse(cached.IsFailed);
+        Expect.IsNull(cached.LastFailure);
+
+        fail = true;
+        warnings = CaptureWarnings(() => RunUpdate(cached, force: true));
+        Expect.AreEqual(1, warnings.Count, string.Join("\n", warnings));
+
+        // Coroutines outside a cached value's update still log their failures.
+        warnings = CaptureWarnings(() => FailingChild().RunImmediatelyToCompletion(out _));
+        Expect.IsTrue(warnings.Any(w => w.Contains(CoroutineFailedLog, StringComparison.Ordinal)));
+    }
+
+    [Test]
+    [WarningsAllowed(UpdateFailedLog)]
     public static void FailedMultiTickUpdateKeepsTheValueWhenNullIsAllowed()
     {
         static Coroutine Updater(AnyBoxed<string?> box)
@@ -299,7 +377,7 @@ internal sealed class CacheTests
     }
 
     [Test]
-    [WarningsAllowed(CoroutineFailedLog)]
+    [WarningsAllowed(UpdateFailedLog)]
     public static void FailedMultiTickUpdateDiscardsAValueSetBeforeTheFailure()
     {
         static Coroutine Updater(AnyBoxed<int> box)
@@ -317,7 +395,7 @@ internal sealed class CacheTests
     }
 
     [Test]
-    [WarningsAllowed(CoroutineFailedLog)]
+    [WarningsAllowed(UpdateFailedLog)]
     public static void FailedMultiTickUpdateIsRetriedAfterTheIntervalOrWhenForced()
     {
         var runs = 0;
@@ -349,7 +427,7 @@ internal sealed class CacheTests
     }
 
     [Test]
-    [WarningsAllowed(CoroutineFailedLog)]
+    [WarningsAllowed(UpdateFailedLog)]
     public static void MultiTickUpdateProducingADisallowedNullKeepsTheValue()
     {
         static Coroutine Updater(AnyBoxed<string?> box)

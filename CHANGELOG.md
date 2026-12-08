@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- ResumeWhenOtherCoroutineSucceeds works like ResumeWhenOtherCoroutineIsCompleted, but if the awaited coroutine fails, the waiting coroutine fails with the same exception instead of resuming, and if the awaited coroutine is cancelled, the waiting coroutine fails with an OperationCanceledException.
+- MultiTickCachedValue has LastFailure and IsFailed, which tell whether its latest update failed and why. While it has, Value is the value from before the failure.
+
+### Changed
+
+- A MultiTickCachedValue whose updates keep failing logs one warning for the first failure, rather than several warnings every time the update is retried. It logs again once an update has succeeded and a later one fails.
+
 ## [0.30.1] - 2026-12-08
 
 ### Added

@@ -266,6 +266,7 @@ public class MultiTickCachedValue<T>(
             _gameId = gameId;
             _updaterCoroutineHandle = null;
             _lastUpdateTick = -1;
+            LastFailure = null;
         }
 
         // A cancelled update is completed too, even when it never got to run.
@@ -283,7 +284,9 @@ public class MultiTickCachedValue<T>(
                     UpdateValueCoroutine(),
                     // Also called after a failure, so a failed update is retried after the interval.
                     () => _lastUpdateTick = CacheClock.CurrentTick(),
-                    debugHandle: $"{nameof(MultiTickCachedValue<>)}.{nameof(UpdateValueCoroutine)}"
+                    debugHandle: $"{nameof(MultiTickCachedValue<>)}.{nameof(UpdateValueCoroutine)}",
+                    // UpdateValueCoroutine logs the first of a run of failures itself.
+                    suppressFailureWarnings: true
                 );
             }
         }
@@ -310,21 +313,56 @@ public class MultiTickCachedValue<T>(
 
         if (updaterHandle.Exception is { } exception)
         {
-            throw new InvalidOperationException(
-                $"{nameof(MultiTickCachedValue<>)}'s updater failed",
-                exception
+            throw RecordFailure(
+                new InvalidOperationException(
+                    $"{nameof(MultiTickCachedValue<>)}'s updater failed",
+                    exception
+                )
             );
         }
 
         if (newCount.Value == null && !_allowNull)
         {
-            throw new InvalidOperationException(
-                $"{nameof(MultiTickCachedValue<>)}'s updater must return a non-null value"
+            throw RecordFailure(
+                new InvalidOperationException(
+                    $"{nameof(MultiTickCachedValue<>)}'s updater must return a non-null value"
+                )
             );
         }
 
         Value = newCount.Value!;
+        LastFailure = null;
     }
 
+    // Only the first failure in a row is logged, since a failed update is retried every update
+    // interval.
+    private InvalidOperationException RecordFailure(InvalidOperationException failure)
+    {
+        if (LastFailure == null)
+        {
+            Logger.LogWarning(
+                $"{failure.Message}; keeping its previous value, and not logging further "
+                    + $"failures until an update succeeds:\n{failure}"
+            );
+        }
+        LastFailure = failure;
+        return failure;
+    }
+
+    /// <summary>
+    /// The value from the latest update that succeeded, or the initial value if none has.
+    /// </summary>
     public T Value { get; private set; } = initial;
+
+    /// <summary>
+    /// Why the latest finished update failed, or <see langword="null"/> if it succeeded or there
+    /// hasn't been one. A cancelled update leaves this unchanged. While this is set,
+    /// <see cref="Value"/> is the value from before the failure.
+    /// </summary>
+    [SinceVersion(0, 31, 0)]
+    public Exception? LastFailure { get; private set; }
+
+    /// <summary>Whether the latest update failed. See <see cref="LastFailure"/>.</summary>
+    [SinceVersion(0, 31, 0)]
+    public bool IsFailed => LastFailure != null;
 }
