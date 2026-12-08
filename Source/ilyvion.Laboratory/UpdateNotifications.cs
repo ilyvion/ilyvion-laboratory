@@ -40,6 +40,12 @@ public static class UpdateNotifications
     /// </summary>
     internal static Action? SaveSettings;
 
+    /// <summary>
+    /// Called when the player closes the popup with its close button, so the hosting mod can turn
+    /// <see cref="ShowModUpdates"/> off and persist that. Wired up by the hosting mod at startup.
+    /// </summary>
+    internal static Action? TurnOffModUpdates;
+
     private static readonly List<Func<IEnumerable<UpdateEntry>>> ExternalSources = [];
 
     /// <summary>
@@ -97,6 +103,18 @@ public static class UpdateNotifications
 
         var rect = new Rect(8, Verse.UI.screenHeight - (height + 120), width, height);
         Widgets.DrawWindowBackground(rect);
+        if (
+            DoLinkButton(
+                CloseButtonRect(rect),
+                TexButton.CloseXSmall,
+                "ilyvion.Laboratory.UpdateNotifications.TurnOff".Translate()
+            )
+        )
+        {
+            _selectedUpdate = null;
+            TurnOffModUpdates?.Invoke();
+            return;
+        }
         var inRect = rect.ContractedBy(16f);
         float curY = 0;
         var listing = new Listing_Standard();
@@ -301,9 +319,12 @@ public static class UpdateNotifications
         }
     }
 
+    private static Rect CloseButtonRect(Rect rect) =>
+        new(rect.x + rect.width - 18f - 4f, rect.y + 4, 18f, 18f);
+
     private static bool CloseButtonFor(Rect rect) =>
         DoLinkButton(
-            new Rect(rect.x + rect.width - 18f - 4f, rect.y + 4, 18f, 18f),
+            CloseButtonRect(rect),
             TexButton.CloseXSmall,
             "ilyvion.Laboratory.UpdateNotifications.Close".Translate()
         );

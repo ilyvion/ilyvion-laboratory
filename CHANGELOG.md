@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The main-menu mod updates panel has a close button that turns mod update notifications off. They can be turned back on in this mod's settings.
+
 ### Changed
 
 - The main-menu mod update notifications are off by default while the 'Show Mod Updates' mod is active, since it already shows mod updates. Turning the setting on or off yourself overrides this default, and your choice is kept even if 'Show Mod Updates' is later enabled or disabled.

@@ -192,6 +192,28 @@ internal sealed class IlyvionsLaboratorySettingsTests
     }
 
     [Test]
+    public static void SetShowModUpdatesOffIsKeptWhenDefaultIsOn()
+    {
+        var originalShowModUpdates = UpdateNotifications.ShowModUpdates;
+        IlyvionsLaboratorySettings settings;
+        try
+        {
+            settings = new IlyvionsLaboratorySettings { ShowModUpdatesModActive = false };
+            settings.SetShowModUpdates(false);
+            Expect.IsFalse(UpdateNotifications.ShowModUpdates);
+        }
+        finally
+        {
+            UpdateNotifications.ShowModUpdates = originalShowModUpdates;
+        }
+
+        var (loaded, showModUpdates, _) = RoundTrip(settings, loadModActive: false);
+
+        Expect.AreEqual(false, loaded.ShowModUpdatesOverride);
+        Expect.IsFalse(showModUpdates);
+    }
+
+    [Test]
     public static void ExplicitlyDisabledSurvivesShowModUpdatesModBeingToggled()
     {
         var settings = new IlyvionsLaboratorySettings

@@ -82,6 +82,12 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
         UpdateNotifications.ShowModUpdates = ShowModUpdatesOverride ?? DefaultShowModUpdates;
     }
 
+    internal void SetShowModUpdates(bool value)
+    {
+        ShowModUpdatesOverride = value;
+        UpdateNotifications.ShowModUpdates = value;
+    }
+
     internal void DoWindowContents(Rect inRect)
     {
         var listing = new Listing_Standard();
@@ -94,8 +100,7 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
         );
         if (showModUpdates != UpdateNotifications.ShowModUpdates)
         {
-            ShowModUpdatesOverride = showModUpdates;
-            UpdateNotifications.ShowModUpdates = showModUpdates;
+            SetShowModUpdates(showModUpdates);
         }
 
         if (

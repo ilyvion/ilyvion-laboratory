@@ -44,6 +44,7 @@ internal sealed class IlyvionsLaboratoryMod : IlyvionMod
             Verse_ScribeSaver_InitSaving_Reverse.InitSavingWithCustomStream;
 
         UpdateNotifications.SaveSettings = WriteSettings;
+        UpdateNotifications.TurnOffModUpdates = TurnOffModUpdates;
 
         Settings = GetSettings<IlyvionsLaboratorySettings>();
         if (!Settings.HasInitializedUpdateCutoff)
@@ -52,6 +53,13 @@ internal sealed class IlyvionsLaboratoryMod : IlyvionMod
             Settings.HasInitializedUpdateCutoff = true;
             WriteSettings();
         }
+    }
+
+    private void TurnOffModUpdates()
+    {
+        Settings.SetShowModUpdates(false);
+        // The game only writes mod settings when their settings window closes.
+        Settings.Write();
     }
 
     public override void DoSettingsWindowContents(Rect inRect)
