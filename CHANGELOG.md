@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.1] - 2026-12-08
+
 ### Added
 
 - The main-menu mod updates panel has a close button that turns mod update notifications off. They can be turned back on in this mod's settings.
@@ -338,7 +340,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First implementation of the library.
 
-[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.30.1...HEAD
+[0.30.1]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.30.0..v0.30.1
 [0.30.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.29.0..v0.30.0
 [0.29.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.28.0..v0.29.0
 [0.28.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.27.0..v0.28.0
