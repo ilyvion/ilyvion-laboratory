@@ -24,7 +24,7 @@ Then build with the .NET SDK (targets `net481` for RimWorld 1.3 through 1.6, `ne
 dotnet build --configuration Release --property RimWorldVersion=1.7 ilyvion.Laboratory.sln
 ```
 
-Or use `.vscode/build.sh`, which builds and copies the mod's files into your RimWorld `Mods` folder (see `.vscode/build_config.sh` for the target path).
+Or use `scripts/build.sh`, which builds and copies the mod's files into your RimWorld `Mods` folder (see `.vscode/build_config.sh` for the target path).
 
 ## License
 
