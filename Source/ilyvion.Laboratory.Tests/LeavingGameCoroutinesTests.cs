@@ -15,7 +15,7 @@ internal sealed class LeavingGameCoroutinesTests
     private const string CleanupFailedLog = "Disposing coroutine .* threw";
 
     // Makes a game with nothing but a coroutine manager the current one while the action runs.
-    private static void WithGame(Action<MultiTickCoroutineManager> action)
+    internal static void WithGame(Action<MultiTickCoroutineManager> action)
     {
         var previousGame = Current.Game;
 #if v1_7_OR_GREATER

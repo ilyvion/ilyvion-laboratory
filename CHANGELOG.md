@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A graph with values close to 2.1 billion no longer draws its lines far outside the graph with a meaningless scale.
 - A graph series that stays at zero is visible along the bottom of the graph.
+- RunImmediatelyToCompletion and RunCoroutineImmediatelyToCompletion no longer freeze the game for a moment and then give up with an error when the coroutine waits, through ResumeWhenOtherCoroutineIsCompleted or ResumeWhenOtherCoroutineSucceeds, for a coroutine that was started earlier, such as a MultiTickCachedValue update already in progress. The awaited coroutine is now run to completion too.
 
 ## [0.31.0] - 2026-12-08
 

@@ -69,11 +69,11 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     private static CoroutineHandle? currentlyRunningCoroutine;
 
     // The list new coroutines started via StartCoroutine() while a coroutine is being resumed
-    // should be added to. This tracks whichever list RunSingleTick is currently processing (the
-    // manager's own per-game list, or the local list used by RunCoroutineImmediatelyToCompletion),
-    // so a coroutine started as a child of one being force-completed gets force-completed too,
-    // instead of being scheduled onto the normal per-tick list where it would never run while
-    // the immediate-completion loop spins.
+    // should be added to. This is the home list of the coroutine being resumed (the manager's own
+    // per-game list, or the local list used by RunCoroutineImmediatelyToCompletion), so a coroutine
+    // started as a child of one being force-completed gets force-completed too, instead of being
+    // scheduled onto the normal per-tick list where it would never run while the
+    // immediate-completion loop spins.
     private static List<CoroutineHandle>? currentCoroutineList;
 
     private static void RunSingleTick(
@@ -214,6 +214,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                     // Resuming can run other coroutines (nested immediate completion).
                     var previouslyRunningCoroutine = currentlyRunningCoroutine;
                     currentlyRunningCoroutine = coroutine;
+                    currentCoroutineList = coroutine.HomeList;
                     try
                     {
                         if (resumeConditionException == null)
@@ -228,6 +229,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                     finally
                     {
                         currentlyRunningCoroutine = previouslyRunningCoroutine;
+                        currentCoroutineList = coroutines;
                     }
                 }
                 else
@@ -334,6 +336,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
             $"Adding CoroutineHandle for {debugHandle} to MultiTickCoroutineManager",
             "Coroutines"
         );
+        handle.HomeList = targetList;
         targetList.Add(handle);
         return handle;
     }
@@ -354,11 +357,19 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     ) => RunCoroutineImmediatelyToCompletion(coroutine, out var _);
 
     /// <summary>
-    /// Runs a coroutine, and every coroutine started while it runs, to completion before returning.
+    /// Runs a coroutine, and every coroutine it and they start, to completion before returning.
     /// </summary>
+    /// <remarks>
+    /// Coroutines that were started elsewhere, such as ones that run on game ticks, are also run
+    /// while a coroutine in this run waits for them with
+    /// <see cref="ResumeWhenOtherCoroutineIsCompleted"/> or
+    /// <see cref="ResumeWhenOtherCoroutineSucceeds"/>. Other resume conditions that depend on such a
+    /// coroutine don't cause it to run. The coroutines it starts are only run here if they are
+    /// waited for too, and none of them are cancelled when this gives up.
+    /// </remarks>
     /// <param name="coroutine">The coroutine to run.</param>
     /// <param name="exceptions">
-    /// The exceptions thrown by <paramref name="coroutine"/>, the coroutines started while it ran,
+    /// The exceptions thrown by <paramref name="coroutine"/>, the other coroutines run by this call,
     /// and their resume conditions and finished and failed callbacks, in the order they were
     /// thrown, or <see langword="null"/> if none threw. This includes exceptions the coroutines
     /// handled among themselves. Giving up on coroutines that never complete is logged as an error
@@ -377,30 +388,41 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
         // A local list rather than a shared static one, so a coroutine that itself calls
         // RunCoroutineImmediatelyToCompletion (reentrancy) gets its own independent batch instead
         // of interfering with the batch of the outer call.
-        List<CoroutineHandle> immediateCompletionList =
-        [
+        List<CoroutineHandle> immediateCompletionList = [];
+        immediateCompletionList.Add(
             new(
                 coroutine.GetEnumerator(),
                 null,
                 $"Immediate({coroutine.GetHashCode()})",
                 null,
                 null
-            ),
-        ];
+            )
+            {
+                HomeList = immediateCompletionList,
+            }
+        );
+
+        // The list also holds coroutines borrowed from other lists, which are left to those lists
+        // once this run's own coroutines are done.
+        bool IsOwn(CoroutineHandle handle)
+        {
+            return handle.HomeList == immediateCompletionList;
+        }
 
         var iterations = 0;
-        while (immediateCompletionList.Count > 0)
+        while (immediateCompletionList.Exists(IsOwn))
         {
             if (++iterations > MaxImmediateCompletionIterations)
             {
+                var ownCoroutines = immediateCompletionList.FindAll(IsOwn);
                 Logger.LogError(
                     "RunCoroutineImmediatelyToCompletion aborted after "
                         + $"{MaxImmediateCompletionIterations} iterations; "
-                        + $"{immediateCompletionList.Count} coroutine(s) never completed. "
+                        + $"{ownCoroutines.Count} coroutine(s) never completed. "
                         + "This probably means one is waiting on a resume condition that "
                         + "can't be resolved within a single tick."
                 );
-                foreach (var handle in immediateCompletionList)
+                foreach (var handle in ownCoroutines)
                 {
                     handle.Cancel(ref exceptions);
                 }
@@ -408,6 +430,28 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
             }
 
             RunSingleTick(immediateCompletionList, ref exceptions);
+            BorrowAwaitedCoroutines(immediateCompletionList);
+        }
+    }
+
+    /// <summary>
+    /// Adds the unfinished coroutines from other lists that the ones in <paramref name="coroutines"/>
+    /// wait for, directly or through each other. They also stay in their home list, which drops
+    /// them the next time it is processed if they have completed by then.
+    /// </summary>
+    private static void BorrowAwaitedCoroutines(List<CoroutineHandle> coroutines)
+    {
+        // The list grows while it is being gone through, which covers indirect waiting.
+        for (var i = 0; i < coroutines.Count; i++)
+        {
+            if (
+                coroutines[i].AwaitedCoroutine is { IsCompleted: false } awaited
+                && awaited.HomeList != coroutines
+                && !coroutines.Contains(awaited)
+            )
+            {
+                coroutines.Add(awaited);
+            }
         }
     }
 }
@@ -461,6 +505,17 @@ public class CoroutineHandle
 
     internal List<CoroutineHandle> Children { get; } = [];
 
+    /// <summary>
+    /// The list the coroutine was started on, which the coroutines it starts are added to as well.
+    /// </summary>
+    internal List<CoroutineHandle>? HomeList { get; set; }
+
+    /// <summary>
+    /// The coroutine that the resume condition last checked by <see cref="ShouldRun"/> waits for,
+    /// if any.
+    /// </summary>
+    internal CoroutineHandle? AwaitedCoroutine { get; private set; }
+
     internal string DebugHandle { get; }
 
     /// <summary>
@@ -502,7 +557,9 @@ public class CoroutineHandle
     internal bool ShouldRun(out Exception? resumeConditionException)
     {
         resumeConditionException = null;
-        if (IsCompleted)
+        // An immediate run started by the coroutine or its callbacks can get here while they are
+        // still in progress.
+        if (IsCompleted || _isRunning || _hasEnded)
         {
             return false;
         }
@@ -514,7 +571,9 @@ public class CoroutineHandle
 #pragma warning disable CA1031
         try
         {
-            return _coroutine.Current.ShouldResume();
+            var resumeCondition = _coroutine.Current;
+            AwaitedCoroutine = (resumeCondition as ICoroutineResumeCondition)?.AwaitedCoroutine;
+            return resumeCondition.ShouldResume();
         }
         catch (Exception e)
         {
@@ -696,6 +755,7 @@ public class CoroutineHandle
     private void Cleanup(ref List<Exception>? exceptions)
     {
         Parent = null;
+        AwaitedCoroutine = null;
         Children.Clear();
         var coroutine = _coroutine;
         _coroutine = null;
@@ -744,6 +804,14 @@ public interface IResumeCondition
 }
 
 /// <summary>
+/// A resume condition that waits for another coroutine.
+/// </summary>
+internal interface ICoroutineResumeCondition : IResumeCondition
+{
+    CoroutineHandle AwaitedCoroutine { get; }
+}
+
+/// <summary>
 /// Resumes the coroutine immediately (which in terms of multi-tick coroutines means the next tick).
 /// Because this type is so simple, it cannot be directly constructed and you are expected to return
 /// its Singleton property value to use it.
@@ -772,9 +840,11 @@ public class ResumeAfterTicks(int ticksToWait) : IResumeCondition
 /// running, failed or been cancelled. Check <see cref="CoroutineHandle.Exception"/> and
 /// <see cref="CoroutineHandle.IsCancelled"/> to tell which.
 /// </summary>
-public class ResumeWhenOtherCoroutineIsCompleted(CoroutineHandle handle) : IResumeCondition
+public class ResumeWhenOtherCoroutineIsCompleted(CoroutineHandle handle) : ICoroutineResumeCondition
 {
     private readonly CoroutineHandle _handle = handle;
+
+    CoroutineHandle ICoroutineResumeCondition.AwaitedCoroutine => _handle;
 
     public bool ShouldResume() => _handle.IsCompleted;
 }
@@ -808,9 +878,11 @@ public static class ResumeWhenOtherCoroutineIsCompletedExtensions
 /// <see cref="OperationCanceledException"/>.
 /// </summary>
 [SinceVersion(0, 31, 0)]
-public class ResumeWhenOtherCoroutineSucceeds(CoroutineHandle handle) : IResumeCondition
+public class ResumeWhenOtherCoroutineSucceeds(CoroutineHandle handle) : ICoroutineResumeCondition
 {
     private readonly CoroutineHandle _handle = handle;
+
+    CoroutineHandle ICoroutineResumeCondition.AwaitedCoroutine => _handle;
 
     public bool ShouldResume()
     {

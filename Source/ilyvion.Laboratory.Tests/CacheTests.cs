@@ -666,6 +666,40 @@ internal sealed class CacheTests
         Expect.AreEqual(2, cached.Value);
     }
 
+    // Regression guard: an update started outside any coroutine is on the game's list, which an
+    // immediate run waiting for it didn't step.
+    [Test]
+    public static void ImmediateRunCompletesAnUpdateStartedOutsideIt() =>
+        LeavingGameCoroutinesTests.WithGame(manager =>
+        {
+            var starts = 0;
+
+            Coroutine Updater(AnyBoxed<int> box)
+            {
+                yield return ResumeImmediately.Singleton;
+                box.Value = ++starts;
+            }
+
+            MultiTickCachedValue<int> cached = new(42, Updater);
+            var startedOutside = cached.DoUpdateIfNeeded();
+            var valueAfterWaiting = 0;
+
+            Coroutine Root()
+            {
+                yield return cached.ForceUpdate().ResumeWhenOtherCoroutineSucceeds();
+                valueAfterWaiting = cached.Value;
+            }
+
+            Root().RunImmediatelyToCompletion(out var exceptions);
+
+            Expect.IsNull(exceptions);
+            Expect.AreEqual(1, valueAfterWaiting);
+            Expect.IsTrue(startedOutside is { IsCompleted: true, IsCancelled: false });
+
+            manager.GameComponentTick();
+            Expect.AreEqual(1, starts);
+        });
+
     [Test]
     public static void MultiTickUpdateInProgressIsNotStartedTwice()
     {
