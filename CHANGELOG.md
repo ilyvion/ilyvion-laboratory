@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- CoroutineHandle has Pause, Unpause and IsPaused. Pausing a coroutine also pauses the coroutines it started or starts later, and freezes the remaining ticks of ResumeAfterTicks. RunImmediatelyToCompletion and RunCoroutineImmediatelyToCompletion give up at once with an error if only paused coroutines keep them from completing.
+
 ## [0.31.1] - 2026-12-22
 
 ### Changed

@@ -78,6 +78,21 @@ internal sealed class LeavingGameCoroutinesTests
         });
 
     [Test]
+    public static void LeavingTheGameCancelsPausedCoroutines() =>
+        WithGame(manager =>
+        {
+            var disposals = 0;
+            var handle = MultiTickCoroutineManager.StartCoroutine(NeverResumes(() => disposals++));
+            manager.GameComponentTick();
+            handle.Pause();
+
+            MultiTickCoroutineManager.Notify_LeavingCurrentGame();
+
+            Expect.AreEqual(1, disposals);
+            Expect.IsTrue(handle is { IsCompleted: true, IsCancelled: true, IsPaused: false });
+        });
+
+    [Test]
     public static void CoroutinesStartedWhileLeavingTheGameAreCancelledAndNeverRun() =>
         WithGame(manager =>
         {

@@ -17,7 +17,7 @@ namespace ilyvion.Laboratory.Coroutines;
 /// upon a game load, or find another mechanism for executing your task.
 /// <para>
 /// When the player leaves the game, its coroutines are cancelled, which runs the
-/// <see langword="finally"/> blocks of suspended ones. Coroutines started after that, while the game
+/// <see langword="finally"/> blocks of suspended ones, including paused ones. Coroutines started after that, while the game
 /// is being left, never run, and their handles are already cancelled when they are returned.
 /// </para>
 /// </remarks>
@@ -366,6 +366,11 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     /// <see cref="ResumeWhenOtherCoroutineSucceeds"/>. Other resume conditions that depend on such a
     /// coroutine don't cause it to run. The coroutines it starts are only run here if they are
     /// waited for too, and none of them are cancelled when this gives up.
+    /// <para>
+    /// Paused coroutines stay paused. If one keeps this run from completing, and everything else in
+    /// the run waits for other coroutines, so that nothing in it could call
+    /// <see cref="CoroutineHandle.Unpause"/>, this gives up at once.
+    /// </para>
     /// </remarks>
     /// <param name="coroutine">The coroutine to run.</param>
     /// <param name="exceptions">
@@ -422,22 +427,66 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                         + "This probably means one is waiting on a resume condition that "
                         + "can't be resolved within a single tick."
                 );
-                foreach (var handle in ownCoroutines)
-                {
-                    handle.Cancel(ref exceptions);
-                }
+                CancelAll(ownCoroutines, ref exceptions);
                 break;
             }
 
             RunSingleTick(immediateCompletionList, ref exceptions);
             BorrowAwaitedCoroutines(immediateCompletionList);
+
+            if (
+                immediateCompletionList.Exists(IsOwn)
+                && IsStuckOnPausedCoroutines(immediateCompletionList)
+            )
+            {
+                var pausedCoroutines = immediateCompletionList
+                    .Where(handle => handle.IsPaused)
+                    .Select(handle => handle.DebugHandle);
+                Logger.LogError(
+                    "RunCoroutineImmediatelyToCompletion aborted because nothing it runs can "
+                        + "continue until these paused coroutines are unpaused: "
+                        + string.Join(", ", pausedCoroutines)
+                );
+                CancelAll(immediateCompletionList.FindAll(IsOwn), ref exceptions);
+                break;
+            }
+        }
+
+        static void CancelAll(List<CoroutineHandle> coroutines, ref List<Exception>? exceptions)
+        {
+            foreach (var handle in coroutines)
+            {
+                handle.Cancel(ref exceptions);
+            }
         }
     }
 
     /// <summary>
+    /// Whether at least one of the unfinished coroutines in <paramref name="coroutines"/> is paused
+    /// and all the others wait for another coroutine, so that none of them can run and unpause it.
+    /// </summary>
+    private static bool IsStuckOnPausedCoroutines(List<CoroutineHandle> coroutines)
+    {
+        var anyPaused = false;
+        foreach (var handle in coroutines)
+        {
+            if (handle.IsPaused)
+            {
+                anyPaused = true;
+            }
+            else if (handle is { IsCompleted: false, AwaitedCoroutine: not { IsCompleted: false } })
+            {
+                return false;
+            }
+        }
+        return anyPaused;
+    }
+
+    /// <summary>
     /// Adds the unfinished coroutines from other lists that the ones in <paramref name="coroutines"/>
-    /// wait for, directly or through each other. They also stay in their home list, which drops
-    /// them the next time it is processed if they have completed by then.
+    /// wait for, directly or through each other, except the ones only paused coroutines wait for.
+    /// They also stay in their home list, which drops them the next time it is processed if they
+    /// have completed by then.
     /// </summary>
     private static void BorrowAwaitedCoroutines(List<CoroutineHandle> coroutines)
     {
@@ -445,7 +494,8 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
         for (var i = 0; i < coroutines.Count; i++)
         {
             if (
-                coroutines[i].AwaitedCoroutine is { IsCompleted: false } awaited
+                coroutines[i]
+                    is { IsPaused: false, AwaitedCoroutine: { IsCompleted: false } awaited }
                 && awaited.HomeList != coroutines
                 && !coroutines.Contains(awaited)
             )
@@ -500,6 +550,17 @@ public class CoroutineHandle
     /// </summary>
     [SinceVersion(0, 30, 0)]
     public bool IsCancelled { get; private set; }
+
+    // Whether Pause() was called on this coroutine itself, as opposed to one of its parents.
+    private bool IsPausedItself { get; set; }
+
+    /// <summary>
+    /// Whether the coroutine is kept from being resumed because it, or a coroutine it was started
+    /// by, directly or indirectly, is paused. Always <see langword="false"/> once the coroutine has
+    /// completed.
+    /// </summary>
+    [SinceVersion(0, 32, 0)]
+    public bool IsPaused => !IsCompleted && (IsPausedItself || Parent is { IsPaused: true });
 
     internal CoroutineHandle? Parent { get; private set; }
 
@@ -560,6 +621,11 @@ public class CoroutineHandle
         // An immediate run started by the coroutine or its callbacks can get here while they are
         // still in progress.
         if (IsCompleted || _isRunning || _hasEnded)
+        {
+            return false;
+        }
+        // Resume conditions can count down when they are checked, so this has to come before that.
+        if (IsPaused)
         {
             return false;
         }
@@ -709,6 +775,41 @@ public class CoroutineHandle
         );
         (exceptions ??= []).Add(exception);
     }
+
+    /// <summary>
+    /// Pauses the coroutine and the coroutines it started or starts later, until
+    /// <see cref="Unpause"/> is called. Does nothing if the coroutine is already paused or has
+    /// completed.
+    /// </summary>
+    /// <remarks>
+    /// The resume condition of a paused coroutine isn't checked, so the time left of a
+    /// <see cref="ResumeAfterTicks"/> stays the same while it is paused. Coroutines waiting for a
+    /// paused coroutine keep waiting, and a paused coroutine can be cancelled.
+    /// <para>
+    /// A coroutine that is paused while it is running, such as by itself or by code it calls,
+    /// continues until it yields or ends.
+    /// </para>
+    /// <para>
+    /// As with <see cref="Cancel()"/>, a coroutine whose parent has completed is on its own: pausing
+    /// the coroutines that started its parent doesn't pause it, and if it was only paused through
+    /// its parent, it resumes when the parent completes.
+    /// </para>
+    /// </remarks>
+    [SinceVersion(0, 32, 0)]
+    public void Pause()
+    {
+        if (!IsCompleted)
+        {
+            IsPausedItself = true;
+        }
+    }
+
+    /// <summary>
+    /// Undoes <see cref="Pause"/>. The coroutine stays paused while a coroutine it was started by is
+    /// paused, and coroutines it started that were paused themselves stay paused.
+    /// </summary>
+    [SinceVersion(0, 32, 0)]
+    public void Unpause() => IsPausedItself = false;
 
     /// <summary>
     /// Cancels the coroutine and the coroutines it started. Exceptions thrown by their
