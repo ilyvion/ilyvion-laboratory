@@ -11,15 +11,20 @@ public static class Utils
         );
 
     /// <summary>
-    /// Round up to given precision
+    /// Round up to given precision, saturating at <see cref="int.MaxValue"/>
     /// </summary>
     /// <param name="value">input</param>
     /// <param name="precision">number of digits to preserve past the magnitude, should be equal to or greater than zero.</param>
     public static int CeilToPrecision(float value, int precision = 1)
     {
+        if (value >= int.MaxValue)
+        {
+            return int.MaxValue;
+        }
+
         var magnitude = Mathf.FloorToInt(Mathf.Log10(value + 1));
         var unit = Mathf.FloorToInt(Mathf.Pow(10, Mathf.Max(magnitude - precision, 0)));
-        return Mathf.CeilToInt((value + 1) / unit) * unit;
+        return (int)Math.Min((long)Mathf.CeilToInt((value + 1) / unit) * unit, int.MaxValue);
     }
 
     public static string FormatCount(

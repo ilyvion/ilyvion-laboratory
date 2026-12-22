@@ -174,4 +174,67 @@ internal sealed class GraphRendererTests
         Expect.AreEqual(0, seriesIndex);
         Expect.IsFalse(isTarget);
     }
+
+    // Lines are only visible when drawn on repaint, and there is one per entry of every series.
+    [Test]
+    public static IEnumerator PlotLinesAreOnlyDrawnOnRepaint()
+    {
+        _plotLines.Clear();
+        _windowEvents.Clear();
+        var renderer = new GraphRenderer([new GraphSeries { Label = "Series" }]);
+        var window = new GraphWindow(rect =>
+        {
+            _ = _windowEvents.Add(Event.current.type);
+            renderer.DrawGraph(
+                rect,
+                [
+                    [1, 5, 2, 8],
+                ],
+                [
+                    [4, 4, 4, 4],
+                ]
+            );
+        });
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(
+                    typeof(Widgets),
+                    nameof(Widgets.DrawLine),
+                    [typeof(Vector2), typeof(Vector2), typeof(Color), typeof(float)]
+                ),
+                prefix: new HarmonyMethod(typeof(GraphRendererTests), nameof(RecordLine))
+            )
+        )
+        {
+            Find.WindowStack.Add(window);
+            try
+            {
+                for (var frame = 0; frame < 300 && !HasSeenLayoutAndRepaint(); frame++)
+                {
+                    yield return null;
+                }
+            }
+            finally
+            {
+                _ = Find.WindowStack.TryRemove(window, doCloseSound: false);
+            }
+        }
+
+        Expect.IsTrue(HasSeenLayoutAndRepaint(), "The window went through layout and repaint");
+        Expect.AreEqual(1, _plotLines.Count, "Event types lines were drawn on");
+        Expect.IsTrue(_plotLines.Contains(EventType.Repaint));
+    }
+
+    private static readonly HashSet<EventType> _plotLines = [];
+    private static readonly HashSet<EventType> _windowEvents = [];
+
+    private static bool HasSeenLayoutAndRepaint() =>
+        _windowEvents.Contains(EventType.Layout) && _windowEvents.Contains(EventType.Repaint);
+
+    private static void RecordLine() => _ = _plotLines.Add(Event.current.type);
+
+    private sealed class GraphWindow(Action<Rect> draw) : Window
+    {
+        public override void DoWindowContents(Rect inRect) => draw(inRect);
+    }
 }

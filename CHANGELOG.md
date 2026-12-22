@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Graphs take about half as long to draw, which is most noticeable with many series.
+
+### Fixed
+
+- A graph with values close to 2.1 billion no longer draws its lines far outside the graph with a meaningless scale.
+
 ## [0.31.0] - 2026-12-08
 
 ### Added

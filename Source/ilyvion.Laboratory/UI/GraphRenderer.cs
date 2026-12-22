@@ -200,15 +200,19 @@ public class GraphRenderer(GraphSeries[] series)
         var breakInterval = (float)Math.Max(max, 2) / (Breaks + 1);
         var breakUnit = heightUnit * breakInterval;
 
-        for (var i = 0; i < shownData.Length; i++)
+        // Drawing the lines takes most of the graph's time, and they only show on repaint.
+        if (Event.current.type == EventType.Repaint)
         {
-            var series = shownSeries[i];
-            var seriesData = shownData[i];
-            var seriesTargetData = shownTargetData[i];
-            PlotData(series, seriesData, plotRect, widthUnit, heightUnit);
-            if (DrawTargetLine && seriesTargetData != null)
+            for (var i = 0; i < shownData.Length; i++)
             {
-                PlotTarget(series, seriesTargetData, plotRect, widthUnit, heightUnit);
+                var series = shownSeries[i];
+                var seriesData = shownData[i];
+                var seriesTargetData = shownTargetData[i];
+                PlotData(series, seriesData, plotRect, widthUnit, heightUnit);
+                if (DrawTargetLine && seriesTargetData != null)
+                {
+                    PlotTarget(series, seriesTargetData, plotRect, widthUnit, heightUnit);
+                }
             }
         }
 

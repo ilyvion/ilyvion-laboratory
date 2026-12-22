@@ -35,6 +35,14 @@ internal sealed class UtilsTests
         Expect.AreEqual(1240, result);
     }
 
+    // Rounding up past int.MaxValue overflows to a negative number.
+    [TestCase(int.MaxValue, ExpectedResult = int.MaxValue)]
+    [TestCase(2_140_000_000f, ExpectedResult = int.MaxValue)]
+    [TestCase(float.PositiveInfinity, ExpectedResult = int.MaxValue)]
+    [TestCase(2_000_000_000f, ExpectedResult = 2_000_000_000)]
+    public static int CeilToPrecisionSaturatesAtTheLargestInt(float value) =>
+        Utils.CeilToPrecision(value);
+
     // Regression guard for commit 6964fbc: FormatCount() looped while
     // i < unitSuffixes.Length, which let i reach unitSuffixes.Length and crash with an
     // IndexOutOfRangeException once a value was large enough to run past the largest suffix (G).
