@@ -6,7 +6,7 @@ using ilyvion.LaboratoryMod;
 
 namespace ilyvion.Laboratory.Tests;
 
-// Regression guard for BO-1: the transpilers' 'IL does not match expectations' errors were logged
+// Regression guard: the transpilers' 'IL does not match expectations' errors were logged
 // without the mod-name prefix, so they looked like they came from vanilla code.
 [TestFixture(TestType.MainMenu)]
 internal sealed class ScribeInitReversePatchTests
@@ -83,7 +83,7 @@ internal sealed class ScribeInitReversePatchTests
             "ScribeLoader.InitLoading"
         );
 
-    // Regression guard for BO-5: one of the saving patch's errors named ScribeLoader.InitLoading.
+    // Regression guard: one of the saving patch's errors named ScribeLoader.InitLoading.
     [Test]
     public static void InitSavingMismatchErrorsNameThePatchedMethod() =>
         ExpectMismatchErrorsName(

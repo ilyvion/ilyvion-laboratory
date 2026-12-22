@@ -364,7 +364,7 @@ internal sealed class ScribeEitherTests
 
     private sealed class UnresolvableLookModeValue;
 
-    // Regression guard for BO-1: this error was logged without the mod-name prefix.
+    // Regression guard: this error was logged without the mod-name prefix.
     [Test]
     [ErrorsAllowed("must have lookMode set explicitly")]
     public static void UnresolvableLookModeErrorHasModNamePrefix()

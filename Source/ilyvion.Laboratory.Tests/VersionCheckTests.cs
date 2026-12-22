@@ -8,7 +8,7 @@ namespace ilyvion.Laboratory.Tests;
 [TestFixture(TestType.MainMenu)]
 internal sealed class VersionCheckTests
 {
-    // Regression guard for BUG-19: IsAtLeastVersion used > instead of >=, so checking a
+    // Regression guard: IsAtLeastVersion used > instead of >=, so checking a
     // dependency against the exact version currently loaded reported it as too old.
     [Test]
     public static void IsAtLeastVersionIsTrueForExactVersionMatch()

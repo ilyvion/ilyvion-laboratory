@@ -13,7 +13,7 @@ internal sealed class MultiTickCoroutinesTests
         yield return ResumeImmediately.Singleton;
     }
 
-    // Regression guard for BUG-16: a coroutine started via StartCoroutine() while another
+    // Regression guard: a coroutine started via StartCoroutine() while another
     // coroutine is being force-completed by RunCoroutineImmediatelyToCompletion() used to always
     // be scheduled onto the manager's normal per-tick list, which never advances while the
     // immediate-completion loop is spinning synchronously. Waiting on such a child therefore
@@ -39,7 +39,7 @@ internal sealed class MultiTickCoroutinesTests
         Expect.IsNull(exceptions);
     }
 
-    // Regression guard for BUG-16: RunCoroutineImmediatelyToCompletion() used to track its batch
+    // Regression guard: RunCoroutineImmediatelyToCompletion() used to track its batch
     // in a single static list, so a coroutine that itself called
     // RunCoroutineImmediatelyToCompletion() (reentrancy) shared that list with the outer call,
     // corrupting both batches. Each call must use its own independent batch.
@@ -71,10 +71,10 @@ internal sealed class MultiTickCoroutinesTests
         Expect.IsTrue(outerCompleted);
     }
 
-    // Regression guard for BUG-16: a coroutine waiting on a condition that can never resolve
-    // synchronously (e.g. one depending on real ticks passing, or on another coroutine that was
-    // never scheduled into this batch) used to spin RunCoroutineImmediatelyToCompletion() forever.
-    // It must give up after a bounded number of iterations instead of hanging the caller.
+    // Regression guard: a coroutine waiting on a condition that can never resolve
+    // synchronously (e.g. one depending on real ticks passing) used to spin
+    // RunCoroutineImmediatelyToCompletion() forever. It must give up after a bounded number of
+    // iterations instead of hanging the caller.
     [Test]
     [ErrorsAllowed(@"RunCoroutineImmediatelyToCompletion aborted after \d+ iterations")]
     public static void NeverResumingCoroutineDoesNotHangImmediateCompletion()

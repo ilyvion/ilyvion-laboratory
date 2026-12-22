@@ -98,7 +98,7 @@ internal sealed class WeakTableTests
         return count;
     }
 
-    // Regression guard for BUG-12: GetOrCreateValue/GetValue used to add a fresh WeakReference
+    // Regression guard: GetOrCreateValue/GetValue used to add a fresh WeakReference
     // on every call instead of deduping on the already-tracked live key, so repeated lookups of
     // the same key grew keyReferences without bound and could yield duplicate enumeration
     // entries.

@@ -283,7 +283,7 @@ internal sealed class CacheTests
         Expect.AreEqual(2, cached.Value);
     }
 
-    // Regression guard for BO-8: a failed updater leaves its box at default, which used to be
+    // Regression guard: a failed updater leaves its box at default, which used to be
     // stored as the new value.
     [Test]
     [WarningsAllowed(UpdateFailedLog)]
@@ -447,7 +447,7 @@ internal sealed class CacheTests
         );
     }
 
-    // Regression guard for BO-11: an update cancelled before its first tick used to block every
+    // Regression guard: an update cancelled before its first tick used to block every
     // later update.
     [Test]
     public static void MultiTickUpdateCancelledBeforeItStartsCanBeStartedAgain()
@@ -513,7 +513,7 @@ internal sealed class CacheTests
         Expect.AreEqual(2, cached.Value);
     }
 
-    // Regression guard for BO-14: the update used to be cancelled along with the coroutine that
+    // Regression guard: the update used to be cancelled along with the coroutine that
     // requested it, so others waiting on it resumed with the old value.
     [Test]
     public static void MultiTickUpdateOutlivesTheCancelledCoroutineThatRequestedIt()
@@ -598,7 +598,7 @@ internal sealed class CacheTests
         Expect.AreEqual(42, cached.Value);
     }
 
-    // Regression guard for BO-13: the age of the value is negative in a game with a lower tick,
+    // Regression guard: the age of the value is negative in a game with a lower tick,
     // which used to count as fresh.
     [Test]
     public static void MultiTickValueFromAnotherGameIsUpdated()
@@ -624,7 +624,7 @@ internal sealed class CacheTests
         Expect.IsNull(RunUpdate(cached));
     }
 
-    // Regression guard for BO-13: an update left unfinished in another game never completes, and
+    // Regression guard: an update left unfinished in another game never completes, and
     // used to block every later update.
     [Test]
     public static void MultiTickUpdateLeftUnfinishedInAnotherGameIsStartedAgain()

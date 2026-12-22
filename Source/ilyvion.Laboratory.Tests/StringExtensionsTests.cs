@@ -9,7 +9,7 @@ namespace ilyvion.Laboratory.Tests;
 [TestFixture(TestType.MainMenu)]
 internal sealed class StringExtensionsTests
 {
-    // Regression guard for BUG-25: the Fits cache used to be keyed only on (text, width),
+    // Regression guard: the Fits cache used to be keyed only on (text, width),
     // ignoring Text.Font, so a size measured under one GameFont was served back for every
     // other GameFont as long as the text/width matched.
     [Test]

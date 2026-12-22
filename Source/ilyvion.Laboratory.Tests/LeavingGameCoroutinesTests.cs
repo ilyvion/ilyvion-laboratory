@@ -7,7 +7,7 @@ using Verse.Profile;
 
 namespace ilyvion.Laboratory.Tests;
 
-// Regression guard for BO-16: a game's coroutines were abandoned when the player left it, so their
+// Regression guard: a game's coroutines were abandoned when the player left it, so their
 // finally blocks never ran and their handles never completed.
 [TestFixture(TestType.MainMenu)]
 internal sealed class LeavingGameCoroutinesTests
