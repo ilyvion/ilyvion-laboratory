@@ -225,6 +225,147 @@ internal sealed class GraphRendererTests
         Expect.IsTrue(_plotLines.Contains(EventType.Repaint));
     }
 
+    [Test]
+    public static IEnumerator EqualNeighbouringValuesAreDrawnAsOneLine() =>
+        RecordSeriesLines(
+            [5, 5, 5, 5, 5],
+            (lines, plotWidth) =>
+            {
+                Expect.AreEqual(1, lines.Count, "Lines drawn");
+                Expect.AreEqual(0f, lines[0].Start.x);
+                Expect.AreEqual(Mathf.Round(plotWidth), lines[0].End.x);
+                Expect.AreEqual(lines[0].Start.y, lines[0].End.y);
+            }
+        );
+
+    [Test]
+    public static IEnumerator ValuesOnTheSamePixelRowAreDrawnAsOneLine() =>
+        RecordSeriesLines(
+            [1_000_000, 1_000_001, 1_000_002, 1_000_003],
+            (lines, _) => Expect.AreEqual(1, lines.Count, "Lines drawn")
+        );
+
+    [Test]
+    public static IEnumerator RunsOfEqualValuesStayConnectedToTheirNeighbours() =>
+        RecordSeriesLines(
+            [1, 1, 1, 8, 8, 8, 2],
+            (lines, _) =>
+            {
+                Expect.AreEqual(4, lines.Count, "Lines drawn");
+                for (var i = 1; i < lines.Count; i++)
+                {
+                    Expect.IsTrue(
+                        lines[i].Start == lines[i - 1].End,
+                        $"Line {i} starts where line {i - 1} ends"
+                    );
+                }
+            }
+        );
+
+    [Test]
+    public static IEnumerator ChangingValuesGetOneLineEach() =>
+        RecordSeriesLines(
+            [1, 5, 2, 8],
+            (lines, _) => Expect.AreEqual(3, lines.Count, "Lines drawn")
+        );
+
+    [Test]
+    public static IEnumerator LinesEntirelyBelowThePlotAreNotDrawn() =>
+        RecordSeriesLines(
+            [5, -5, -10, -20, 5],
+            (lines, _) =>
+            {
+                Expect.AreEqual(2, lines.Count, "Lines drawn");
+                Expect.IsTrue(
+                    lines[0].Start.y < lines[0].End.y,
+                    "The line leaving the plot is drawn"
+                );
+                Expect.IsTrue(
+                    lines[1].Start.y > lines[1].End.y,
+                    "The line entering the plot is drawn"
+                );
+                Expect.IsTrue(
+                    lines[1].Start.y > lines[0].End.y,
+                    "The line entering the plot starts at the last value outside it"
+                );
+            }
+        );
+
+    [Test]
+    public static IEnumerator LinesAlongTheBottomOfThePlotAreDrawn() =>
+        RecordSeriesLines([0, 0, 0], (lines, _) => Expect.AreEqual(1, lines.Count, "Lines drawn"));
+
+    /// <summary>
+    /// Draws a graph of one series in a window and passes <paramref name="verify"/> the lines of a
+    /// single repaint and the width of the plot.
+    /// </summary>
+    private static IEnumerator RecordSeriesLines(
+        int[] data,
+        Action<List<(Vector2 Start, Vector2 End)>, float> verify
+    )
+    {
+        List<(Vector2 Start, Vector2 End)>? lines = null;
+        var plotWidth = 0f;
+        var renderer = new GraphRenderer([new GraphSeries { Label = "Series" }])
+        {
+            DrawTargetLine = false,
+            DrawInlineLegend = false,
+            Interactive = false,
+        };
+        var window = new GraphWindow(rect =>
+        {
+            if (lines != null || Event.current.type != EventType.Repaint)
+            {
+                return;
+            }
+
+            _recordedLines = [];
+            try
+            {
+                renderer.DrawGraph(rect, [data], null);
+                lines = _recordedLines;
+                // The first draw has no axis label width yet, so only the spacing is taken off.
+                plotWidth = rect.width - (3 * 6f);
+            }
+            finally
+            {
+                _recordedLines = null;
+            }
+        });
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(
+                    typeof(Widgets),
+                    nameof(Widgets.DrawLine),
+                    [typeof(Vector2), typeof(Vector2), typeof(Color), typeof(float)]
+                ),
+                prefix: new HarmonyMethod(typeof(GraphRendererTests), nameof(RecordLineEnds))
+            )
+        )
+        {
+            Find.WindowStack.Add(window);
+            try
+            {
+                for (var frame = 0; frame < 300 && lines == null; frame++)
+                {
+                    yield return null;
+                }
+            }
+            finally
+            {
+                _ = Find.WindowStack.TryRemove(window, doCloseSound: false);
+            }
+        }
+
+        Expect.IsTrue(lines != null, "The graph was drawn on repaint");
+        verify(lines!, plotWidth);
+    }
+
+    private static List<(Vector2 Start, Vector2 End)>? _recordedLines;
+
+    private static void RecordLineEnds(Vector2 start, Vector2 end) =>
+        _recordedLines?.Add((start, end));
+
     private static readonly HashSet<EventType> _plotLines = [];
     private static readonly HashSet<EventType> _windowEvents = [];
 

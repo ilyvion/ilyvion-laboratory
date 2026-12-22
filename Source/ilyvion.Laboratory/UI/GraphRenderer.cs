@@ -12,6 +12,13 @@ namespace ilyvion.Laboratory.UI;
 public class GraphRenderer(GraphSeries[] series)
 {
     private const float Spacing = 6f;
+
+    /// <summary>
+    /// How far outside the plot a line can be and still show; <see cref="Widgets.DrawLine"/>
+    /// draws a texture three times as wide as the line, centered on it.
+    /// </summary>
+    private const float PlotLineMargin = 2f;
+
     public Color BackgroundColour { get; set; } = new(0f, 0f, 0f, .2f);
 
     public string NoDataLabel { get; set; } = "ilyvion.Laboratory.Graph.NoData".Translate();
@@ -279,20 +286,41 @@ public class GraphRenderer(GraphSeries[] series)
         float heightUnit
     )
     {
-        if (data.Length > 1)
+        if (data.Length < 2)
         {
-            Vector2? lastEnd = null;
-            for (var i = 0; i < data.Length - 1; i++) // line segments, so up till n-1
-            {
-                var start =
-                    lastEnd ?? new Vector2(widthUnit * i, canvas.height - (heightUnit * data[i]));
-                var end = new Vector2(
-                    Mathf.Round(widthUnit * (i + 1)),
-                    Mathf.Round(canvas.height - (heightUnit * data[i + 1]))
-                );
-                Widgets.DrawLine(start, end, series.Color, 1f);
+            return;
+        }
 
-                lastEnd = end;
+        var start = PointAt(0);
+        var end = PointAt(1);
+        for (var i = 2; i < data.Length; i++)
+        {
+            var next = PointAt(i);
+            // Points on the same pixel row share one line, since every line drawn is expensive.
+            if (start.y != end.y || end.y != next.y)
+            {
+                DrawIfVisible(start, end);
+                start = end;
+            }
+            end = next;
+        }
+        DrawIfVisible(start, end);
+
+        Vector2 PointAt(int index)
+        {
+            return new(
+                Mathf.Round(widthUnit * index),
+                Mathf.Round(canvas.height - (heightUnit * data[index]))
+            );
+        }
+
+        void DrawIfVisible(Vector2 from, Vector2 to)
+        {
+            var isAbove = Math.Max(from.y, to.y) < -PlotLineMargin;
+            var isBelow = Math.Min(from.y, to.y) > canvas.height + PlotLineMargin;
+            if (!isAbove && !isBelow)
+            {
+                Widgets.DrawLine(from, to, series.Color, 1f);
             }
         }
     }

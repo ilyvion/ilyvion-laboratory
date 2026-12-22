@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Graphs take about half as long to draw, which is most noticeable with many series.
+- Graphs with many level or slowly changing series, or with values below zero, are cheaper to draw.
 
 ### Fixed
 
