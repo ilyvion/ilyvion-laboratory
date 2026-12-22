@@ -14,6 +14,23 @@ internal static class Resources
     // Can't find a way to disable the stupid warning for this type, though.
     public static Texture2D GraphDot { get; set; }
 
+    /// <summary>
+    /// Draws the texture of <see cref="Widgets.DrawLine"/> the way <see cref="GUI"/> draws textures,
+    /// which includes clipping by GUI groups. Only available on the main thread.
+    /// </summary>
+    public static Material PlotLineMaterial
+    {
+        get
+        {
+            // Unity's null check, which also catches a destroyed material.
+            if (field == null)
+            {
+                field = new Material(GUI.blendMaterial) { mainTexture = Widgets.LineTexAA };
+            }
+            return field;
+        }
+    }
+
     public static Texture2D? UpdateMarkAsRead { get; set; }
     public static Texture2D? UpdateHyperlink { get; set; }
 

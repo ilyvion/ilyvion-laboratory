@@ -13,8 +13,13 @@
 
     <ItemGroup>
         <Publicize Include="Assembly-CSharp:Verse.XmlInheritance+XmlInheritanceNode" />
+        <Publicize Include="Assembly-CSharp:Verse.Widgets.LineTexAA" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(RimWorldVersion)' == '1.7'">
+        <Publicize Include="UnityStubs:UnityEngine.GUI.blendMaterial" />
     </ItemGroup>
     <ItemGroup Condition="'$(RimWorldVersion)' != '1.7'">
+        <Publicize Include="UnityEngine.IMGUIModule:UnityEngine.GUI.blendMaterial" />
         <Publicize Include="mscorlib:System.Collections.Generic.List`1._items" />
     </ItemGroup>
 </Project>

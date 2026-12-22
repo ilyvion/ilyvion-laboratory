@@ -14,10 +14,16 @@ public class GraphRenderer(GraphSeries[] series)
     private const float Spacing = 6f;
 
     /// <summary>
-    /// How far outside the plot a line can be and still show; <see cref="Widgets.DrawLine"/>
-    /// draws a texture three times as wide as the line, centered on it.
+    /// The distance from the middle of a plot line to its edge. The line's texture fades out
+    /// towards the edges, so the visible line is about a third as wide.
     /// </summary>
+    private const float PlotLineExtent = 1.5f;
+
+    /// <summary>How far outside the plot a line can be and still show.</summary>
     private const float PlotLineMargin = 2f;
+
+    /// <summary>The lines of the graph being drawn; reused to not allocate on every repaint.</summary>
+    private static readonly List<(Vector2 Start, Vector2 End, Color Color)> _plotLines = [];
 
     public Color BackgroundColour { get; set; } = new(0f, 0f, 0f, .2f);
 
@@ -210,15 +216,22 @@ public class GraphRenderer(GraphSeries[] series)
         // Drawing the lines takes most of the graph's time, and they only show on repaint.
         if (Event.current.type == EventType.Repaint)
         {
+            _plotLines.Clear();
             for (var i = 0; i < shownData.Length; i++)
             {
-                var series = shownSeries[i];
-                var seriesData = shownData[i];
+                AddDataLines(shownSeries[i], shownData[i], plotRect, widthUnit, heightUnit);
+            }
+            if (_plotLines.Count > 0)
+            {
+                DrawLines(_plotLines);
+            }
+
+            for (var i = 0; i < shownData.Length; i++)
+            {
                 var seriesTargetData = shownTargetData[i];
-                PlotData(series, seriesData, plotRect, widthUnit, heightUnit);
                 if (DrawTargetLine && seriesTargetData != null)
                 {
-                    PlotTarget(series, seriesTargetData, plotRect, widthUnit, heightUnit);
+                    PlotTarget(shownSeries[i], seriesTargetData, plotRect, widthUnit, heightUnit);
                 }
             }
         }
@@ -278,7 +291,8 @@ public class GraphRenderer(GraphSeries[] series)
         }
     }
 
-    private static void PlotData(
+    /// <summary>Adds the visible lines of a series to <see cref="_plotLines"/>.</summary>
+    private static void AddDataLines(
         GraphSeries series,
         int[] data,
         Rect canvas,
@@ -291,20 +305,21 @@ public class GraphRenderer(GraphSeries[] series)
             return;
         }
 
+        var color = series.Color;
         var start = PointAt(0);
         var end = PointAt(1);
         for (var i = 2; i < data.Length; i++)
         {
             var next = PointAt(i);
-            // Points on the same pixel row share one line, since every line drawn is expensive.
+            // Points on the same pixel row share one line, to have fewer lines to draw.
             if (start.y != end.y || end.y != next.y)
             {
-                DrawIfVisible(start, end);
+                AddIfVisible(start, end);
                 start = end;
             }
             end = next;
         }
-        DrawIfVisible(start, end);
+        AddIfVisible(start, end);
 
         Vector2 PointAt(int index)
         {
@@ -314,15 +329,44 @@ public class GraphRenderer(GraphSeries[] series)
             );
         }
 
-        void DrawIfVisible(Vector2 from, Vector2 to)
+        void AddIfVisible(Vector2 from, Vector2 to)
         {
             var isAbove = Math.Max(from.y, to.y) < -PlotLineMargin;
             var isBelow = Math.Min(from.y, to.y) > canvas.height + PlotLineMargin;
             if (!isAbove && !isBelow)
             {
-                Widgets.DrawLine(from, to, series.Color, 1f);
+                _plotLines.Add((from, to, color));
             }
         }
+    }
+
+    /// <summary>
+    /// Draws all <paramref name="lines"/> in one batch, which is much cheaper than a
+    /// <see cref="Widgets.DrawLine"/> call per line. Only call this on repaint.
+    /// </summary>
+    internal static void DrawLines(List<(Vector2 Start, Vector2 End, Color Color)> lines)
+    {
+        _ = Resources.PlotLineMaterial.SetPass(0);
+        GL.Begin(GL.QUADS);
+        foreach (var (start, end, color) in lines)
+        {
+            var direction = end - start;
+            var length = direction.magnitude;
+            if (length < 0.01f)
+            {
+                continue;
+            }
+
+            var toEdge = new Vector2(-direction.y, direction.x) * (PlotLineExtent / length);
+            GL.Color(color);
+            GL.TexCoord2(0.5f, 0f);
+            GL.Vertex3(start.x - toEdge.x, start.y - toEdge.y, 0f);
+            GL.Vertex3(end.x - toEdge.x, end.y - toEdge.y, 0f);
+            GL.TexCoord2(0.5f, 1f);
+            GL.Vertex3(end.x + toEdge.x, end.y + toEdge.y, 0f);
+            GL.Vertex3(start.x + toEdge.x, start.y + toEdge.y, 0f);
+        }
+        GL.End();
     }
 
     private static void PlotTarget(
