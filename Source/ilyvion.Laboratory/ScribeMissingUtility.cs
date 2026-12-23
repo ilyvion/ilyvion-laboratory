@@ -118,18 +118,25 @@ public static class ScribeMissingUtility
     {
         ArgumentNullException.ThrowIfNull(label);
 
-        var missing = RemoveEntriesOfMissingDefs<TDef>(label);
+        var missing = TakeEntriesOfMissingDefs<TDef>(label);
         Scribe_Collections.Look(ref values, label, LookMode.Def, LookMode.Value);
         if (missing.Count > 0)
         {
-            onMissing?.Invoke(missing);
+            onMissing?.Invoke([.. missing.Select(entry => entry.DefName)]);
         }
     }
 
-    private static List<string> RemoveEntriesOfMissingDefs<TDef>(string label)
+    /// <summary>
+    /// While loading, removes the entries of the dictionary <paramref name="label"/> whose defs
+    /// aren't loaded from the XML, and returns them. The entry of a saved null is removed too, but
+    /// isn't returned.
+    /// </summary>
+    internal static List<(string DefName, XmlElement Value)> TakeEntriesOfMissingDefs<TDef>(
+        string label
+    )
         where TDef : Def
     {
-        List<string> missing = [];
+        List<(string, XmlElement)> missing = [];
         if (
             Scribe.mode != LoadSaveMode.LoadingVars
             || Scribe.loader.curXmlParent?[label] is not { } dictionary
@@ -152,7 +159,7 @@ public static class ScribeMissingUtility
             // Scribe saves a null def as "null", which names no def.
             if (keys[i].InnerText != "null")
             {
-                missing.Add(keys[i].InnerText);
+                missing.Add((keys[i].InnerText, values[i]));
             }
             _ = keysNode.RemoveChild(keys[i]);
             _ = valuesNode.RemoveChild(values[i]);
