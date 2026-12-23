@@ -50,6 +50,33 @@ internal sealed class ScribeMissingUtilityTests
         public void ExposeData() => ScribeMissingUtility.LookLoadedDefs(ref Defs, Label);
     }
 
+    private sealed class ValuesHarness(bool withCallback = true) : IExposable
+    {
+        public Dictionary<ThingDef, int> Values = [];
+        public List<List<string>> Missing = [];
+
+        public void ExposeData() =>
+            ScribeMissingUtility.LookValuesByDef(
+                ref Values,
+                Label,
+                withCallback ? missing => Missing.Add([.. missing]) : null
+            );
+    }
+
+    private sealed class DefHarness : IExposable
+    {
+        public ThingDef? Def;
+        public List<string> Missing = [];
+
+        public void ExposeData()
+        {
+            if (ScribeMissingUtility.LookDefOrMissingName(ref Def, "def") is { } missing)
+            {
+                Missing.Add(missing);
+            }
+        }
+    }
+
     private sealed class SavedEntry : IExposable
     {
         public int Value;
@@ -156,6 +183,72 @@ internal sealed class ScribeMissingUtilityTests
         Expect.IsTrue(loadedSet.Defs.SetEquals(savedSet.Defs));
         Expect.IsTrue(loadedList.Defs.SequenceEqual(savedList.Defs));
         Expect.AreEqual(0, loadedSet.Missing.Count + loadedList.Missing.Count);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public static void ValuesOfMissingDefsAreLeftOutAndReportedOnce(bool withCallback)
+    {
+        var loaded = new ValuesHarness(withCallback);
+
+        ScribeRoundTrip.Load(
+            $"<root><{Label}>"
+                + "<keys><li>Removed_A</li><li>Steel</li><li>null</li><li>Removed_B</li><li>WoodLog</li></keys>"
+                + "<values><li>1</li><li>2</li><li>3</li><li>4</li><li>5</li></values>"
+                + $"</{Label}></root>",
+            loaded
+        );
+
+        Expect.AreEqual(2, loaded.Values.Count);
+        Expect.AreEqual(2, loaded.Values[ThingDefOf.Steel]);
+        Expect.AreEqual(5, loaded.Values[ThingDefOf.WoodLog]);
+        Expect.AreEqual(
+            withCallback ? "Removed_A, Removed_B" : "",
+            string.Join(" | ", loaded.Missing.Select(m => string.Join(", ", m)))
+        );
+    }
+
+    [Test]
+    public static void ValuesOfLoadedDefsRoundTripWithoutAReport()
+    {
+        var loaded = new ValuesHarness();
+
+        ScribeRoundTrip.Run(
+            new ValuesHarness
+            {
+                Values = new() { [ThingDefOf.Steel] = 1, [ThingDefOf.WoodLog] = 2 },
+            },
+            loaded
+        );
+
+        Expect.AreEqual(2, loaded.Values.Count);
+        Expect.AreEqual(1, loaded.Values[ThingDefOf.Steel]);
+        Expect.AreEqual(2, loaded.Values[ThingDefOf.WoodLog]);
+        Expect.AreEqual(0, loaded.Missing.Count);
+    }
+
+    [TestCase("<def>Removed_A</def>", "Removed_A")]
+    [TestCase("<def>null</def>", "")]
+    [TestCase("", "")]
+    public static void DefThatIsNotLoadedLoadsAsNullAndIsNamedOnce(string xml, string expected)
+    {
+        var loaded = new DefHarness { Def = ThingDefOf.Steel };
+
+        ScribeRoundTrip.Load($"<root>{xml}</root>", loaded);
+
+        Expect.IsNull(loaded.Def);
+        Expect.AreEqual(expected, string.Join(", ", loaded.Missing));
+    }
+
+    [Test]
+    public static void LoadedDefRoundTripsWithoutAMissingName()
+    {
+        var loaded = new DefHarness();
+
+        ScribeRoundTrip.Run(new DefHarness { Def = ThingDefOf.Steel }, loaded);
+
+        Expect.AreEqual(ThingDefOf.Steel, loaded.Def);
+        Expect.AreEqual(0, loaded.Missing.Count);
     }
 
     [TestCase("Steel", false)]

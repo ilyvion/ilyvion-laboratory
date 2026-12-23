@@ -98,6 +98,100 @@ public static class ScribeMissingUtility
     }
 
     /// <summary>
+    /// Saves and loads a dictionary with defs as keys and values that are saved by value. While
+    /// loading, the entries of defs that aren't loaded are left out of the dictionary.
+    /// </summary>
+    /// <typeparam name="TDef">The type of the defs.</typeparam>
+    /// <typeparam name="TValue">The type of the values.</typeparam>
+    /// <param name="values">The dictionary to save or load.</param>
+    /// <param name="label">The name of the XML element the dictionary is saved in.</param>
+    /// <param name="onMissing">
+    /// Called once after loading with the saved names of the defs whose entries were left out, if
+    /// there are any. The entry of a saved null is left out too, but isn't among the names.
+    /// </param>
+    public static void LookValuesByDef<TDef, TValue>(
+        ref Dictionary<TDef, TValue> values,
+        string label,
+        Action<IReadOnlyList<string>>? onMissing = null
+    )
+        where TDef : Def
+    {
+        ArgumentNullException.ThrowIfNull(label);
+
+        var missing = RemoveEntriesOfMissingDefs<TDef>(label);
+        Scribe_Collections.Look(ref values, label, LookMode.Def, LookMode.Value);
+        if (missing.Count > 0)
+        {
+            onMissing?.Invoke(missing);
+        }
+    }
+
+    private static List<string> RemoveEntriesOfMissingDefs<TDef>(string label)
+        where TDef : Def
+    {
+        List<string> missing = [];
+        if (
+            Scribe.mode != LoadSaveMode.LoadingVars
+            || Scribe.loader.curXmlParent?[label] is not { } dictionary
+            || dictionary["keys"] is not { } keysNode
+            || dictionary["values"] is not { } valuesNode
+        )
+        {
+            return missing;
+        }
+
+        var keys = keysNode.ChildNodes.OfType<XmlElement>().ToList();
+        var values = valuesNode.ChildNodes.OfType<XmlElement>().ToList();
+        for (var i = 0; i < Math.Min(keys.Count, values.Count); i++)
+        {
+            if (!IsMissingDef<TDef>(keys[i]))
+            {
+                continue;
+            }
+
+            // Scribe saves a null def as "null", which names no def.
+            if (keys[i].InnerText != "null")
+            {
+                missing.Add(keys[i].InnerText);
+            }
+            _ = keysNode.RemoveChild(keys[i]);
+            _ = valuesNode.RemoveChild(values[i]);
+        }
+        return missing;
+    }
+
+    /// <summary>
+    /// Saves and loads a def. While loading, a def that isn't loaded is loaded as null.
+    /// </summary>
+    /// <typeparam name="T">The type of the def.</typeparam>
+    /// <param name="def">The def to save or load.</param>
+    /// <param name="label">The name of the XML element the def is saved in.</param>
+    /// <returns>
+    /// While loading, the saved name of the def if it isn't loaded; null otherwise, or if no def
+    /// was saved.
+    /// </returns>
+    public static string? LookDefOrMissingName<T>(ref T? def, string label)
+        where T : Def, new()
+    {
+        ArgumentNullException.ThrowIfNull(label);
+
+        string? missing = null;
+        if (
+            Scribe.mode == LoadSaveMode.LoadingVars
+            && Scribe.loader.curXmlParent?[label] is { } node
+            && IsMissingDef<T>(node)
+        )
+        {
+            // Scribe saves a null def as "null", which names no def.
+            missing = node.InnerText == "null" ? null : node.InnerText;
+            _ = Scribe.loader.curXmlParent.RemoveChild(node);
+        }
+
+        Scribe_Defs.Look(ref def, label);
+        return missing;
+    }
+
+    /// <summary>
     /// While loading, removes the entries of the deep-saved collection <paramref name="label"/>
     /// whose <c>Class</c> no loaded assembly defines, so Scribe skips them instead of logging
     /// errors. Call it before the <see cref="Scribe_Collections"/> call that loads the collection.

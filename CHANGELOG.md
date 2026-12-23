@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- ScribeMissingUtility helps load saved data that refers to things from a mod that is no longer active, without errors. LookLoadedDefs saves and loads a set or list of defs, leaving out the ones that are no longer loaded and telling you their names. RemoveEntriesOfUnknownClass does the same for the entries of a deep-saved list whose class is no longer loaded. IsMissingDef, HasMissingDef and IsOfUnknownClass check whether saved XML refers to a def or class that is not loaded.
+- ScribeMissingUtility helps load saved data that refers to things from a mod that is no longer active, without errors. LookLoadedDefs saves and loads a set or list of defs, leaving out the ones that are no longer loaded and telling you their names. LookValuesByDef does the same for a dictionary with defs as keys and simple values, and LookDefOrMissingName for a single def, which loads as null if it is no longer loaded. RemoveEntriesOfUnknownClass does the same for the entries of a deep-saved list whose class is no longer loaded. IsMissingDef, HasMissingDef and IsOfUnknownClass check whether saved XML refers to a def or class that is not loaded.
 
 ## [0.32.0] - 2026-12-22
 
