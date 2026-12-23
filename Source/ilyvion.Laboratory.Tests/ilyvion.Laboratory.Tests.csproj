@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <UseLaboratory>true</UseLaboratory>
+        <UseTestKit>true</UseTestKit>
         <RootNamespace>ilyvion.Laboratory.Tests</RootNamespace>
         <AssemblyName>ilyvion.Laboratory.Tests</AssemblyName>
     </PropertyGroup>
@@ -41,7 +42,6 @@
         <ProjectReference Include="..\ilyvion.LaboratoryMod\ilyvion.LaboratoryMod.csproj">
             <Private>false</Private>
         </ProjectReference>
-        <Publicize Include="Assembly-CSharp:Verse.Prefs.data" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.packageIdLowerCase" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.appendPackageIdSteamPostfix" />
     </ItemGroup>
