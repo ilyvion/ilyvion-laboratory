@@ -285,6 +285,64 @@ internal sealed class ScribeMissingUtilityTests
         );
     }
 
+    private sealed class DefEntriesHarness(string defLabel, bool withCallback) : IExposable
+    {
+        public List<SavedEntry> Entries = [];
+        public List<List<string>> Removed = [];
+
+        public void ExposeData()
+        {
+            ScribeMissingUtility.RemoveEntriesOfMissingDef<ThingDef>(
+                "entries",
+                defLabel,
+                withCallback ? removed => Removed.Add([.. removed]) : null
+            );
+            Scribe_Collections.Look(ref Entries, "entries", LookMode.Deep);
+        }
+    }
+
+    [TestCase("def", true)]
+    [TestCase("def", false)]
+    [TestCase("thing", true)]
+    public static void EntriesOfMissingDefsAreRemovedAndReportedOnce(
+        string defLabel,
+        bool withCallback
+    )
+    {
+        var loaded = new DefEntriesHarness(defLabel, withCallback);
+
+        ScribeRoundTrip.Load(
+            "<root><entries>"
+                + $"<li><{defLabel}>Removed_A</{defLabel}><value>1</value></li>"
+                + $"<li><{defLabel}>Steel</{defLabel}><value>2</value></li>"
+                + $"<li><{defLabel}>null</{defLabel}><value>3</value></li>"
+                + "<li><other>Removed_B</other><value>4</value></li>"
+                + $"<li><{defLabel}>Removed_C</{defLabel}><value>5</value></li>"
+                + "</entries></root>",
+            loaded
+        );
+
+        Expect.AreEqual("2, 4", string.Join(", ", loaded.Entries.Select(e => e.Value)));
+        Expect.AreEqual(
+            withCallback ? "Removed_A, null, Removed_C" : "",
+            string.Join(" | ", loaded.Removed.Select(r => string.Join(", ", r)))
+        );
+    }
+
+    [Test]
+    public static void EntriesWithoutMissingDefsRoundTripWithoutAReport()
+    {
+        var loaded = new DefEntriesHarness("def", withCallback: true);
+
+        ScribeRoundTrip.Run(
+            new DefEntriesHarness("def", withCallback: true) { Entries = [new() { Value = 7 }] },
+            loaded
+        );
+
+        Expect.AreEqual(7, loaded.Entries.Single().Value);
+        Expect.AreEqual(0, loaded.Removed.Count);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public static void EntriesOfUnknownClassesAreRemovedAndReportedOnce(bool withCallback)

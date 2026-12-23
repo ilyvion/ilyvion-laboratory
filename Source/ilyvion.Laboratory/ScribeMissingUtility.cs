@@ -241,6 +241,56 @@ public static class ScribeMissingUtility
     }
 
     /// <summary>
+    /// While loading, removes the entries of the deep-saved collection <paramref name="label"/>
+    /// that have a child element <paramref name="defLabel"/> naming a <typeparamref name="TDef"/>
+    /// that isn't loaded, so Scribe skips them instead of loading them without their def. Call it
+    /// before the <see cref="Scribe_Collections"/> call that loads the collection.
+    /// </summary>
+    /// <typeparam name="TDef">The type of the def.</typeparam>
+    /// <param name="label">The name of the XML element the collection is saved in.</param>
+    /// <param name="defLabel">
+    /// The name of the child element of an entry its def is saved in. An entry without it is kept.
+    /// </param>
+    /// <param name="onRemoved">
+    /// Called once with the saved def name of each removed entry, if there are any. The name of a
+    /// saved null is "null".
+    /// </param>
+    public static void RemoveEntriesOfMissingDef<TDef>(
+        string label,
+        string defLabel = "def",
+        Action<IReadOnlyList<string>>? onRemoved = null
+    )
+        where TDef : Def
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        ArgumentNullException.ThrowIfNull(defLabel);
+
+        if (
+            Scribe.mode != LoadSaveMode.LoadingVars
+            || Scribe.loader.curXmlParent?[label] is not { } list
+        )
+        {
+            return;
+        }
+
+        List<string> removed = [];
+        foreach (var entry in list.ChildNodes.OfType<XmlElement>().ToList())
+        {
+            if (!HasMissingDef<TDef>(entry, defLabel))
+            {
+                continue;
+            }
+
+            removed.Add(entry[defLabel].InnerText);
+            _ = list.RemoveChild(entry);
+        }
+        if (removed.Count > 0)
+        {
+            onRemoved?.Invoke(removed);
+        }
+    }
+
+    /// <summary>
     /// Gets whether <paramref name="node"/>, a saved reference to a <typeparamref name="T"/>,
     /// names a def that isn't loaded. A saved null counts as missing.
     /// </summary>
