@@ -182,6 +182,82 @@ internal sealed class VersionCheckTests
         Expect.IsFalse(texts.Any(t => t.Contains(RequiringMod, StringComparison.Ordinal)));
     }
 
+    // Regression guard: a component missing from the installed version counted as lower than 0, so
+    // 1.2 was reported as older than 1.2.0.
+    [TestCase("1.2", 0, null, ExpectedResult = false)]
+    [TestCase("1.2", 0, 0, ExpectedResult = false)]
+    [TestCase("1.2.0", 0, 0, ExpectedResult = false)]
+    [TestCase("1.2", null, null, ExpectedResult = false)]
+    [TestCase("1.2", 1, null, ExpectedResult = true)]
+    [TestCase("1.2.0", 0, 1, ExpectedResult = true)]
+    [TestCase("1.1", 0, null, ExpectedResult = true)]
+    public static bool MissingComponentsOfTheInstalledVersionCountAsZero(
+        string installed,
+        int? build,
+        int? revision
+    )
+    {
+        var def = RequirementOf(HarmonyModId, minorVersion: 2);
+        def.buildVersion = build;
+        def.revisionVersion = revision;
+
+        return DialogTexts(installed, def).Count > 0;
+    }
+
+    // Regression guard: the warning was shown again each time the player quit to the main menu.
+    [Test]
+    public static void WarningIsShownOncePerLaunch()
+    {
+        using var restorer = new StateRestorer();
+        SetUpVersionCheck(restorer, "1.1.9", RequirementOf(HarmonyModId, minorVersion: 2));
+
+        Expect.AreEqual(1, OpenedDialogTexts().Count, "The first main menu shows the warning");
+        Expect.AreEqual(0, OpenedDialogTexts().Count, "Later main menus don't show it again");
+    }
+
+    [Test]
+    public static void DefWithoutAModNameIsSkipped()
+    {
+        var def = RequirementOf(HarmonyModId, minorVersion: 2);
+        def.modName = null;
+
+        Expect.AreEqual(0, DialogTexts("1.1.9", def).Count);
+    }
+
+    // The installed version can't be parsed, so a def that isn't skipped logs a warning, which
+    // fails the test.
+    [TestCase(-1, -1, null)]
+    [TestCase(1, -1, null)]
+    [TestCase(-1, 2, null)]
+    [TestCase(-1, -1, "newest")]
+    public static void DefWithoutAUsableVersionIsSkipped(int major, int minor, string? max)
+    {
+        var def = new VersionCheckDef
+        {
+            majorVersion = major,
+            minorVersion = minor,
+            maxVersion = max,
+            modName = RequiringMod,
+            modId = HarmonyModId,
+        };
+
+        Expect.AreEqual(0, DialogTexts("not-a-version", def).Count);
+    }
+
+    [Test]
+    public static void DefForAModThatIsNotActiveIsSkipped()
+    {
+        var texts = DialogTexts(
+            "1.1.9",
+            RequirementOf("ilyvion.versionchecktest.notinstalled", minorVersion: 2),
+            RequirementOf(HarmonyModId, minorVersion: 3)
+        );
+
+        Expect.AreEqual(1, texts.Count);
+        ExpectRequirementLine(texts, HarmonyModId, "1.3.0");
+        Expect.IsFalse(texts[0].Contains("version 1.2.0,", StringComparison.Ordinal));
+    }
+
     [Test]
     [WarningsAllowed(@"\('not-a-version'\) isn't a parseable version")]
     public static void UnparseableVersionIsNotReportedAsTooOld()
@@ -623,7 +699,10 @@ internal sealed class VersionCheckTests
     private const string HarmonyModId = "brrainz.harmony";
 
     private static ModMetaData ActiveMod(string modId) =>
-        ModsConfig.ActiveModsInLoadOrder.First(mod =>
+        FindActiveMod(modId) ?? throw new InvalidOperationException($"Mod '{modId}' isn't active");
+
+    private static ModMetaData? FindActiveMod(string modId) =>
+        ModsConfig.ActiveModsInLoadOrder.FirstOrDefault(mod =>
             string.Equals(mod.PackageIdNonUnique, modId, StringComparison.OrdinalIgnoreCase)
         );
 
@@ -665,30 +744,61 @@ internal sealed class VersionCheckTests
 
     /// <summary>
     /// Runs the version check with <paramref name="defs"/> while <paramref name="installedVersion"/>
-    /// of each mod they check is installed, and returns the texts of the dialogs it opened.
+    /// of each active mod they check is installed, and returns the texts of the dialogs it opened.
     /// </summary>
     private static List<string> DialogTexts(string installedVersion, params VersionCheckDef[] defs)
     {
         using var restorer = new StateRestorer();
+        SetUpVersionCheck(restorer, installedVersion, defs);
+        return OpenedDialogTexts();
+    }
+
+    /// <summary>
+    /// Adds <paramref name="defs"/>, and makes <paramref name="installedVersion"/> the version of
+    /// each active mod they check, as if the game was just started.
+    /// </summary>
+    private static void SetUpVersionCheck(
+        StateRestorer restorer,
+        string installedVersion,
+        params VersionCheckDef[] defs
+    )
+    {
         var settings = IlyvionsLaboratoryMod._mod.Settings;
         restorer.Set(
             () => settings.AcknowledgedVersionMismatches,
             v => settings.AcknowledgedVersionMismatches = v,
             [.. _acknowledged]
         );
+        restorer.Set(
+            () =>
+                RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary._checkedThisLaunch,
+            v =>
+                RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary._checkedThisLaunch =
+                    v,
+            false
+        );
 
         for (var i = 0; i < defs.Length; i++)
         {
             var def = defs[i];
 
-            var meta = ActiveMod(def.modId).meta;
-            restorer.Set(() => meta.modVersion, v => meta.modVersion = v, installedVersion);
+            if (FindActiveMod(def.modId)?.meta is { } meta)
+            {
+                restorer.Set(() => meta.modVersion, v => meta.modVersion = v, installedVersion);
+            }
 
             def.defName = $"ilyvion_Laboratory_VersionCheckTest{i}";
             DefDatabase<VersionCheckDef>.Add(def);
             restorer.OnDispose(() => DefDatabase<VersionCheckDef>.Remove(def));
         }
+    }
 
+    /// <summary>
+    /// Runs the version check like the main menu does, and closes the dialogs it opened.
+    /// </summary>
+    /// <returns>The texts of those dialogs.</returns>
+    private static List<string> OpenedDialogTexts()
+    {
         var windowsBefore = Find.WindowStack.Windows.ToList();
         RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary.Postfix();
 

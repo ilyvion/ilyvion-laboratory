@@ -14,6 +14,18 @@ public static class VersionCheck
     ) => Version.TryParse(modVersion?.Split('-')[0], out version);
 
     /// <summary>
+    /// Whether <paramref name="version"/> is older than <paramref name="requiredVersion"/>, with
+    /// the components <paramref name="version"/> lacks counting as 0: 1.2 isn't older than 1.2.0.
+    /// </summary>
+    internal static bool IsOlderThanRequired(Version version, Version requiredVersion) =>
+        new Version(
+            version.Major,
+            version.Minor,
+            Math.Max(version.Build, 0),
+            Math.Max(version.Revision, 0)
+        ) < requiredVersion;
+
+    /// <summary>
     /// Whether <paramref name="version"/> is newer than <paramref name="maxVersion"/>, comparing
     /// only the components <paramref name="maxVersion"/> has: 1.2.3 isn't newer than 1.2.
     /// </summary>

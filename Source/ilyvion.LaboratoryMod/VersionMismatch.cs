@@ -46,7 +46,10 @@ internal sealed record VersionMismatch(
                 continue;
             }
 
-            if (def.HasRequiredVersion && version < def.RequiredVersion)
+            if (
+                def.HasRequiredVersion
+                && VersionCheck.IsOlderThanRequired(version, def.RequiredVersion)
+            )
             {
                 Add(def.RequiredVersion, isTooNew: false);
             }

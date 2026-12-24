@@ -20,7 +20,7 @@
     <ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings>Show version warnings you turned off</ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings>
     <ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings.Tip>See which warnings about mods with the wrong version you have turned off, and turn them back on.\n\nThis button is inactive while no warnings are turned off.</ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings.Tip>
     <ilyvion.Laboratory.VersionCheck.TurnedOff.Title>Version warnings you turned off</ilyvion.Laboratory.VersionCheck.TurnedOff.Title>
-    <ilyvion.Laboratory.VersionCheck.TurnedOff.Empty>No version warnings are turned off. If the versions of your mods still don't match, you will be warned the next time the main menu loads.</ilyvion.Laboratory.VersionCheck.TurnedOff.Empty>
+    <ilyvion.Laboratory.VersionCheck.TurnedOff.Empty>No version warnings are turned off. If the versions of your mods still don't match, you will be warned the next time you start the game.</ilyvion.Laboratory.VersionCheck.TurnedOff.Empty>
     <!-- {0}: the mod with the requirement, {1}: the mod it requires, {2}: the required version, {3}: the version that was installed when the warning was turned off -->
     <!-- params: {0}: requiringModName, {1}: targetModName, {2}: requiredVersion, {3}: actualVersion -->
     <ilyvion.Laboratory.VersionCheck.TurnedOff.Requirement>{0} requires {1} to be at least version {2} (turned off for version {3})</ilyvion.Laboratory.VersionCheck.TurnedOff.Requirement>

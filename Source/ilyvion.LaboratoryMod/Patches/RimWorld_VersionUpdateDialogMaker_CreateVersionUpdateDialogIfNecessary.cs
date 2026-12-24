@@ -8,8 +8,20 @@ namespace ilyvion.LaboratoryMod;
 )]
 internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary
 {
+    /// <summary>
+    /// Whether the versions were checked since the game was started. The patched method runs each
+    /// time the main menu loads, but mod versions only change between launches.
+    /// </summary>
+    internal static bool _checkedThisLaunch;
+
     internal static void Postfix()
     {
+        if (_checkedThisLaunch)
+        {
+            return;
+        }
+        _checkedThisLaunch = true;
+
         var settings = IlyvionsLaboratoryMod._mod.Settings;
         var mismatches = VersionMismatch
             .FindAll(DefDatabase<VersionCheckDef>.AllDefs)

@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Coroutines started without a name are named after the class and method they come from in log messages, rather than 'Unnamed' and a number.
 - The close button of the update notifications on the main menu hides them until the game is restarted. It turned them off for good before, which now has its own 'Turn off' button.
 - The y axis of graphs of whole numbers ends at a rounder number and has only whole numbers on it. A graph with a highest value of 50 ends at 50 with steps of 10, where it ended at 51 with steps of 10.2 before.
+- The warning about mods with the wrong version is shown once each time you start the game. It came back every time you returned to the main menu before.
 
 ### Fixed
 
@@ -34,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The check for outdated mods looks at the copy of a mod that is active. With several copies installed, such as a local and a Workshop one, it could look at another copy, and give a false warning or miss an outdated mod.
 - On RimWorld 1.3, the check for an outdated ilyvion's Laboratory also works when a mod writes its package ID with capital letters.
 - Updates that a mod writes directly in an UpdateDef, rather than in a changelog file, are also shown when dev mode is off.
+- The check for outdated mods treats a version such as 1.2 as the same as 1.2.0. A mod with version 1.2 was reported as too old for a mod that requires 1.2.0 before.
 
 ## [0.33.0] - 2026-12-24
 
