@@ -125,6 +125,110 @@ internal sealed class TabViewTests
     }
 
     [Test]
+    public static IEnumerator VisibleTabsAreSpreadOverRowsWithTheContentsBelowTheLast()
+    {
+        var tabs = CreateTabs("A", "B", "C", "D", "E");
+        Tab? current = tabs[2];
+
+        yield return DrawOnce(_ =>
+            TabView.Draw(new Rect(10f, 20f, 300f, 200f), tabs, ref current, maxTabsPerRow: 2)
+        );
+
+        Expect.AreEqual("A,B/C*,D/E", DrawnTabs());
+        Expect.AreEqual(
+            new Rect(0f, 0f, 300f, 200f - (3 * TabView.TabRowHeight)),
+            tabs[2].LastRect
+        );
+    }
+
+    [Test]
+    public static IEnumerator HiddenTabsDoNotCountTowardsTheRows()
+    {
+        var tabs = CreateTabs("A", "B", "C", "D");
+        tabs[0].Visible = false;
+        tabs[2].Visible = false;
+        Tab? current = tabs[1];
+
+        yield return DrawOnce(_ =>
+            TabView.Draw(new Rect(10f, 20f, 300f, 200f), tabs, ref current, maxTabsPerRow: 2)
+        );
+
+        Expect.AreEqual("B*,D", DrawnTabs());
+        Expect.AreEqual(new Rect(0f, 0f, 300f, 200f - TabView.TabRowHeight), tabs[1].LastRect);
+    }
+
+    [Test]
+    public static IEnumerator ClickingATabInAnyRowSelectsIt()
+    {
+        var tabs = CreateTabs("A", "B", "C", "D", "E");
+
+        // Each row's buttons are drawn from right to left, except that the selected tab's is first.
+        foreach (var (button, expected) in new[] { (1, 1), (2, 3), (3, 2), (4, 4) })
+        {
+            Tab? current = tabs[0];
+            _clickButton = button;
+            yield return DrawOnce(rect => TabView.Draw(rect, tabs, ref current, maxTabsPerRow: 2));
+
+            Expect.ReferencesAreEqual(tabs[expected], current);
+        }
+    }
+
+    [Test]
+    public static IEnumerator BackgroundIsOnlyDrawnBehindTheContentsWhenAskedFor()
+    {
+        var tabs = CreateTabs("A", "B");
+        Tab? current = null;
+        var inRect = new Rect(10f, 20f, 300f, 200f);
+
+        yield return DrawOnce(_ => TabView.Draw(inRect, tabs, ref current));
+
+        Expect.AreEqual(0, _menuSections.Count);
+
+        yield return DrawOnce(_ => TabView.Draw(inRect, tabs, ref current, drawBackground: true));
+
+        Expect.AreEqual(1, _menuSections.Count);
+        Expect.AreEqual(
+            new Rect(10f, 20f + TabView.TabRowHeight, 300f, 200f - TabView.TabRowHeight),
+            _menuSections[0]
+        );
+    }
+
+    [Test]
+    public static void RowsAreEvenAndNeverHoldMoreThanTheMostAllowed()
+    {
+        Expect.AreEqual("", RowSizes(0, 5));
+        Expect.AreEqual("5", RowSizes(5, 5));
+        Expect.AreEqual("3,3", RowSizes(6, 5));
+        Expect.AreEqual("5,5", RowSizes(10, 5));
+        Expect.AreEqual("4,4,3", RowSizes(11, 5));
+        Expect.AreEqual("4,4,3", RowSizes(11, 4));
+        Expect.AreEqual("1,1", RowSizes(2, 1));
+        Expect.AreEqual("11", RowSizes(11, int.MaxValue));
+
+        static string RowSizes(int tabCount, int maxTabsPerRow)
+        {
+            return string.Join(",", TabView.GetRowSizes(tabCount, maxTabsPerRow));
+        }
+    }
+
+    [Test]
+    public static void FewerThanOneTabPerRowIsRejected()
+    {
+        Tab? current = null;
+        ArgumentOutOfRangeException? thrown = null;
+        try
+        {
+            TabView.Draw(default, [], ref current, maxTabsPerRow: 0);
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            thrown = ex;
+        }
+
+        Expect.IsNotNull(thrown);
+    }
+
+    [Test]
     public static void SelectVisibleTabHandlesMissingAndUnknownTabs()
     {
         var first = new TestTab("First");
@@ -142,17 +246,45 @@ internal sealed class TabViewTests
     private static bool _recording;
     private static int _clickButton = -1;
     private static int _buttons;
-    private static readonly List<(float X, string Text)> _drawnTabs = [];
+    private static readonly List<(Vector2 Position, string Text)> _drawnTabs = [];
+    private static readonly List<Rect> _menuSections = [];
 
-    /// <summary>The titles of the drawn tabs from left to right, with * after the selected one.</summary>
+    private static List<TestTab> CreateTabs(params string[] titles) =>
+        [.. titles.Select(title => new TestTab(title))];
+
+    /// <summary>
+    /// The titles of the drawn tabs from left to right, with * after the selected one and / between
+    /// rows.
+    /// </summary>
     private static string DrawnTabs() =>
-        string.Join(",", _drawnTabs.OrderBy(tab => tab.X).Select(tab => tab.Text));
+        string.Join(
+            "/",
+            _drawnTabs
+                .GroupBy(tab => Mathf.RoundToInt(tab.Position.y))
+                .OrderBy(row => row.Key)
+                .Select(row =>
+                    string.Join(",", row.OrderBy(tab => tab.Position.x).Select(tab => tab.Text))
+                )
+        );
 
     private static void RecordTab(Verse.TabRecord __instance, Rect rect)
     {
         if (_recording)
         {
-            _drawnTabs.Add((rect.x, __instance.label + (__instance.Selected ? "*" : "")));
+            _drawnTabs.Add(
+                (
+                    GUIUtility.GUIToScreenPoint(rect.position),
+                    __instance.label + (__instance.Selected ? "*" : "")
+                )
+            );
+        }
+    }
+
+    private static void RecordMenuSection(Rect rect)
+    {
+        if (_recording)
+        {
+            _menuSections.Add(rect);
         }
     }
 
@@ -165,12 +297,13 @@ internal sealed class TabViewTests
     }
 
     /// <summary>
-    /// Runs <paramref name="draw"/> on a single repaint of a window, recording the tabs it draws and
-    /// clicking the tab button number <see cref="_clickButton"/>.
+    /// Runs <paramref name="draw"/> on a single repaint of a window, recording the tabs and menu
+    /// sections it draws and clicking the tab button number <see cref="_clickButton"/>.
     /// </summary>
     private static IEnumerator DrawOnce(Action<Rect> draw)
     {
         _drawnTabs.Clear();
+        _menuSections.Clear();
         _buttons = 0;
         var drawn = false;
         var window = new TabWindow(rect =>
@@ -201,6 +334,12 @@ internal sealed class TabViewTests
             new ScopedMethodHook(
                 AccessTools.Method(typeof(Widgets), nameof(Widgets.ButtonInvisible)),
                 postfix: new HarmonyMethod(typeof(TabViewTests), nameof(ClickButton))
+            )
+        )
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(typeof(Widgets), nameof(Widgets.DrawMenuSection)),
+                prefix: new HarmonyMethod(typeof(TabViewTests), nameof(RecordMenuSection))
             )
         )
         {
