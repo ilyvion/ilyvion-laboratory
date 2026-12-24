@@ -29,6 +29,12 @@
             Remove="**/*.cs"
             Condition="'$(RimWorldVersion)' == '1.3' Or '$(RimWorldVersion)' == '1.4' Or '$(RimWorldVersion)' == '1.5'"
         />
+        <ProjectReference
+            Include="..\ilyvion.Laboratory\ilyvion.Laboratory.csproj"
+            Condition="'$(RimWorldVersion)' == '1.6' Or '$(RimWorldVersion)' == '1.7'"
+        >
+            <Private>false</Private>
+        </ProjectReference>
         <PackageReference
             Include="RimBridgeServer.Sdk"
             Version="2.0.0"

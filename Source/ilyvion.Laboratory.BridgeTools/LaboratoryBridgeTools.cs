@@ -81,6 +81,112 @@ public sealed class LaboratoryBridgeTools
         };
     }
 
+    /// <summary>Shows one update with the given text in the main menu's update popup.</summary>
+    [Tool(
+        "laboratory/show_update_notification",
+        Description = "Show one update with the given Markdown text in the main menu's update notifications, with its details open. "
+            + "It replaces the real updates until the game restarts or the list is recomputed. Nothing is saved. "
+            + "Don't mark it as read: that saves its key in the settings.",
+        ResultDescription = "Returns success and the rectangle of the details panel, in UI units."
+    )]
+    public static async Task<object> ShowUpdateNotification(
+        IRimBridgeContext ctx,
+        [ToolParameter(Description = "The update's text, as Markdown.")] string markdown,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (Current.ProgramState != ProgramState.Entry)
+        {
+            return new { success = false, message = "The game isn't at the main menu." };
+        }
+        if (!UpdateNotifications.ShowModUpdates)
+        {
+            return new
+            {
+                success = false,
+                message = "Update notifications are turned off in Laboratory's settings.",
+            };
+        }
+        if (Verse.UI.screenWidth < 1366 || Verse.UI.screenHeight < 768)
+        {
+            return new
+            {
+                success = false,
+                message = $"The popup needs 1366 x 768 UI units; the screen is {Verse.UI.screenWidth} x {Verse.UI.screenHeight}.",
+            };
+        }
+
+        var entry = new UpdateEntry(
+            "laboratory-bridge-tools-sample",
+            "Sample update",
+            DateTime.Today,
+            null,
+            [new UpdateContentItem { text = markdown }],
+            null,
+            null,
+            false
+        );
+        UpdateNotifications.AllUpdatesCached = [entry];
+        UpdateNotifications._selectedUpdate = entry;
+        await ctx.Game.FramesAsync(FramesPerEvent, cancellationToken: cancellationToken);
+
+        return new
+        {
+            success = true,
+            panel = new
+            {
+                x = 316,
+                y = Verse.UI.screenHeight - 620,
+                width = 500,
+                height = 500,
+            },
+        };
+    }
+
+    /// <summary>Opens a window with a tab view of numbered tabs.</summary>
+    [Tool(
+        "laboratory/open_tab_view",
+        Description = "Open a window with a TabView of numbered tabs, one of them selected. "
+            + "It closes the window from an earlier call.",
+        ResultDescription = "Returns success, the window's surfaceId for rimworld/get_ui_layout, and its rectangle in UI units."
+    )]
+    public static async Task<object> OpenTabView(
+        IRimBridgeContext ctx,
+        [ToolParameter(Description = "The number of tabs.")] int tabCount = 7,
+        [ToolParameter(Description = "The most tabs in a row.")] int maxTabsPerRow = 3,
+        [ToolParameter(Description = "The number of the selected tab, from 1.")]
+            int selectedTab = 1,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (tabCount < 1 || maxTabsPerRow < 1 || selectedTab < 1 || selectedTab > tabCount)
+        {
+            return new
+            {
+                success = false,
+                message = "tabCount and maxTabsPerRow must be at least 1, and selectedTab from 1 to tabCount.",
+            };
+        }
+
+        _ = Find.WindowStack.TryRemove(typeof(TabViewWindow), doCloseSound: false);
+        var window = new TabViewWindow(tabCount, maxTabsPerRow, selectedTab);
+        Find.WindowStack.Add(window);
+        await ctx.Game.FramesAsync(FramesPerEvent, cancellationToken: cancellationToken);
+
+        return new
+        {
+            success = true,
+            window = Describe(window),
+            rect = new
+            {
+                window.windowRect.x,
+                window.windowRect.y,
+                window.windowRect.width,
+                window.windowRect.height,
+            },
+        };
+    }
+
     // The format of a window's surfaceId in rimworld/get_ui_layout.
     private static string Describe(Window window) =>
         $"window:{window.ID}:{window.GetType().FullName}";
