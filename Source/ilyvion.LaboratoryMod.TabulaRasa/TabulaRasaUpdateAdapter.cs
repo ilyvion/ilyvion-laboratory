@@ -11,67 +11,80 @@ internal static class TabulaRasaUpdateAdapter
 {
     private const string KeyPrefix = "TabulaRasa:";
 
-#if v1_3
-    // Tabula Rasa's 1.3 release predates its contentList/UpdateItem/UpdateLink "new style"
-    // update entries - only the legacy plain-text `content` field exists on this version.
+    /// <summary>
+    /// The defs whose invalid date has been logged. The conversion is repeated each time the list
+    /// of updates changes.
+    /// </summary>
+    private static readonly HashSet<global::TabulaRasa.UpdateDef> LoggedInvalidDates = [];
+
     public static IEnumerable<UpdateEntry> GetEntries() =>
         DefDatabase<global::TabulaRasa.UpdateDef>
-            .AllDefsListForReading.Where(def => !def.content.NullOrEmpty())
+            .AllDefsListForReading.Where(HasContent)
             .Select(ToUpdateEntry)
             .Where(entry => entry != null)
             .Cast<UpdateEntry>();
 
-    private static UpdateEntry? ToUpdateEntry(global::TabulaRasa.UpdateDef def)
-    {
-        var parsed = DateTime.TryParseExact(
-            def.date,
-            "yyyy/M/d",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out var date
-        );
-
-        return !parsed
+    private static UpdateEntry? ToUpdateEntry(global::TabulaRasa.UpdateDef def) =>
+        !TryParseDate(def, out var date)
             ? null
             : new UpdateEntry(
                 KeyPrefix + def.defName,
                 def.modContentPack.Name,
                 date,
                 def.banner,
-                [new UpdateContentItem { text = def.content }],
-                null,
+                GetContentList(def),
+                GetLinks(def),
                 def.linkUrl,
                 def.important
             )
             {
                 SourcePackageId = def.modContentPack.PackageIdPlayerFacing,
             };
-    }
-#else
-    public static IEnumerable<UpdateEntry> GetEntries() =>
-        DefDatabase<global::TabulaRasa.UpdateDef>
-            .AllDefsListForReading.Where(def =>
-                !def.content.NullOrEmpty() || !def.contentList.NullOrEmpty()
-            )
-            .Select(ToUpdateEntry)
-            .Where(entry => entry != null)
-            .Cast<UpdateEntry>();
 
-    private static UpdateEntry? ToUpdateEntry(global::TabulaRasa.UpdateDef def)
+    /// <summary>Parses the date of <paramref name="def"/>. Logs an invalid one once per def.</summary>
+    private static bool TryParseDate(global::TabulaRasa.UpdateDef def, out DateTime date)
     {
-        var parsed = DateTime.TryParseExact(
-            def.date,
-            "yyyy/M/d",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out var date
-        );
-
-        if (!parsed)
+        if (
+            DateTime.TryParseExact(
+                def.date,
+                "yyyy/M/d",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out date
+            )
+        )
         {
-            return null;
+            return true;
         }
 
+        if (LoggedInvalidDates.Add(def))
+        {
+            var problem =
+                def.date == null
+                    ? "its date is not set"
+                    : $"its date '{def.date}' isn't a valid yyyy/M/d date";
+            Laboratory.Logger.LogWarning(
+                $"The Tabula Rasa update {def.defName} from {def.modContentPack?.Name} is not shown: {problem}"
+            );
+        }
+        return false;
+    }
+
+#if v1_3
+    // Tabula Rasa's 1.3 release predates its contentList/UpdateItem/UpdateLink "new style"
+    // update entries - only the legacy plain-text `content` field exists on this version.
+    private static bool HasContent(global::TabulaRasa.UpdateDef def) => !def.content.NullOrEmpty();
+
+    private static List<UpdateContentItem> GetContentList(global::TabulaRasa.UpdateDef def) =>
+        [new UpdateContentItem { text = def.content }];
+
+    private static List<UpdateLink>? GetLinks(global::TabulaRasa.UpdateDef _) => null;
+#else
+    private static bool HasContent(global::TabulaRasa.UpdateDef def) =>
+        !def.content.NullOrEmpty() || !def.contentList.NullOrEmpty();
+
+    private static List<UpdateContentItem> GetContentList(global::TabulaRasa.UpdateDef def)
+    {
         List<UpdateContentItem> contentList = def.content.NullOrEmpty()
             ? []
             : [new UpdateContentItem { text = def.content }];
@@ -79,21 +92,11 @@ internal static class TabulaRasaUpdateAdapter
         {
             contentList.AddRange(def.contentList.Select(ToContentItem));
         }
-
-        return new UpdateEntry(
-            KeyPrefix + def.defName,
-            def.modContentPack.Name,
-            date,
-            def.banner,
-            contentList,
-            def.links?.Select(ToLink).ToList(),
-            def.linkUrl,
-            def.important
-        )
-        {
-            SourcePackageId = def.modContentPack.PackageIdPlayerFacing,
-        };
+        return contentList;
     }
+
+    private static List<UpdateLink>? GetLinks(global::TabulaRasa.UpdateDef def) =>
+        def.links?.Select(ToLink).ToList();
 
     private static UpdateContentItem ToContentItem(global::TabulaRasa.UpdateItem item) =>
         new()

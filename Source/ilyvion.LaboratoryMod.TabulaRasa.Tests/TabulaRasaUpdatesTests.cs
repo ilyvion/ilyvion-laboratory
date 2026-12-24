@@ -5,6 +5,7 @@ using DevTools.Testing;
 using TabulaRasaMod = TabulaRasa.TabulaRasaMod;
 using TabulaRasaUpdateDef = TabulaRasa.UpdateDef;
 using TabulaRasaUpdateItem = TabulaRasa.UpdateItem;
+using TabulaRasaUpdateLink = TabulaRasa.UpdateLink;
 using TabulaRasaUpdateUtil = TabulaRasa.UpdateUtil;
 
 namespace ilyvion.LaboratoryMod.TabulaRasa.Tests;
@@ -170,6 +171,11 @@ internal sealed class TabulaRasaUpdatesTests
             v => UpdateNotifications.CutoffDate = v,
             DateTime.MinValue
         );
+        restorer.Set(
+            () => UpdateNotifications.MutedMods,
+            v => UpdateNotifications.MutedMods = v,
+            []
+        );
         var def = MakeDef();
         DefDatabase<TabulaRasaUpdateDef>.Add(def);
         restorer.OnDispose(() => DefDatabase<TabulaRasaUpdateDef>.Remove(def));
@@ -183,6 +189,175 @@ internal sealed class TabulaRasaUpdatesTests
         Expect.AreEqual(new DateTime(2026, 1, 2), entry.Date);
         Expect.AreEqual("Something happened", entry.ContentList[0].text);
         Expect.AreEqual("ilyvion.laboratory", entry.SourcePackageId);
+    }
+
+    /// <summary>
+    /// Adds <paramref name="defs"/> to the game and gets the entries made from them,
+    /// <paramref name="reads"/> times, reading the sources again each time. Returns the last ones.
+    /// </summary>
+    private static List<UpdateEntry> EntriesOf(int reads, params TabulaRasaUpdateDef[] defs)
+    {
+        using var restorer = new StateRestorer();
+        restorer.OnDispose(UpdateNotifications.InvalidateAllUpdatesCache);
+        foreach (var def in defs)
+        {
+            DefDatabase<TabulaRasaUpdateDef>.Add(def);
+            restorer.OnDispose(() => DefDatabase<TabulaRasaUpdateDef>.Remove(def));
+        }
+
+        var keys = defs.Select(def => "TabulaRasa:" + def.defName).ToHashSet();
+        List<UpdateEntry> entries = [];
+        for (var i = 0; i < reads; i++)
+        {
+            UpdateNotifications.InvalidateAllUpdatesCache();
+            entries = [.. UpdateNotifications.AllEntries.Where(entry => keys.Contains(entry.Key))];
+        }
+        return entries;
+    }
+
+    private static UpdateEntry EntryOf(TabulaRasaUpdateDef def)
+    {
+        var entries = EntriesOf(reads: 1, def);
+        Expect.AreEqual(1, entries.Count, "Entries");
+        return entries[0];
+    }
+
+    [Test]
+    public static void TheFieldsOfAnUpdateAreKept()
+    {
+        var def = MakeDef();
+        def.banner = "Some/Banner";
+        def.linkUrl = "https://example.com/update";
+        def.important = true;
+
+        var entry = EntryOf(def);
+
+        Expect.AreEqual(def.modContentPack.Name, entry.SourceModName);
+        Expect.AreEqual("Some/Banner", entry.Banner);
+        Expect.AreEqual("https://example.com/update", entry.LinkUrl);
+        Expect.IsTrue(entry.Important, "Important");
+        Expect.IsNull(entry.Links);
+
+        def.important = false;
+
+        Expect.IsFalse(EntryOf(def).Important, "Important");
+    }
+
+    [Test]
+    public static void PlainTextContentBecomesOneItem()
+    {
+        var def = MakeDef();
+        def.content = "Plain text";
+        def.contentList = null;
+
+        var item = EntryOf(def).ContentList.Single();
+
+        Expect.AreEqual("Plain text", item.text);
+        Expect.IsNull(item.header);
+        Expect.IsNull(item.image);
+    }
+
+    [Test]
+    public static void PlainTextContentComesBeforeTheContentList()
+    {
+        var def = MakeDef();
+        def.content = "Plain text";
+        def.contentList =
+        [
+            new TabulaRasaUpdateItem
+            {
+                header = "Header",
+                image = "Some/Image",
+                text = "First",
+            },
+            new TabulaRasaUpdateItem { text = "Second" },
+        ];
+
+        var items = EntryOf(def).ContentList;
+
+        Expect.AreEqual("Plain text,First,Second", string.Join(",", items.Select(i => i.text)));
+        Expect.AreEqual("Header", items[1].header);
+        Expect.AreEqual("Some/Image", items[1].image);
+    }
+
+    [Test]
+    public static void AnUpdateWithoutContentIsLeftOut()
+    {
+        var def = MakeDef();
+        def.content = "";
+        def.contentList = [];
+
+        Expect.IsEmpty(EntriesOf(reads: 1, def));
+    }
+
+    [Test]
+    public static void LinksAreKeptInOrder()
+    {
+        var def = MakeDef();
+        def.links =
+        [
+            new TabulaRasaUpdateLink
+            {
+                linkLabel = "More",
+                linkUrl = "https://example.com/more",
+                linkTex = "Some/Icon",
+            },
+            new TabulaRasaUpdateLink { linkUrl = "https://example.com/other" },
+        ];
+
+        var links = EntryOf(def).Links;
+
+        Expect.IsNotNull(links);
+        Expect.AreEqual(2, links!.Count);
+        Expect.AreEqual("More", links[0].linkLabel);
+        Expect.AreEqual("https://example.com/more", links[0].linkUrl);
+        Expect.AreEqual("Some/Icon", links[0].linkTex);
+        Expect.IsNull(links[1].linkLabel);
+        Expect.AreEqual("https://example.com/other", links[1].linkUrl);
+        Expect.IsNull(links[1].linkTex);
+    }
+
+    [Test]
+    public static void DatesWithLeadingZerosAreRead()
+    {
+        var def = MakeDef();
+        def.date = "2026/01/02";
+
+        Expect.AreEqual(new DateTime(2026, 1, 2), EntryOf(def).Date);
+    }
+
+    // These updates used to be left out without a trace, and Tabula Rasa's own popup is hidden.
+    [Test]
+    [WarningsAllowed("isn't a valid yyyy/M/d date", "date is not set")]
+    public static void AnUpdateWithoutAValidDateIsLeftOutWithOneWarning()
+    {
+        var valid = MakeDef();
+        var invalid = MakeDef();
+        invalid.date = "2026-01-02";
+        var missing = MakeDef();
+        missing.date = null;
+
+        List<UpdateEntry> entries = [];
+        var warnings = LogCapture
+            .Run(() => entries = EntriesOf(reads: 2, invalid, missing, valid))
+            .Where(m => m.Type == LogType.Warning)
+            .Select(m => m.Message)
+            .ToList();
+
+        Expect.AreEqual("TabulaRasa:" + valid.defName, entries.Single().Key);
+        foreach (var (def, problem) in new[] { (invalid, "'2026-01-02'"), (missing, "not set") })
+        {
+            var ofDef = warnings
+                .Where(m => m.Contains(def.defName, StringComparison.Ordinal))
+                .ToList();
+            Expect.AreEqual(1, ofDef.Count, $"Warnings for the date {def.date ?? "null"}");
+            var warning = string.Join("\n", ofDef);
+            Expect.IsTrue(warning.Contains(problem, StringComparison.Ordinal), warning);
+            Expect.IsTrue(
+                warning.Contains($"from {def.modContentPack.Name}", StringComparison.Ordinal),
+                warning
+            );
+        }
     }
 
     // Tabula Rasa's own update settings do nothing while its popup is hidden, and nothing used to
