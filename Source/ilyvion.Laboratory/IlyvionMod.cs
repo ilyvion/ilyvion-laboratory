@@ -2,6 +2,7 @@
 
 [assembly: InternalsVisibleTo("ilyvion.LaboratoryMod")]
 [assembly: InternalsVisibleTo("ilyvion.Laboratory.Tests")]
+[assembly: InternalsVisibleTo("ilyvion.LaboratoryMod.TabulaRasa.Tests")]
 
 namespace ilyvion.Laboratory;
 

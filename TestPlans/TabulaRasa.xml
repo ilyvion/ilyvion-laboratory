@@ -1,0 +1,16 @@
+<TestPlan>
+    <name>TabulaRasa</name>
+    <jobs>
+        <li>
+            <name>Tabula Rasa integration</name>
+            <commandLineArgs>--test --where "class == TabulaRasaUpdatesTests"</commandLineArgs>
+            <loadWithMods>
+                <li>brrainz.harmony</li>
+                <li>ludeon.rimworld</li>
+                <li>ilyvion.laboratory</li>
+                <li>neronix17.toolbox</li>
+            </loadWithMods>
+            <timeOut>600</timeOut>
+        </li>
+    </jobs>
+</TestPlan>

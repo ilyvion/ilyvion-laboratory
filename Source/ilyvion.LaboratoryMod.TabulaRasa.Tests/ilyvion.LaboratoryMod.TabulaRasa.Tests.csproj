@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <UseLaboratory>true</UseLaboratory>
+        <UseTestKit>true</UseTestKit>
+        <RootNamespace>ilyvion.LaboratoryMod.TabulaRasa.Tests</RootNamespace>
+        <AssemblyName>ilyvion.LaboratoryMod.TabulaRasa.Tests</AssemblyName>
+        <OutputPath>../../Integrations/TabulaRasa/$(RimWorldVersion)/Assemblies</OutputPath>
+    </PropertyGroup>
+    <!--
+        Without the DevTools reference (see below), this project has no Publicize items of its
+        own, so Krafs.Publicizer's generated IgnoresAccessChecksToAttribute merely shadows the
+        one already made public inside the referenced ilyvion.Laboratory assembly; CS0436 is
+        harmless here.
+    -->
+    <PropertyGroup Condition="'$(RimWorldVersion)' != '1.6' And '$(RimWorldVersion)' != '1.7'">
+        <NoWarn>$(NoWarn);CS0436</NoWarn>
+    </PropertyGroup>
+    <!--
+        Dev-only test assembly for the Tabula Rasa integration, run in-game via DevTools
+        with the TestPlans/TabulaRasa.xml test plan. It builds into the same folder as the
+        integration, which LoadFolders.xml only loads while Tabula Rasa is active.
+
+        ilyvion.Laboratory.sln deliberately omits a Release|Any CPU.Build.0 line for this
+        project's GUID, so it never lands in a shipped release.
+
+        DevTools supports RimWorld 1.6 and 1.7, so for any other RimWorldVersion this project
+        builds as an empty assembly. DevTools.dll is built into <version>/Assemblies.
+    -->
+    <ItemGroup Condition="'$(RimWorldVersion)' == '1.6' Or '$(RimWorldVersion)' == '1.7'">
+        <ProjectReference
+            Include="$(ProjectDependenciesBasePath)\Third-Party\DevTools\DevTools\DevTools.csproj"
+            AdditionalProperties="RimWorldVersion=$(RimWorldVersion);OutDir=$(MSBuildThisFileDirectory)..\..\$(RimWorldVersion)\Assemblies\"
+        >
+            <CopyLocal>False</CopyLocal>
+            <Private>false</Private>
+        </ProjectReference>
+        <Reference Include="TabulaRasa">
+            <HintPath>$(RimWorldSteamWorkshopFolderPath)\1660622094\$(RimWorldVersion)\Assemblies\TabulaRasa.dll</HintPath>
+            <CopyLocal>False</CopyLocal>
+            <Private>false</Private>
+        </Reference>
+        <Publicize Include="Assembly-CSharp:Verse.DefDatabase`1.Remove" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(RimWorldVersion)' != '1.6' And '$(RimWorldVersion)' != '1.7'">
+        <Compile Remove="**/*.cs" />
+    </ItemGroup>
+</Project>

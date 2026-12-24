@@ -4,4 +4,5 @@ EXTRA_FILES=(
     "LICENSE.MIT"
     "LICENSE.Content"
     "Integrations"
+    "TestPlans"
 )

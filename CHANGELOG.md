@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mod settings have tooltips, and their buttons confirm what they did with a message.
 - The mod settings have a button to hide updates from before today in the update notifications, which undoes 'Show all old updates', and one to go back to the default for whether update notifications are shown.
 - The mod's page in the in-game mod list now links to its GitHub repository, where you can find releases and report issues.
+- The settings of the mod Tabula Rasa have a note saying that its mod updates are shown in ilyvion's Laboratory's update notifications, and that turning those off hides them too.
 
 ### Fixed
 
@@ -37,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - If a game update changes the code that CustomStreamReaderScribeLoader or CustomStreamScribeSaver is based on, using them throws an error that says they are unavailable. They could crash the game or misbehave before.
 - GraphRenderer shows its 'No data' text when it has series but none of them have any entries yet. This caused constant errors before.
 - ScribeFileUtility.Save keeps the existing file as it was when saving fails, and leaves no incomplete file behind if there was none. The existing file was replaced with an incomplete one before.
+- On RimWorld 1.7, using both ilyvion's Laboratory and Tabula Rasa shows one combined update popup on the main menu, like on earlier versions. Both mods could show their own on top of each other before.
 
 ## [0.32.0] - 2026-12-22
 
