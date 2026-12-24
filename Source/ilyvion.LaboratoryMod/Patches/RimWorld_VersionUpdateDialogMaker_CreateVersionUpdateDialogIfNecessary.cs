@@ -21,7 +21,7 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
 #if v1_3
         if (item.modId == VersionCheck.OurModId)
         {
-            targetModName = "ilyvion's Laboratory";
+            targetModName = IlyvionsLaboratoryMod._mod.Content.Name;
             actualVersion = VersionCheck.OurVersion;
             actualVersionText = actualVersion.ToString();
             return true;
@@ -139,23 +139,21 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
         }
 
         var modRequirements = string.Join(
-            "\n\t- ",
+            "\n",
             requiredVersionRequests.Select(r =>
-                $"{r.Key.RequiringModName} requires {r.Value.TargetModName} to be at least version "
-                + $"{r.Value.RequiredVersion}, but you have {r.Value.ActualVersion}"
+                "\t- "
+                + "ilyvion.Laboratory.VersionCheck.Dialog.Requirement".Translate(
+                    r.Key.RequiringModName,
+                    r.Value.TargetModName,
+                    r.Value.RequiredVersion.ToString(),
+                    r.Value.ActualVersion
+                )
             )
         );
 
         Find.WindowStack.Add(
             new Dialog_MessageBox(
-                "Some mod(s) have indicated that they require a newer version of another mod "
-                    + "than you are currently running. The mod(s) that required newer versions "
-                    + $"are: \n\t- {modRequirements}\n\n"
-                    + "If you use Steam, you can force an update by exiting the game, and unsubscribe and "
-                    + "resubscribe to the affected mod(s) on the workshop. If you're manually installing "
-                    + "the mod, you can find the latest version on the mod's GitHub's releases page.\n\n"
-                    + "You will most likely run into errors if you keep playing with an older version "
-                    + "than the dependant mods require."
+                "ilyvion.Laboratory.VersionCheck.Dialog.Text".Translate(modRequirements)
             )
         );
     }

@@ -4,34 +4,6 @@ namespace ilyvion.Laboratory;
 
 public static class VersionCheck
 {
-    internal class VersionDialog : Dialog_MessageBox
-    {
-        public override Vector2 InitialSize => new(640f, 240f);
-
-        internal VersionDialog(
-            string text,
-            string? buttonAText = null,
-            Action? buttonAAction = null,
-            string? buttonBText = null,
-            Action? buttonBAction = null,
-            string? title = null,
-            bool buttonADestructive = false,
-            Action? acceptAction = null,
-            Action? cancelAction = null
-        )
-            : base(
-                text,
-                buttonAText,
-                buttonAAction,
-                buttonBText,
-                buttonBAction,
-                title,
-                buttonADestructive,
-                acceptAction,
-                cancelAction
-            ) { }
-    }
-
     internal readonly record struct VersionRequirement(
         string TargetModId,
         string TargetModName,

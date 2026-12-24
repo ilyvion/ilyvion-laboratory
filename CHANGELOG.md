@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Showing the details of an update in the update notifications on the main menu takes less processing power, most noticeably for updates with long texts.
+- The warning about mods that need a newer version of another mod can be translated.
 
 ### Fixed
 
