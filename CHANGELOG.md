@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A custom ParentName whose handler type is missing or broken logs its error once, not once for every Def that uses it.
 - FormatCount and GraphRenderer show values that round up to 1000 with the next unit prefix, such as 1 M for 999999. It was shown as 1000 k before.
 - A warning is logged when an update of a mod that uses Tabula Rasa for its update notifications can't be shown because its date is missing or invalid, with the names of the update and the mod. It was left out without any message before.
+- On RimWorld 1.5 and earlier, WeakTable no longer uses more and more memory as its keys are garbage collected.
 
 ## [0.33.0] - 2026-12-24
 

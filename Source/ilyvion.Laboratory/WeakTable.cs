@@ -32,6 +32,12 @@ public sealed class WeakTable<TKey, TValue> : IEnumerable<KeyValuePair<TKey, TVa
     // Keyed by the key's identity hash code (not TKey itself, which would keep it alive
     // strongly) so tracking/deduping a key is an O(1) bucket lookup instead of an O(n) scan.
     private readonly Dictionary<int, List<System.WeakReference<TKey>>> keyReferencesByHash = [];
+
+    private const int MinimumPruneThreshold = 16;
+
+    // The number of buckets at which every bucket is pruned. It grows with the number of live keys,
+    // which keeps adding a key O(1) on average.
+    private int pruneThreshold = MinimumPruneThreshold;
 #endif
 
     /// <summary>Adds an entry.</summary>
@@ -83,14 +89,19 @@ public sealed class WeakTable<TKey, TValue> : IEnumerable<KeyValuePair<TKey, TVa
     }
 
     /// <summary>
-    /// Prunes dead weak references in <paramref name="key"/>'s bucket and records
-    /// <paramref name="key"/> if it isn't already tracked by a live reference.
+    /// Prunes dead weak references in <paramref name="key"/>'s bucket, or in every bucket once there
+    /// are <see cref="pruneThreshold"/> of them, and records <paramref name="key"/> if it isn't
+    /// already tracked by a live reference.
     /// </summary>
     private void TrackKey(TKey key)
     {
         var hash = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(key);
         if (!keyReferencesByHash.TryGetValue(hash, out var bucket))
         {
+            if (keyReferencesByHash.Count >= pruneThreshold)
+            {
+                PruneDeadKeys();
+            }
             bucket = [];
             keyReferencesByHash[hash] = bucket;
         }
@@ -104,6 +115,24 @@ public sealed class WeakTable<TKey, TValue> : IEnumerable<KeyValuePair<TKey, TVa
             }
         }
         bucket.Add(new System.WeakReference<TKey>(key));
+    }
+
+    private void PruneDeadKeys()
+    {
+        List<int> emptyBuckets = [];
+        foreach (var (hash, bucket) in keyReferencesByHash)
+        {
+            _ = bucket.RemoveAll(wr => !wr.TryGetTarget(out _));
+            if (bucket.Count == 0)
+            {
+                emptyBuckets.Add(hash);
+            }
+        }
+        foreach (var hash in emptyBuckets)
+        {
+            _ = keyReferencesByHash.Remove(hash);
+        }
+        pruneThreshold = Math.Max(MinimumPruneThreshold, keyReferencesByHash.Count * 2);
     }
 #endif
 
