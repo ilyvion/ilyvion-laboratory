@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;
 
@@ -103,6 +104,82 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
         {
             handle.Cancel();
         }
+    }
+
+    /// <summary>
+    /// Gets the state of each unfinished coroutine of the current game, in the order they were
+    /// started. Empty when there is no game.
+    /// </summary>
+    /// <remarks>
+    /// Coroutines run by
+    /// <see cref="RunCoroutineImmediatelyToCompletion(IEnumerable{IResumeCondition}, out List{Exception})"/>,
+    /// and the ones they start, aren't included.
+    /// </remarks>
+    [SinceVersion(0, 34, 0)]
+    public static IReadOnlyList<CoroutineSnapshot> GetCoroutineSnapshots()
+    {
+        List<CoroutineSnapshot> snapshots = [];
+        if (Current.Game?.GetComponent<MultiTickCoroutineManager>() is { } manager)
+        {
+            foreach (var handle in manager._coroutines)
+            {
+                if (!handle.IsCompleted)
+                {
+                    snapshots.Add(new(handle));
+                }
+            }
+        }
+        return snapshots;
+    }
+
+    private static readonly ConcurrentDictionary<Type, string> sourceNames = new();
+
+    /// <summary>
+    /// Gets a readable name for where coroutines of the given type come from: 'Class.Method' for
+    /// the type the compiler generates for an iterator method or local function, and the type's own
+    /// name for others.
+    /// </summary>
+    private static string GetSourceName(Type coroutineType) =>
+        GetWrittenName(coroutineType.Name) is { } name
+            ? QualifyWithWrittenType(name, coroutineType.DeclaringType)
+            : coroutineType.Name;
+
+    /// <summary>
+    /// Gets a readable name for a method, as 'Class.Method'. A lambda gets the name of the method
+    /// it is written in.
+    /// </summary>
+    internal static string GetSourceName(MethodInfo method) =>
+        QualifyWithWrittenType(GetWrittenName(method.Name) ?? method.Name, method.DeclaringType);
+
+    /// <summary>
+    /// Gets the name of the method or local function that the compiler generated the given name
+    /// from, or <see langword="null"/> if it isn't such a name.
+    /// </summary>
+    private static string? GetWrittenName(string name)
+    {
+        // Iterator types are named like '<Method>d__1' or '<<Method>g__LocalFunction|1_0>d', lambdas
+        // like '<Method>b__1_0', and local functions like '<Method>g__LocalFunction|1_0'.
+        var end = name.LastIndexOf('>');
+        if (name[0] != '<' || end <= 1)
+        {
+            return null;
+        }
+
+        const string LocalFunctionMarker = ">g__";
+        var marker = name.IndexOf(LocalFunctionMarker, StringComparison.Ordinal);
+        return marker >= 0
+            ? name[(marker + LocalFunctionMarker.Length)..].Split('|')[0]
+            : name[1..end];
+    }
+
+    private static string QualifyWithWrittenType(string name, Type? declaringType)
+    {
+        // Closure classes and iterator types are generated, and nested in the written class.
+        while (declaringType is { DeclaringType: not null } && declaringType.Name[0] == '<')
+        {
+            declaringType = declaringType.DeclaringType;
+        }
+        return declaringType == null ? name : $"{declaringType.Name}.{name}";
     }
 
     private static CoroutineHandle? currentlyRunningCoroutine;
@@ -375,7 +452,8 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     {
         ArgumentNullException.ThrowIfNull(coroutine);
 
-        debugHandle ??= $"Unnamed({coroutine.GetHashCode()})";
+        debugHandle ??=
+            $"{sourceNames.GetOrAdd(coroutine.GetType(), GetSourceName)}({coroutine.GetHashCode()})";
 
         Logger.LogDebug($"Creating CoroutineHandle for {debugHandle}", "Coroutines");
         CoroutineHandle handle = new(
@@ -666,7 +744,19 @@ public class CoroutineHandle
     /// </summary>
     internal CoroutineHandle? AwaitedCoroutine { get; private set; }
 
-    internal string DebugHandle { get; }
+    /// <summary>
+    /// The name that identifies the coroutine in log messages and coroutine listings: the one given
+    /// when it was started, or else one made from the method that created it. Not necessarily unique.
+    /// </summary>
+    [SinceVersion(0, 34, 0)]
+    public string DebugHandle { get; }
+
+    /// <summary>
+    /// The resume condition the coroutine is suspended on, or <see langword="null"/> if it hasn't
+    /// started, is running or has ended.
+    /// </summary>
+    internal IResumeCondition? CurrentResumeCondition =>
+        IsCompleted || !IsStarted || _isRunning || _hasEnded ? null : _coroutine.Current;
 
     /// <summary>
     /// Whether the warnings about this coroutine failing are left out, for a caller that reports
@@ -1134,6 +1224,8 @@ public static class ResumeWhenOtherCoroutineSucceedsExtensions
 public class ResumeWhenTrue(Func<bool> predicate) : IResumeCondition
 {
     private readonly Func<bool> _predicate = predicate;
+
+    internal MethodInfo PredicateMethod => _predicate.Method;
 
     public bool ShouldResume() => _predicate();
 }

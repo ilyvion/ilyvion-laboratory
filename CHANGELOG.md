@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The dev mode debug action 'List coroutines' shows the unfinished coroutines of the current game, with whether each has started or is paused, and what it is waiting for. Mods can get the same information from MultiTickCoroutineManager.GetCoroutineSnapshots, and a coroutine's name from CoroutineHandle.DebugHandle.
+
+### Changed
+
+- Coroutines started without a name are named after the class and method they come from in log messages, rather than 'Unnamed' and a number.
+
 ## [0.33.0] - 2026-12-24
 
 ### Added

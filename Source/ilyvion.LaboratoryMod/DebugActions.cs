@@ -1,4 +1,5 @@
 using ilyvion.Laboratory;
+using ilyvion.Laboratory.Coroutines;
 #if !v1_3 && !v1_4
 using LudeonTK;
 #endif
@@ -33,5 +34,37 @@ public static class DebugActions
     )]
 #pragma warning disable IDE0051 // Used by reflection
     private static void HotReloadLanguagesPlaying() => HotReloadLanguages();
+
+    [IlyvionDebugAction(
+        IlyvionDebugActionAttribute.IlyvionLaboratoryCategory,
+        "List coroutines",
+        allowedGameStates = AllowedGameStates.Playing
+    )]
+    private static void ListCoroutines() =>
+        DebugTables.MakeTablesDialog(
+            MultiTickCoroutineManager.GetCoroutineSnapshots(),
+            new TableDataGetter<CoroutineSnapshot>("name", snapshot => snapshot.DebugHandle),
+            new TableDataGetter<CoroutineSnapshot>(
+                "started",
+                snapshot => snapshot.IsStarted.ToStringCheckBlank()
+            ),
+            new TableDataGetter<CoroutineSnapshot>(
+                "paused",
+                snapshot => snapshot.IsPaused.ToStringCheckBlank()
+            ),
+            new TableDataGetter<CoroutineSnapshot>("waiting for", DescribeWait)
+        );
 #pragma warning restore IDE0051
+
+    /// <summary>
+    /// What the coroutine waits for: the name of another coroutine, or else the kind of resume
+    /// condition, with the source of its predicate if it has one. Empty if it isn't waiting.
+    /// </summary>
+    internal static string DescribeWait(CoroutineSnapshot snapshot)
+    {
+        var description = snapshot.AwaitedDebugHandle ?? snapshot.ResumeConditionType?.Name ?? "";
+        return snapshot.PredicateName == null
+            ? description
+            : $"{description} ({snapshot.PredicateName})";
+    }
 }
