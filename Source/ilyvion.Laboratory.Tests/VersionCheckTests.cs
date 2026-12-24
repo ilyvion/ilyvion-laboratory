@@ -190,30 +190,95 @@ internal sealed class VersionCheckTests
         Expect.IsFalse(texts.Any(t => t.Contains(RequiringMod, StringComparison.Ordinal)));
     }
 
+    // Regression guard: requirements used to be told apart by the requiring mod only, so just one of
+    // its outdated dependencies was reported, along with a warning, which fails the test.
+    [Test]
+    public static void EveryOutdatedDependencyOfAModIsReported()
+    {
+        var texts = DialogTexts(
+            "1.1.9",
+            RequirementOf(VersionCheck.OurModId, minorVersion: 2),
+            RequirementOf(HarmonyModId, minorVersion: 3)
+        );
+
+        ExpectRequirementLine(texts, VersionCheck.OurModId, "1.2.0");
+        ExpectRequirementLine(texts, HarmonyModId, "1.3.0");
+    }
+
+    [Test]
+    [WarningsAllowed("Multiple VersionCheckDefs present for mod 'Version Check Test Mod'")]
+    public static void OnlyTheHighestVersionRequiredOfTheSameModIsReported()
+    {
+        var texts = DialogTexts(
+            "1.1.9",
+            RequirementOf(HarmonyModId, minorVersion: 2),
+            RequirementOf(HarmonyModId.ToUpperInvariant(), minorVersion: 4),
+            RequirementOf(HarmonyModId, minorVersion: 3)
+        );
+
+        ExpectRequirementLine(texts, HarmonyModId, "1.4.0");
+        Expect.IsFalse(texts.Any(t => t.Contains("version 1.2.0,", StringComparison.Ordinal)));
+        Expect.IsFalse(texts.Any(t => t.Contains("version 1.3.0,", StringComparison.Ordinal)));
+    }
+
     private const string RequiringMod = "Version Check Test Mod";
+    private const string HarmonyModId = "brrainz.harmony";
+
+    private static void ExpectRequirementLine(
+        List<string> texts,
+        string targetModId,
+        string requiredVersion
+    )
+    {
+        var targetModName = ModLister.GetModWithIdentifier(targetModId, true).Name;
+        var line =
+            $"{RequiringMod} requires {targetModName} to be at least version {requiredVersion}, "
+            + "but you have 1.1.9";
+
+        Expect.IsTrue(
+            texts.Any(t => t.Contains(line, StringComparison.Ordinal)),
+            $"The dialog contains '{line}'"
+        );
+    }
+
+    /// <summary>A def that requires version 1.<paramref name="minorVersion"/>.0 of a mod.</summary>
+    private static VersionCheckDef RequirementOf(string targetModId, int minorVersion) =>
+        new()
+        {
+            majorVersion = 1,
+            minorVersion = minorVersion,
+            buildVersion = 0,
+            modName = RequiringMod,
+            modId = targetModId,
+        };
 
     /// <summary>
     /// Runs the version check with a def that requires version 1.2.0 of ilyvion's Laboratory while
     /// <paramref name="installedVersion"/> is installed, and returns the texts of the dialogs it
     /// opened.
     /// </summary>
-    private static List<string> DialogTextsForInstalledVersion(string installedVersion)
+    private static List<string> DialogTextsForInstalledVersion(string installedVersion) =>
+        DialogTexts(installedVersion, RequirementOf(VersionCheck.OurModId, minorVersion: 2));
+
+    /// <summary>
+    /// Runs the version check with <paramref name="defs"/> while <paramref name="installedVersion"/>
+    /// of each mod they check is installed, and returns the texts of the dialogs it opened.
+    /// </summary>
+    private static List<string> DialogTexts(string installedVersion, params VersionCheckDef[] defs)
     {
         using var restorer = new StateRestorer();
 
-        var meta = ModLister.GetModWithIdentifier(VersionCheck.OurModId, true).meta;
-        restorer.Set(() => meta.modVersion, v => meta.modVersion = v, installedVersion);
-
-        var def = new VersionCheckDef
+        for (var i = 0; i < defs.Length; i++)
         {
-            defName = "ilyvion_Laboratory_VersionCheckTest",
-            majorVersion = 1,
-            minorVersion = 2,
-            buildVersion = 0,
-            modName = RequiringMod,
-        };
-        DefDatabase<VersionCheckDef>.Add(def);
-        restorer.OnDispose(() => DefDatabase<VersionCheckDef>.Remove(def));
+            var def = defs[i];
+
+            var meta = ModLister.GetModWithIdentifier(def.modId, true).meta;
+            restorer.Set(() => meta.modVersion, v => meta.modVersion = v, installedVersion);
+
+            def.defName = $"ilyvion_Laboratory_VersionCheckTest{i}";
+            DefDatabase<VersionCheckDef>.Add(def);
+            restorer.OnDispose(() => DefDatabase<VersionCheckDef>.Remove(def));
+        }
 
         var windowsBefore = Find.WindowStack.Windows.ToList();
         RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary.Postfix();

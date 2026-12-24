@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A mod's changelog that cannot be read, or that has a date that does not exist, such as 2025-02-30, no longer causes constant errors on the main menu or hides the update notifications of other mods. A version with such a date is left out, and the problem is logged once.
 - FormatCount and GraphRenderer show units such as % as written. A value of 50 with the unit % was shown as 5000 % before, and some other characters in a unit were left out or changed the number.
 - FormatCount and GraphRenderer shorten values from exactly 1000, which is shown as 1 k.
+- The warning about outdated mods lists every mod that needs updating when one mod requires newer versions of several others. Only one of them was shown before.
 
 ## [0.32.0] - 2026-12-22
 

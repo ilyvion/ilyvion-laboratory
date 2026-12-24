@@ -47,8 +47,14 @@ public static class VersionCheck
         [NotNullWhen(true)] out Version? version
     ) => Version.TryParse(modVersion?.Split('-')[0], out version);
 
-    internal static Dictionary<string, VersionRequirement>? RequiredVersionRequests { get; set; } =
-    [];
+    /// <summary>
+    /// The unmet version requirements, by the name of the requiring mod and the uppercase package
+    /// ID of the mod it requires a newer version of.
+    /// </summary>
+    internal static Dictionary<
+        (string RequiringModName, string TargetModId),
+        VersionRequirement
+    >? RequiredVersionRequests { get; set; } = [];
 
     public static bool IsAtLeastVersion(Version requiredVersion) => OurVersion >= requiredVersion;
 

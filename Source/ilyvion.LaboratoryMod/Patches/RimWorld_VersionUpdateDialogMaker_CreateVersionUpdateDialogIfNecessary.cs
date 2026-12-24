@@ -95,15 +95,16 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
             requiredVersionRequests ??= [];
             if (actualVersion < requiredVersion)
             {
-                if (requiredVersionRequests.TryGetValue(item.modName, out var existing))
+                var key = (item.modName, item.modId.ToUpperInvariant());
+                if (requiredVersionRequests.TryGetValue(key, out var existing))
                 {
                     Laboratory.Logger.LogWarning(
-                        $"Multiple VersionCheckDefs present for mod '{item.modName}'; "
-                            + "keeping the highest requested version."
+                        $"Multiple VersionCheckDefs present for mod '{item.modName}' that check the "
+                            + $"version of mod '{item.modId}'; keeping the highest requested version."
                     );
                     if (existing.RequiredVersion < requiredVersion)
                     {
-                        requiredVersionRequests[item.modName] = new VersionCheck.VersionRequirement(
+                        requiredVersionRequests[key] = new VersionCheck.VersionRequirement(
                             item.modId,
                             targetModName,
                             requiredVersion,
@@ -114,7 +115,7 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
                 else
                 {
                     requiredVersionRequests.Add(
-                        item.modName,
+                        key,
                         new VersionCheck.VersionRequirement(
                             item.modId,
                             targetModName,
@@ -140,7 +141,7 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
         var modRequirements = string.Join(
             "\n\t- ",
             requiredVersionRequests.Select(r =>
-                $"{r.Key} requires {r.Value.TargetModName} to be at least version "
+                $"{r.Key.RequiringModName} requires {r.Value.TargetModName} to be at least version "
                 + $"{r.Value.RequiredVersion}, but you have {r.Value.ActualVersion}"
             )
         );
