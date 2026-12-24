@@ -63,6 +63,12 @@ public static class ScribeFileUtility
 
     private static void TryDelete(string path)
     {
+        // File.Delete throws when the file's folder doesn't exist.
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
         try
         {
             File.Delete(path);

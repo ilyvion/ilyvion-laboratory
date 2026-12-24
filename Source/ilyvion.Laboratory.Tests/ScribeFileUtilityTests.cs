@@ -115,6 +115,26 @@ internal sealed class ScribeFileUtilityTests
         }
     }
 
+    // Only the game's own error is allowed: a warning about the temporary file, which was never
+    // created, fails the test.
+    [Test]
+    [ErrorsAllowed("Exception while init saving file")]
+    public static void SaveToMissingFolderPropagatesWithoutWarning()
+    {
+        var threw = false;
+        try
+        {
+            ScribeFileUtility.Save(Path.Combine(NewTempPath(), "data.xml"), "TestRoot", () => { });
+        }
+        catch (DirectoryNotFoundException)
+        {
+            threw = true;
+        }
+
+        Expect.IsTrue(threw);
+        Expect.AreEqual(LoadSaveMode.Inactive, Scribe.mode);
+    }
+
     private static void SavePartiallyAndThrow(string path)
     {
         try
