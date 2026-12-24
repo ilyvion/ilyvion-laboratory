@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Coroutines can make progress while the game is paused, such as work a window waits for. Pass true for the new runWhileGamePaused argument of StartCoroutine, or set UpdateWhileGamePaused on a MultiTickCachedValue. The coroutines they start do so too, and CoroutineHandle.RunsWhileGamePaused tells whether a coroutine does. Other coroutines still wait until the game is unpaused.
 - CodeMatcher has ExpectMatchStartForward, ExpectMatchEndForward, ExpectMatchStartBackwards and ExpectMatchEndBackwards, which find a sequence of instructions and throw a TranspilerMismatchException when there is none, so TranspilerUtility.PatchOrOriginal logs the mismatch and keeps the original instructions. Expect does the same check after any other CodeMatcher search.
 - CustomFontManager works on RimWorld 1.3 and 1.4 too, so mods can use custom fonts on every supported version.
+- The mod settings have tooltips, and their buttons confirm what they did with a message.
+- The mod settings have a button to hide updates from before today in the update notifications, which undoes 'Show all old updates', and one to go back to the default for whether update notifications are shown.
 
 ### Fixed
 

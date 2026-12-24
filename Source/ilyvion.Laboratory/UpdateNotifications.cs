@@ -11,7 +11,7 @@ namespace ilyvion.Laboratory;
 [SinceVersion(0, 23, 0)]
 public static class UpdateNotifications
 {
-    private static UpdateEntry? _selectedUpdate;
+    internal static UpdateEntry? _selectedUpdate;
     private static Vector2 _updateScrollPosition;
     private static float _updateViewRectHeight;
 
@@ -32,7 +32,8 @@ public static class UpdateNotifications
     /// <summary>
     /// Entries older than this are excluded from the popup. Set to "today" the first time this
     /// feature is ever loaded for a given install, so existing players aren't shown their entire
-    /// update history at once; persisted by the hosting mod's settings from then on.
+    /// update history at once; persisted by the hosting mod's settings from then on. Change it with
+    /// <see cref="SetCutoffDate"/> once updates may have been shown.
     /// </summary>
     internal static DateTime CutoffDate = DateTime.MinValue;
 
@@ -164,6 +165,20 @@ public static class UpdateNotifications
     internal static void UnmarkAllAsSeen()
     {
         MarkedAsSeen.Clear();
+        InvalidateAllUpdatesCache();
+    }
+
+    /// <summary>
+    /// Changes <see cref="CutoffDate"/>, and closes the details panel if the entry it shows is
+    /// older than that. Called from the hosting mod's settings window.
+    /// </summary>
+    internal static void SetCutoffDate(DateTime cutoffDate)
+    {
+        CutoffDate = cutoffDate;
+        if (_selectedUpdate?.Date < cutoffDate)
+        {
+            _selectedUpdate = null;
+        }
         InvalidateAllUpdatesCache();
     }
 

@@ -227,4 +227,282 @@ internal sealed class IlyvionsLaboratorySettingsTests
         Expect.AreEqual(false, loaded.ShowModUpdatesOverride);
         Expect.IsFalse(showModUpdates);
     }
+
+    private const string SettingsKeys = "ilyvion.Laboratory.UpdateNotifications.Settings.";
+
+    private static readonly string[] _buttonKeys =
+    [
+        "ResetShowModUpdates",
+        "ShowAllOldUpdates",
+        "HideOldUpdates",
+        "UnmarkAllAsSeen",
+    ];
+
+    private static string? _buttonToClick;
+    private static readonly HashSet<string> _buttonLabels = [];
+    private static readonly HashSet<string> _tooltips = [];
+
+    private static void ClickButton(string label, ref bool __result)
+    {
+        if (!_drawingSettings)
+        {
+            return;
+        }
+
+        _ = _buttonLabels.Add(label);
+        if (label == _buttonToClick)
+        {
+            _buttonToClick = null;
+            __result = true;
+        }
+    }
+
+    private static void RecordTooltip(TipSignal tip)
+    {
+        if (_drawingSettings && tip.text != null)
+        {
+            _ = _tooltips.Add(tip.text);
+        }
+    }
+
+    private static bool _drawingSettings;
+
+    /// <summary>
+    /// Pins the state the settings page changes to a player who turned notifications off, has a
+    /// cutoff date and marked an update as seen.
+    /// </summary>
+    private static StateRestorer PinState()
+    {
+        var restorer = new StateRestorer();
+        restorer.Set(
+            () => UpdateNotifications.ShowModUpdates,
+            v => UpdateNotifications.ShowModUpdates = v,
+            false
+        );
+        restorer.Set(
+            () => UpdateNotifications.MarkedAsSeen,
+            v => UpdateNotifications.MarkedAsSeen = v,
+            ["seen"]
+        );
+        restorer.Set(
+            () => UpdateNotifications.CutoffDate,
+            v => UpdateNotifications.CutoffDate = v,
+            new DateTime(2024, 1, 1)
+        );
+        restorer.Set(
+            () => UpdateNotifications._selectedUpdate,
+            v => UpdateNotifications._selectedUpdate = v,
+            null
+        );
+        restorer.OnDispose(UpdateNotifications.InvalidateAllUpdatesCache);
+        return restorer;
+    }
+
+    /// <summary>
+    /// Draws the settings page in a window for a few frames, clicking the button whose translation
+    /// key ends in <paramref name="buttonKey"/>, if any.
+    /// </summary>
+    private static IEnumerator DrawSettings(IlyvionsLaboratorySettings settings, string? buttonKey)
+    {
+        Messages.liveMessages.Clear();
+        _buttonLabels.Clear();
+        _tooltips.Clear();
+        _buttonToClick = buttonKey == null ? null : (string)(SettingsKeys + buttonKey).Translate();
+        var repaints = 0;
+        var window = new SettingsWindow(rect =>
+        {
+            _drawingSettings = true;
+            try
+            {
+                settings.DoWindowContents(rect);
+            }
+            finally
+            {
+                _drawingSettings = false;
+            }
+            if (Event.current.type == EventType.Repaint)
+            {
+                repaints++;
+            }
+        });
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(
+                    typeof(Widgets),
+                    nameof(Widgets.ButtonText),
+                    [
+                        typeof(Rect),
+                        typeof(string),
+                        typeof(bool),
+                        typeof(bool),
+                        typeof(bool),
+                        typeof(TextAnchor?),
+                    ]
+                ),
+                postfix: new HarmonyMethod(
+                    typeof(IlyvionsLaboratorySettingsTests),
+                    nameof(ClickButton)
+                )
+            )
+        )
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(
+                    typeof(TooltipHandler),
+                    nameof(TooltipHandler.TipRegion),
+                    [typeof(Rect), typeof(TipSignal)]
+                ),
+                prefix: new HarmonyMethod(
+                    typeof(IlyvionsLaboratorySettingsTests),
+                    nameof(RecordTooltip)
+                )
+            )
+        )
+        {
+            Find.WindowStack.Add(window);
+            try
+            {
+                for (var frame = 0; frame < 300 && repaints < 2; frame++)
+                {
+                    yield return null;
+                }
+            }
+            finally
+            {
+                _ = Find.WindowStack.TryRemove(window, doCloseSound: false);
+            }
+        }
+
+        Expect.IsTrue(repaints >= 2, "The settings page was drawn");
+        Expect.IsTrue(_buttonToClick == null, "The button was found and clicked");
+    }
+
+    private static void ExpectOnlyMessage(string key)
+    {
+        Expect.AreEqual(1, Messages.liveMessages.Count, "Messages shown");
+        Expect.AreEqual(
+            (string)(SettingsKeys + key).Translate(),
+            Messages.liveMessages.FirstOrDefault()?.text
+        );
+        Messages.liveMessages.Clear();
+    }
+
+    [Test]
+    public static IEnumerator EverySettingHasATooltip()
+    {
+        using var restorer = PinState();
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
+
+        foreach (var key in _buttonKeys)
+        {
+            Expect.IsTrue(_buttonLabels.Contains((SettingsKeys + key).Translate()), key);
+        }
+        Expect.AreEqual(_buttonKeys.Length, _buttonLabels.Count, "Buttons drawn");
+        foreach (var key in _buttonKeys.Append("ShowModUpdates"))
+        {
+            var tipKey = SettingsKeys + key + ".Tip";
+            Expect.IsTrue(tipKey.CanTranslate(), $"{tipKey} is translated");
+            Expect.IsTrue(_tooltips.Contains(tipKey.Translate()), $"{tipKey} is shown");
+        }
+        Expect.AreEqual(0, Messages.liveMessages.Count, "Messages shown");
+    }
+
+    [Test]
+    public static IEnumerator ResettingFollowsTheDefaultAgain()
+    {
+        using var restorer = PinState();
+        var settings = new IlyvionsLaboratorySettings
+        {
+            ShowModUpdatesModActive = false,
+            ShowModUpdatesOverride = false,
+        };
+        yield return DrawSettings(settings, "ResetShowModUpdates");
+
+        Expect.IsFalse(settings.ShowModUpdatesOverride.HasValue);
+        Expect.IsTrue(UpdateNotifications.ShowModUpdates);
+        ExpectOnlyMessage("ResetShowModUpdates.DoneOn");
+    }
+
+    [Test]
+    public static IEnumerator ResettingTurnsNotificationsOffWhileShowModUpdatesModIsActive()
+    {
+        using var restorer = PinState();
+        UpdateNotifications.ShowModUpdates = true;
+        var settings = new IlyvionsLaboratorySettings
+        {
+            ShowModUpdatesModActive = true,
+            ShowModUpdatesOverride = true,
+        };
+        yield return DrawSettings(settings, "ResetShowModUpdates");
+
+        Expect.IsFalse(settings.ShowModUpdatesOverride.HasValue);
+        Expect.IsFalse(UpdateNotifications.ShowModUpdates);
+        ExpectOnlyMessage("ResetShowModUpdates.DoneOff");
+    }
+
+    [Test]
+    public static IEnumerator ShowingAllOldUpdatesRemovesTheCutoff()
+    {
+        using var restorer = PinState();
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), "ShowAllOldUpdates");
+
+        Expect.AreEqual(DateTime.MinValue, UpdateNotifications.CutoffDate);
+        ExpectOnlyMessage("ShowAllOldUpdates.Done");
+    }
+
+    [Test]
+    public static IEnumerator HidingOldUpdatesSetsTheCutoffToToday()
+    {
+        using var restorer = PinState();
+        UpdateNotifications.CutoffDate = DateTime.MinValue;
+        var before = DateTime.Today;
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), "HideOldUpdates");
+
+        Expect.IsTrue(
+            UpdateNotifications.CutoffDate >= before
+                && UpdateNotifications.CutoffDate <= DateTime.Today,
+            "The cutoff is today"
+        );
+        ExpectOnlyMessage("HideOldUpdates.Done");
+    }
+
+    [Test]
+    public static IEnumerator UnmarkingAllAsSeenClearsTheMarks()
+    {
+        using var restorer = PinState();
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), "UnmarkAllAsSeen");
+
+        Expect.AreEqual(0, UpdateNotifications.MarkedAsSeen.Count);
+        Expect.AreEqual(new DateTime(2024, 1, 1), UpdateNotifications.CutoffDate);
+        ExpectOnlyMessage("UnmarkAllAsSeen.Done");
+    }
+
+    [TestCase(1, ExpectedResult = false)]
+    [TestCase(2, ExpectedResult = true)]
+    [TestCase(3, ExpectedResult = true)]
+    public static bool SelectedUpdateStaysOpenUnlessOlderThanTheNewCutoff(int day)
+    {
+        using var restorer = PinState();
+        UpdateNotifications._selectedUpdate = new UpdateEntry(
+            "selected",
+            "Test mod",
+            new DateTime(2024, 1, day),
+            null,
+            [new UpdateContentItem { text = "Something happened" }],
+            null,
+            null,
+            false
+        );
+
+        UpdateNotifications.SetCutoffDate(new DateTime(2024, 1, 2));
+
+        return HasSelectedUpdate();
+    }
+
+    private static bool HasSelectedUpdate() => UpdateNotifications._selectedUpdate != null;
+
+    private sealed class SettingsWindow(Action<Rect> draw) : Window
+    {
+        public override void DoWindowContents(Rect inRect) => draw(inRect);
+    }
 }

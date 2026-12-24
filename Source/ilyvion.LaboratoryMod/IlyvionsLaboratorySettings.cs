@@ -88,6 +88,15 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
         UpdateNotifications.ShowModUpdates = value;
     }
 
+    /// <summary>
+    /// Forgets the player's own choice, so the default applies again.
+    /// </summary>
+    internal void ResetShowModUpdates()
+    {
+        ShowModUpdatesOverride = null;
+        UpdateNotifications.ShowModUpdates = DefaultShowModUpdates;
+    }
+
     internal void DoWindowContents(Rect inRect)
     {
         var listing = new Listing_Standard();
@@ -96,7 +105,8 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
         var showModUpdates = UpdateNotifications.ShowModUpdates;
         listing.CheckboxLabeled(
             "ilyvion.Laboratory.UpdateNotifications.Settings.ShowModUpdates".Translate(),
-            ref showModUpdates
+            ref showModUpdates,
+            "ilyvion.Laboratory.UpdateNotifications.Settings.ShowModUpdates.Tip".Translate()
         );
         if (showModUpdates != UpdateNotifications.ShowModUpdates)
         {
@@ -104,24 +114,76 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
         }
 
         if (
-            listing.ButtonText(
-                "ilyvion.Laboratory.UpdateNotifications.Settings.ShowAllOldUpdates".Translate()
+            ButtonWithTooltip(
+                listing,
+                "ilyvion.Laboratory.UpdateNotifications.Settings.ResetShowModUpdates".Translate(),
+                "ilyvion.Laboratory.UpdateNotifications.Settings.ResetShowModUpdates.Tip".Translate()
             )
         )
         {
-            UpdateNotifications.CutoffDate = DateTime.MinValue;
-            UpdateNotifications.InvalidateAllUpdatesCache();
+            ResetShowModUpdates();
+            Confirm(
+                DefaultShowModUpdates
+                    ? "ilyvion.Laboratory.UpdateNotifications.Settings.ResetShowModUpdates.DoneOn".Translate()
+                    : "ilyvion.Laboratory.UpdateNotifications.Settings.ResetShowModUpdates.DoneOff".Translate()
+            );
         }
 
         if (
-            listing.ButtonText(
-                "ilyvion.Laboratory.UpdateNotifications.Settings.UnmarkAllAsSeen".Translate()
+            ButtonWithTooltip(
+                listing,
+                "ilyvion.Laboratory.UpdateNotifications.Settings.ShowAllOldUpdates".Translate(),
+                "ilyvion.Laboratory.UpdateNotifications.Settings.ShowAllOldUpdates.Tip".Translate()
+            )
+        )
+        {
+            UpdateNotifications.SetCutoffDate(DateTime.MinValue);
+            Confirm(
+                "ilyvion.Laboratory.UpdateNotifications.Settings.ShowAllOldUpdates.Done".Translate()
+            );
+        }
+
+        if (
+            ButtonWithTooltip(
+                listing,
+                "ilyvion.Laboratory.UpdateNotifications.Settings.HideOldUpdates".Translate(),
+                "ilyvion.Laboratory.UpdateNotifications.Settings.HideOldUpdates.Tip".Translate()
+            )
+        )
+        {
+            UpdateNotifications.SetCutoffDate(DateTime.Today);
+            Confirm(
+                "ilyvion.Laboratory.UpdateNotifications.Settings.HideOldUpdates.Done".Translate()
+            );
+        }
+
+        if (
+            ButtonWithTooltip(
+                listing,
+                "ilyvion.Laboratory.UpdateNotifications.Settings.UnmarkAllAsSeen".Translate(),
+                "ilyvion.Laboratory.UpdateNotifications.Settings.UnmarkAllAsSeen.Tip".Translate()
             )
         )
         {
             UpdateNotifications.UnmarkAllAsSeen();
+            Confirm(
+                "ilyvion.Laboratory.UpdateNotifications.Settings.UnmarkAllAsSeen.Done".Translate()
+            );
         }
 
         listing.End();
     }
+
+    private static bool ButtonWithTooltip(Listing_Standard listing, string label, string tooltip)
+    {
+        var rect = listing.GetRect(30f);
+        TooltipHandler.TipRegion(rect, tooltip);
+        var clicked = Widgets.ButtonText(rect, label);
+        listing.Gap(listing.verticalSpacing);
+        return clicked;
+    }
+
+    // Not historical, so the message stays out of the current game's history.
+    private static void Confirm(string text) =>
+        Messages.Message(text, MessageTypeDefOf.TaskCompletion, historical: false);
 }
