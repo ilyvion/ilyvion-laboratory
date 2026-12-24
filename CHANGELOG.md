@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The settings of the mod Tabula Rasa have a note saying that its mod updates are shown in ilyvion's Laboratory's update notifications, and that turning those off hides them too.
 - GUIScope.CustomFont draws text in a CustomFontManager font until it is disposed, and then goes back to the font that was in use before, even after an exception or inside another such scope.
 - CustomFontManager logs an error, once per key, when a mod uses a font key that has no font registered.
+- TabView draws a row of tabs with the contents of the selected one below it, so mods no longer have to do so themselves. It leaves out tabs whose Show is false, and goes to the first visible tab when the selected one becomes hidden.
 
 ### Changed
 
