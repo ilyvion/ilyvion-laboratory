@@ -1,6 +1,7 @@
 // CustomBackCompatibilityTests.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
+using System.Xml;
 using DevTools.Testing;
 
 namespace ilyvion.Laboratory.Tests;
@@ -9,6 +10,7 @@ namespace ilyvion.Laboratory.Tests;
 internal sealed class CustomBackCompatibilityTests : IDisposable
 {
     private const string AlreadyRegistered = "is already registered; overwriting it";
+    private const string ReplacementFailed = "Error in the custom type replacement";
 
     private sealed class OldType;
 
@@ -109,6 +111,48 @@ internal sealed class CustomBackCompatibilityTests : IDisposable
         }
 
         Expect.That(() => CustomBackCompatibility.CustomReplacements.SequenceEqual(replacements));
+    }
+
+    // A throwing replacement used to abort the lookup for every mod's types.
+    [Test]
+    [ErrorsAllowed(ReplacementFailed)]
+    public static void AThrowingCustomReplacementIsSkippedAndLoggedOnce()
+    {
+        // Capturing a local makes this a new delegate each run, so that it hasn't been logged yet.
+        var message = $"Broken replacement {Guid.NewGuid()}";
+        CustomBackCompatibility.RegisterCustomReplacement(
+            (_, _, _) => throw new InvalidOperationException(message)
+        );
+        CustomBackCompatibility.RegisterCustomReplacement((_, _, _) => typeof(NewType));
+        var node = new XmlDocument().CreateElement("thing");
+        List<Type> results = [];
+
+        var errors = LogCapture
+            .Run(() =>
+            {
+                for (var i = 0; i < 2; i++)
+                {
+                    results.Add(
+                        BackCompatibility.GetBackCompatibleType(
+                            typeof(OldType),
+                            "SomeMod.RemovedClass",
+                            node
+                        )
+                    );
+                }
+            })
+            .Where(m => m.Type == LogType.Error)
+            .Select(m => m.Message)
+            .ToList();
+
+        Expect.AreEqual(2, results.Count);
+        Expect.IsTrue(results.All(type => type == typeof(NewType)));
+        Expect.AreEqual(1, errors.Count);
+        Expect.IsTrue(errors[0].Contains(message, StringComparison.Ordinal), errors[0]);
+        Expect.IsTrue(
+            errors[0].Contains(nameof(CustomBackCompatibilityTests), StringComparison.Ordinal),
+            errors[0]
+        );
     }
 
     // Scribe passes the constructor arguments the removed class had, so a dummy takes any number.

@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The details of an update in the update notifications on the main menu start at the top when you select another update, rather than where the previous one was scrolled to.
 - Very short stretches of a target line in a graph are drawn. They were left out before, such as when a target changed quickly in a graph with many entries.
+- An error in one mod's custom type replacement (CustomBackCompatibility.RegisterCustomReplacement) no longer stops saved things of other mods from loading. The replacement is skipped, and its first error is logged with the name of the class it comes from.
 
 ## [0.33.0] - 2026-12-24
 
