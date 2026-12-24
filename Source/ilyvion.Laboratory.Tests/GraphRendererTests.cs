@@ -350,6 +350,143 @@ internal sealed class GraphRendererTests
     public static IEnumerator LinesAlongTheBottomOfThePlotAreDrawn() =>
         RecordSeriesLines([0, 0, 0], (lines, _) => Expect.AreEqual(1, lines.Count, "Lines drawn"));
 
+    [Test]
+    public static IEnumerator NegativeValuesAreInsideThePlotWhenShown()
+    {
+        var plotHeight = 0f;
+        return RecordGraph(
+            new([new GraphSeries { Label = "Series" }]) { ShowNegativeValues = true },
+            (renderer, rect) =>
+            {
+                plotHeight = rect.height - (2 * 6f) - Text.LineHeightOf(GameFont.Tiny);
+                renderer.DrawGraph(
+                    rect,
+                    [
+                        [5, -5, -10, -20, 5],
+                    ],
+                    null
+                );
+            },
+            (lines, _, _) =>
+            {
+                Expect.AreEqual(4, lines.Count, "Lines drawn");
+                Expect.All(lines, l => l.Start.y >= 0f && l.Start.y <= plotHeight);
+                Expect.All(lines, l => l.End.y >= 0f && l.End.y <= plotHeight);
+                Expect.LessThan(lines[1].End.y, lines[2].End.y, "-20 is below -10");
+            }
+        );
+    }
+
+    [Test]
+    public static IEnumerator FractionsAreDrawnAtDifferentHeights() =>
+        RecordGraph(
+            new([new GraphSeries { Label = "Series" }]),
+            (renderer, rect) =>
+                renderer.DrawGraph(
+                    rect,
+                    [
+                        [0.1f, 0.4f, 0.2f],
+                    ],
+                    null
+                ),
+            (lines, _, labels) =>
+            {
+                Expect.AreEqual(2, lines.Count, "Lines drawn");
+                Expect.LessThan(lines[0].End.y, lines[1].End.y, "0.4 is above 0.2");
+                Expect.LessThan(lines[1].End.y, lines[0].Start.y, "0.2 is above 0.1");
+                Expect.AreEqual(labels.Count, labels.Distinct().Count(), "Labels are distinct");
+            }
+        );
+
+    [Test]
+    public static IEnumerator ValuesThatAreNotFiniteLeaveAGap() =>
+        RecordGraph(
+            new([new GraphSeries { Label = "Series" }]),
+            (renderer, rect) =>
+                renderer.DrawGraph(
+                    rect,
+                    [
+                        [1f, 2f, float.NaN, 3f, 1f, float.PositiveInfinity],
+                    ],
+                    null
+                ),
+            (lines, _, _) => Expect.AreEqual(2, lines.Count, "Lines drawn")
+        );
+
+    [Test]
+    public static IEnumerator XAxisLabelsAreOnlyDrawnWithAFormatter()
+    {
+        foreach (var formatter in new Func<int, string>?[] { null, i => $"Day {i}" })
+        {
+            var record = RecordGraph(
+                new([new GraphSeries { Label = "Series" }]) { XAxisLabelFormatter = formatter },
+                (renderer, rect) =>
+                    renderer.DrawGraph(
+                        rect,
+                        [
+                            [1, 5, 2],
+                        ],
+                        null
+                    ),
+                (_, _, labels) =>
+                    Expect.AreEqual(
+                        formatter == null ? "" : "Day 0,Day 1,Day 2",
+                        string.Join(
+                            ",",
+                            labels.Where(l => l.StartsWith("Day", StringComparison.Ordinal))
+                        )
+                    )
+            );
+            while (record.MoveNext())
+            {
+                yield return record.Current;
+            }
+        }
+    }
+
+    [Test]
+    public static IEnumerator TooltipShowsTheXAxisLabelAndNegativeFraction() =>
+        RecordGraph(
+            new([new GraphSeries { Label = "Series" }]) { XAxisLabelFormatter = i => $"Day {i}" },
+            (renderer, _) =>
+            {
+                var mapping = new GraphMapping(100f, WidthUnit: 50f, HeightUnit: 100f, Bottom: -1f);
+                renderer.DoMouseOver(
+                    new Rect(0f, 0f, 200f, 100f),
+                    new Vector2(50f, mapping.Y(-0.25f)),
+                    renderer.Series,
+                    [
+                        [0f, -0.25f, 0f],
+                    ],
+                    [null],
+                    mapping,
+                    decimals: 2
+                );
+            },
+            (_, _, labels) =>
+            {
+                Expect.AreEqual(1, labels.Count, "Labels drawn");
+                Expect.AreEqual(
+                    $"Day 1\nSeries: {-0.25f:0.##}",
+                    labels.FirstOrDefault()?.TrimEnd()
+                );
+            }
+        );
+
+    [TestCase(10, 50f, ExpectedResult = 1)]
+    [TestCase(10, 25f, ExpectedResult = 2)]
+    [TestCase(100, 5f, ExpectedResult = 10)]
+    [TestCase(1000, 0.1f, ExpectedResult = 500)]
+    [TestCase(1, 100f, ExpectedResult = 1)]
+    public static int XLabelStepKeepsLabelsApart(int entries, float widthUnit) =>
+        GraphRenderer.ComputeXLabelStep(entries, widthUnit, widthUnit * (entries - 1), _ => 20f);
+
+    [TestCase(0f, ExpectedResult = 0f)]
+    [TestCase(50f, ExpectedResult = 40f)]
+    [TestCase(100f, ExpectedResult = 80f)]
+    public static float XLabelsStayWithinThePlot(float x) =>
+        GraphRenderer.XLabelStart(x, labelWidth: 20f, plotWidth: 100f);
+
     private static IEnumerator RecordSeriesLines(
         int[] data,
         Action<List<(Vector2 Start, Vector2 End, Color Color)>, float> verify
@@ -363,16 +500,29 @@ internal sealed class GraphRendererTests
         GraphSeries[] series,
         int[][] data,
         Action<List<(Vector2 Start, Vector2 End, Color Color)>, float> verify
+    ) =>
+        RecordGraph(
+            new(series),
+            (renderer, rect) => renderer.DrawGraph(rect, data, null),
+            (lines, plotWidth, _) => verify(lines, plotWidth)
+        );
+
+    /// <summary>
+    /// Runs <paramref name="draw"/> on a single repaint of a window and passes
+    /// <paramref name="verify"/> the lines, the width of the plot and the texts of the labels.
+    /// </summary>
+    private static IEnumerator RecordGraph(
+        GraphRenderer renderer,
+        Action<GraphRenderer, Rect> draw,
+        Action<List<(Vector2 Start, Vector2 End, Color Color)>, float, List<string>> verify
     )
     {
         List<(Vector2 Start, Vector2 End, Color Color)>? lines = null;
+        List<string> labels = [];
         var plotWidth = 0f;
-        var renderer = new GraphRenderer(series)
-        {
-            DrawTargetLine = false,
-            DrawInlineLegend = false,
-            Interactive = false,
-        };
+        renderer.DrawTargetLine = false;
+        renderer.DrawInlineLegend = false;
+        renderer.Interactive = false;
         var window = new GraphWindow(rect =>
         {
             if (lines != null || Event.current.type != EventType.Repaint)
@@ -381,10 +531,11 @@ internal sealed class GraphRendererTests
             }
 
             _recordedLines = [];
+            _recordedLabels = labels;
             _recordedBatches = 0;
             try
             {
-                renderer.DrawGraph(rect, data, null);
+                draw(renderer, rect);
                 lines = _recordedLines;
                 // The first draw has no axis label width yet, so only the spacing is taken off.
                 plotWidth = rect.width - (3 * 6f);
@@ -392,8 +543,19 @@ internal sealed class GraphRendererTests
             finally
             {
                 _recordedLines = null;
+                _recordedLabels = null;
             }
         });
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(
+                    typeof(Widgets),
+                    nameof(Widgets.Label),
+                    [typeof(Rect), typeof(string)]
+                ),
+                prefix: new HarmonyMethod(typeof(GraphRendererTests), nameof(RecordLabel))
+            )
+        )
         using (
             new ScopedMethodHook(
                 AccessTools.Method(typeof(GraphRenderer), nameof(GraphRenderer.DrawLines)),
@@ -416,8 +578,12 @@ internal sealed class GraphRendererTests
         }
 
         Expect.IsTrue(lines != null, "The graph was drawn on repaint");
-        verify(lines!, plotWidth);
+        verify(lines!, plotWidth, labels);
     }
+
+    private static List<string>? _recordedLabels;
+
+    private static void RecordLabel(string label) => _recordedLabels?.Add(label);
 
     private static List<(Vector2 Start, Vector2 End, Color Color)>? _recordedLines;
 

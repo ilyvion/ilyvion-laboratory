@@ -12,10 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ScribeMissingUtility helps load saved data that refers to things from a mod that is no longer active, without errors. LookLoadedDefs saves and loads a set or list of defs, leaving out the ones that are no longer loaded and telling you their names. LookValuesByDef does the same for a dictionary with defs as keys and simple values, and LookDefOrMissingName for a single def, which loads as null if it is no longer loaded. RemoveEntriesOfUnknownClass does the same for the entries of a deep-saved list whose class is no longer loaded, and RemoveEntriesOfMissingDef for those whose def is no longer loaded. IsMissingDef, HasMissingDef and IsOfUnknownClass check whether saved XML refers to a def or class that is not loaded.
 - MissingDefEntries keeps the entries of a saved set of defs, or of a dictionary with defs as keys, whose defs are no longer loaded. They are left out when loading, without errors, and saved again with the rest, so they are back once their mod is active again. Useful for mod settings, which are shared by saves with different mod lists.
 - Links in the update notifications on the main menu can be clicked to open them, and show their address in a tooltip.
+- GraphRenderer can draw an x axis. Set XAxisLabelFormatter to a function that returns the text for an entry's index, such as a day, to show these texts below the graph and in its tooltips.
+- GraphRenderer can draw float values, with a scale that fits small fractions too. An entry that is NaN or infinite leaves a gap in the line.
+- GraphRenderer has ShowNegativeValues, which extends the graph below zero when it has negative values. Without it, the parts of a line below zero are cut off.
 
 ### Fixed
 
 - Update notifications show web addresses with underscores in them, links inside bold or italic text, and formatting inside other formatting correctly.
+- FormatCount shortens large negative numbers like it does positive ones, such as -1.5 k for -1500.
 
 ## [0.32.0] - 2026-12-22
 

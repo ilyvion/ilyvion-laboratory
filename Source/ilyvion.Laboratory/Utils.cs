@@ -32,17 +32,30 @@ public static class Utils
         string suffix,
         int threshold = 1000,
         string[]? unitSuffixes = null
+    ) => FormatCount(value, suffix, decimals: 1, threshold, unitSuffixes);
+
+    /// <summary>
+    /// Shows at most <paramref name="decimals"/> decimals of a value that is too small to be
+    /// shortened. A shortened value has at most one.
+    /// </summary>
+    internal static string FormatCount(
+        float value,
+        string suffix,
+        int decimals,
+        int threshold,
+        string[]? unitSuffixes
     )
     {
         unitSuffixes ??= ["", "k", "M", "G"];
 
         var i = 0;
-        while (value > threshold && i < unitSuffixes.Length - 1)
+        while (Math.Abs(value) > threshold && i < unitSuffixes.Length - 1)
         {
             value /= threshold;
             i++;
         }
 
-        return value.ToString($"0.# {unitSuffixes[i]}{suffix}");
+        var decimalDigits = new string('#', i == 0 ? decimals : 1);
+        return value.ToString($"0.{decimalDigits} {unitSuffixes[i]}{suffix}");
     }
 }

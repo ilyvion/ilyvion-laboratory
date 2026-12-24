@@ -69,4 +69,11 @@ internal sealed class UtilsTests
 
         Expect.AreEqual("1.5 ks", result);
     }
+
+    // Only positive values were compared to the threshold, so negative ones were never shortened.
+    [TestCase(-1500f, ExpectedResult = "-1.5 ks")]
+    [TestCase(-2_000_000f, ExpectedResult = "-2 Ms")]
+    [TestCase(-500f, ExpectedResult = "-500 s")]
+    public static string FormatCountShortensNegativeValues(float value) =>
+        Utils.FormatCount(value, "s");
 }

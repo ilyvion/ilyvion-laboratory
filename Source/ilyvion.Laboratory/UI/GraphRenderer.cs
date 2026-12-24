@@ -25,6 +25,8 @@ public class GraphRenderer(GraphSeries[] series)
     /// <summary>The lines of the graph being drawn; reused to not allocate on every repaint.</summary>
     private static readonly List<(Vector2 Start, Vector2 End, Color Color)> _plotLines = [];
 
+    private static readonly int[] _xLabelStepFactors = [1, 2, 5];
+
     public Color BackgroundColour { get; set; } = new(0f, 0f, 0f, .2f);
 
     public string NoDataLabel { get; set; } = "ilyvion.Laboratory.Graph.NoData".Translate();
@@ -52,13 +54,36 @@ public class GraphRenderer(GraphSeries[] series)
 
     public string YAxisUnitLabel { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Whether the y axis extends below zero when there are values below zero. If not, the parts
+    /// of a line that are below zero are cut off.
+    /// </summary>
+    public bool ShowNegativeValues { get; set; }
+
+    /// <summary>
+    /// Returns the text that says what an entry's index stands for, such as a day. If set, the
+    /// graph has an x axis with these texts, and tooltips show the one of their entry. With
+    /// <see cref="MaxEntries"/>, it is also called for indexes that have no data yet.
+    /// </summary>
+    public Func<int, string>? XAxisLabelFormatter { get; set; }
+
     public Texture2D MouseOverIndicatorTexture { get; set; } = Resources.GraphDot;
 
     private float yAxisLabelsMaxWidth;
 
+    // Without the priority, a call with only number literals would be ambiguous.
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]
+    public void DrawGraph(in Rect rect, in int[][] data, in int[]?[]? targetData) =>
+        DrawGraph(rect, data, targetData, wholeNumbers: true);
+
+    /// <remarks>An entry that is not a finite number leaves a gap in its line.</remarks>
+    public void DrawGraph(in Rect rect, in float[][] data, in float[]?[]? targetData) =>
+        DrawGraph(rect, data, targetData, wholeNumbers: false);
+
 #pragma warning disable CA1502
-    public void DrawGraph(in Rect rect, in int[][] data, in int[]?[]? targetData)
+    private void DrawGraph<T>(Rect rect, T[][] data, T[]?[]? targetData, bool wholeNumbers)
 #pragma warning restore CA1502
+        where T : struct, IConvertible
     {
         ArgumentNullException.ThrowIfNull(data);
         if (DrawTargetLine && targetData == null)
@@ -111,12 +136,18 @@ public class GraphRenderer(GraphSeries[] series)
 
         plotRect.xMin += Spacing;
 
+        var rowHeight = Text.LineHeightOf(GameFont.Tiny);
+        var xAxisLabelHeight = Mathf.Ceil(rowHeight) + 2f;
+        if (XAxisLabelFormatter != null)
+        {
+            plotRect.yMax -= Spacing + xAxisLabelHeight;
+        }
+
         Widgets.DrawRectFast(plotRect, BackgroundColour);
 
         using var plotLegendGroup = GUIScope.WidgetGroup(plotRect);
         plotRect = plotRect.AtZero();
 
-        var rowHeight = Text.LineHeightOf(GameFont.Tiny);
         var legendRect = new Rect(Vector2.zero, new(plotRect.width, rowHeight));
         if (DrawInlineLegend)
         {
@@ -193,25 +224,24 @@ public class GraphRenderer(GraphSeries[] series)
         var shownTargetData =
             targetData != null
                 ? targetData.Where((_, i) => visibleSeries[i].shown).ToArray()
-                : new int[shownData.Length][];
+                : new T[shownData.Length][];
 
         if (shownData.Length == 0)
         {
             return;
         }
 
-        var max = DrawTargetLine
-            ? Utils.CeilToPrecision(
-                shownData.Concat(shownTargetData.OfType<int[]>()).Max(s => s.Max())
-            )
-            : Utils.CeilToPrecision(shownData.Max(s => s.Max()));
+        var (min, max) = FindRange(
+            DrawTargetLine ? shownData.Concat(shownTargetData.OfType<T[]>()) : shownData
+        );
+        var scale = GraphScale.For(ShowNegativeValues ? min : 0f, max, Breaks, wholeNumbers);
 
         var plotWidth = plotRect.width;
         var plotHeight = plotRect.height;
         var widthUnit = ComputeWidthUnit(plotWidth, entries);
-        var heightUnit = plotHeight / Math.Max(max, 2);
-        var breakInterval = (float)Math.Max(max, 2) / (Breaks + 1);
-        var breakUnit = heightUnit * breakInterval;
+        var heightUnit = plotHeight / (scale.Top - scale.Bottom);
+        var breakUnit = heightUnit * scale.Interval;
+        var mapping = new GraphMapping(plotHeight, widthUnit, heightUnit, scale.Bottom);
 
         // Drawing the lines takes most of the graph's time, and they only show on repaint.
         if (Event.current.type == EventType.Repaint)
@@ -219,7 +249,7 @@ public class GraphRenderer(GraphSeries[] series)
             _plotLines.Clear();
             for (var i = 0; i < shownData.Length; i++)
             {
-                AddDataLines(shownSeries[i], shownData[i], plotRect, widthUnit, heightUnit);
+                AddDataLines(shownSeries[i], shownData[i], mapping);
             }
             if (_plotLines.Count > 0)
             {
@@ -231,14 +261,22 @@ public class GraphRenderer(GraphSeries[] series)
                 var seriesTargetData = shownTargetData[i];
                 if (DrawTargetLine && seriesTargetData != null)
                 {
-                    PlotTarget(shownSeries[i], seriesTargetData, plotRect, widthUnit, heightUnit);
+                    PlotTarget(shownSeries[i], seriesTargetData, mapping);
                 }
             }
         }
 
         if (Interactive && Mouse.IsOver(plotRect))
         {
-            DoMouseOver(plotRect, shownSeries, shownData, shownTargetData, widthUnit, heightUnit);
+            DoMouseOver(
+                plotRect,
+                Event.current.mousePosition,
+                shownSeries,
+                shownData,
+                shownTargetData,
+                mapping,
+                scale.Decimals
+            );
         }
 
         plotGroup.Dispose();
@@ -246,13 +284,29 @@ public class GraphRenderer(GraphSeries[] series)
 
         using var axisGroup = GUIScope.WidgetGroup(rect);
 
+        if (XAxisLabelFormatter != null && Event.current.type == EventType.Repaint)
+        {
+            var axisPosition = new Vector2(
+                yAxisLabelsMaxWidth + (2 * Spacing),
+                plotRect.height + legendRect.yMax + Spacing
+            );
+            DrawXAxis(
+                axisPosition,
+                plotWidth,
+                xAxisLabelHeight,
+                entries,
+                widthUnit,
+                XAxisLabelFormatter
+            );
+        }
+
         using (GUIScope.Multiple(textAnchor: TextAnchor.MiddleRight, gameFont: GameFont.Tiny))
         {
             // draw ticks + labels
             var labelMaxWidth = 0f;
             for (var i = 0; i <= Breaks + 1; i++)
             {
-                var label = Utils.FormatCount(i * breakInterval, YAxisUnitLabel);
+                var label = FormatValue(scale.ValueAtTick(i), YAxisUnitLabel, scale.Decimals);
                 labelMaxWidth = Math.Max(labelMaxWidth, Text.CalcSize(label).x);
                 if (i != 0)
                 {
@@ -291,14 +345,130 @@ public class GraphRenderer(GraphSeries[] series)
         }
     }
 
-    /// <summary>Adds the visible lines of a series to <see cref="_plotLines"/>.</summary>
-    private static void AddDataLines(
-        GraphSeries series,
-        int[] data,
-        Rect canvas,
+    /// <summary>
+    /// Draws the ticks and labels of the x axis. <paramref name="position"/> is the bottom left
+    /// corner of the plot.
+    /// </summary>
+    private static void DrawXAxis(
+        Vector2 position,
+        float plotWidth,
+        float labelHeight,
+        int entries,
         float widthUnit,
-        float heightUnit
+        Func<int, string> formatter
     )
+    {
+        using var _ = GUIScope.Multiple(
+            textAnchor: TextAnchor.UpperCenter,
+            gameFont: GameFont.Tiny
+        );
+
+        var step = ComputeXLabelStep(entries, widthUnit, plotWidth, LabelWidth);
+        for (var i = 0; i < entries; i += step)
+        {
+            var x = widthUnit * i;
+            // The last tick would otherwise be just outside the plot.
+            Widgets.DrawLineVertical(position.x + Math.Min(x, plotWidth - 1f), position.y, Spacing);
+
+            var width = LabelWidth(i);
+            var labelRect = new Rect(
+                position.x + XLabelStart(x, width, plotWidth),
+                position.y + Spacing,
+                width,
+                labelHeight
+            );
+            Widgets.Label(labelRect, formatter(i));
+        }
+
+        float LabelWidth(int index)
+        {
+            return Mathf.Ceil(Text.CalcSize(formatter(index)).x);
+        }
+    }
+
+    /// <summary>
+    /// The smallest of 1, 2, 5, 10, 20, 50, ... that keeps the labels of every such entry from
+    /// overlapping.
+    /// </summary>
+    internal static int ComputeXLabelStep(
+        int entries,
+        float widthUnit,
+        float plotWidth,
+        Func<int, float> labelWidth
+    )
+    {
+        for (var magnitude = 1; ; magnitude *= 10)
+        {
+            foreach (var factor in _xLabelStepFactors)
+            {
+                var step = magnitude * factor;
+                if (step >= entries || LabelsFit(step))
+                {
+                    return step;
+                }
+            }
+        }
+
+        bool LabelsFit(int step)
+        {
+            // Not even empty labels fit; this avoids measuring the labels of every entry.
+            if (step * widthUnit < Spacing)
+            {
+                return false;
+            }
+
+            var previousEnd = float.NegativeInfinity;
+            for (var i = 0; i < entries; i += step)
+            {
+                var width = labelWidth(i);
+                var start = XLabelStart(widthUnit * i, width, plotWidth);
+                if (start < previousEnd + Spacing)
+                {
+                    return false;
+                }
+                previousEnd = start + width;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>Where a label starts that is centered on x, but kept within the plot.</summary>
+    internal static float XLabelStart(float x, float labelWidth, float plotWidth) =>
+        Mathf.Clamp(x - (labelWidth / 2f), 0f, Math.Max(plotWidth - labelWidth, 0f));
+
+    private static string FormatValue(float value, string unitLabel, int decimals) =>
+        Utils.FormatCount(value, unitLabel, decimals, threshold: 1000, unitSuffixes: null);
+
+    private static float ToFloat<T>(T value)
+        where T : struct, IConvertible =>
+        value.ToSingle(System.Globalization.CultureInfo.InvariantCulture);
+
+    private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
+    /// <summary>The lowest and highest finite value, or zeros if there is none.</summary>
+    internal static (float Min, float Max) FindRange<T>(IEnumerable<T[]> data)
+        where T : struct, IConvertible
+    {
+        var min = float.PositiveInfinity;
+        var max = float.NegativeInfinity;
+        foreach (var values in data)
+        {
+            foreach (var entry in values)
+            {
+                var value = ToFloat(entry);
+                if (IsFinite(value))
+                {
+                    min = Math.Min(min, value);
+                    max = Math.Max(max, value);
+                }
+            }
+        }
+        return min <= max ? (min, max) : (0f, 0f);
+    }
+
+    /// <summary>Adds the visible lines of a series to <see cref="_plotLines"/>.</summary>
+    private static void AddDataLines<T>(GraphSeries series, T[] data, GraphMapping mapping)
+        where T : struct, IConvertible
     {
         if (data.Length < 2)
         {
@@ -323,16 +493,18 @@ public class GraphRenderer(GraphSeries[] series)
 
         Vector2 PointAt(int index)
         {
-            return new(
-                Mathf.Round(widthUnit * index),
-                Mathf.Round(canvas.height - (heightUnit * data[index]))
-            );
+            return new(Mathf.Round(mapping.X(index)), Mathf.Round(mapping.Y(ToFloat(data[index]))));
         }
 
         void AddIfVisible(Vector2 from, Vector2 to)
         {
+            if (!IsFinite(from.y) || !IsFinite(to.y))
+            {
+                return;
+            }
+
             var isAbove = Math.Max(from.y, to.y) < -PlotLineMargin;
-            var isBelow = Math.Min(from.y, to.y) > canvas.height + PlotLineMargin;
+            var isBelow = Math.Min(from.y, to.y) > mapping.PlotHeight + PlotLineMargin;
             if (!isAbove && !isBelow)
             {
                 _plotLines.Add((from, to, color));
@@ -369,60 +541,52 @@ public class GraphRenderer(GraphSeries[] series)
         GL.End();
     }
 
-    private static void PlotTarget(
-        GraphSeries series,
-        int[] targetData,
-        Rect canvas,
-        float widthUnit,
-        float heightUnit
-    )
+    private static void PlotTarget<T>(GraphSeries series, T[] targetData, GraphMapping mapping)
+        where T : struct, IConvertible
     {
-        int? currentValue = null;
+        float? currentValue = null;
         int? currentValueStartIndex = null;
         if (targetData.Length > 1)
         {
             for (var i = 0; i < targetData.Length; i++) // line segments, so up till n-1
             {
+                var value = ToFloat(targetData[i]);
                 if (currentValue == null)
                 {
-                    currentValue = targetData[i];
+                    currentValue = value;
                     currentValueStartIndex = i;
                     continue;
                 }
-                else if (currentValue != targetData[i] || i == targetData.Length - 1)
+                else if (currentValue != value || i == targetData.Length - 1)
                 {
-                    var start = new Vector2(
-                        widthUnit * currentValueStartIndex!.Value,
-                        canvas.height - (heightUnit * currentValue!.Value)
-                    );
-                    var end = new Vector2(
-                        (widthUnit * i) - 1,
-                        canvas.height - (heightUnit * currentValue!.Value)
-                    );
+                    if (IsFinite(currentValue.Value))
+                    {
+                        var y = mapping.Y(currentValue.Value);
+                        var start = new Vector2(mapping.X(currentValueStartIndex!.Value), y);
+                        var end = new Vector2(mapping.X(i) - 1, y);
 
-                    IlyvionWidgets.DrawDashedLine(start, end, 10f, series.MutedColor, 1.5f);
+                        IlyvionWidgets.DrawDashedLine(start, end, 10f, series.MutedColor, 1.5f);
+                    }
 
-                    currentValue = targetData[i];
+                    currentValue = value;
                     currentValueStartIndex = i;
                 }
             }
         }
     }
 
-    private void DoMouseOver(
+    internal void DoMouseOver<T>(
         Rect plot,
+        Vector2 mousePosition,
         GraphSeries[] shownSeries,
-        int[][] shownData,
-        int[]?[] shownTargetData,
-        float widthUnit,
-        float heightUnit
+        T[][] shownData,
+        T[]?[] shownTargetData,
+        GraphMapping mapping,
+        int decimals
     )
+        where T : struct, IConvertible
     {
-        var mousePosition = Event.current.mousePosition;
-        var unitPosition = new Vector2(
-            mousePosition.x / widthUnit,
-            (plot.height - mousePosition.y) / heightUnit
-        );
+        var unitPosition = mapping.ToUnits(mousePosition);
 
         var unitXPosition = (int)Mathf.Round(unitPosition.x);
 
@@ -442,10 +606,12 @@ public class GraphRenderer(GraphSeries[] series)
 
         if (unitXPosition < closestData.Length)
         {
-            var valueAt = useValue ? closestData[unitXPosition] : closestTargetData![unitXPosition];
+            var valueAt = ToFloat(
+                useValue ? closestData[unitXPosition] : closestTargetData![unitXPosition]
+            );
             var realpos = new Vector2(
-                unitXPosition * widthUnit,
-                plot.height - (Math.Max(0, valueAt) * heightUnit)
+                mapping.X(unitXPosition),
+                mapping.Y(Math.Max(mapping.Bottom, valueAt))
             );
             var mouseOverIndicatorWidth = MouseOverIndicatorTexture.width;
             var mouseOverIndicatorHeight = MouseOverIndicatorTexture.height;
@@ -488,25 +654,26 @@ public class GraphRenderer(GraphSeries[] series)
                 }
 
                 var tippos = realpos + new Vector2(Spacing, Spacing);
-                var tip = useValue
+                var formattedValue = FormatValue(
+                    valueAt,
+                    closestSeries.UnitLabel.NullOrEmpty()
+                        ? YAxisUnitLabel
+                        : closestSeries.UnitLabel,
+                    decimals
+                );
+                string tip = useValue
                     ? "ilyvion.Laboratory.Graph.ValueTooltip".Translate(
                         closestSeries.Label,
-                        Utils.FormatCount(
-                            closestData[unitXPosition],
-                            closestSeries.UnitLabel.NullOrEmpty()
-                                ? YAxisUnitLabel
-                                : closestSeries.UnitLabel
-                        )
+                        formattedValue
                     )
                     : "ilyvion.Laboratory.Graph.TargetTooltip".Translate(
                         closestSeries.Label,
-                        Utils.FormatCount(
-                            closestTargetData![unitXPosition],
-                            closestSeries.UnitLabel.NullOrEmpty()
-                                ? YAxisUnitLabel
-                                : closestSeries.UnitLabel
-                        )
+                        formattedValue
                     );
+                if (XAxisLabelFormatter != null)
+                {
+                    tip = $"{XAxisLabelFormatter(unitXPosition)}\n{tip}";
+                }
                 var tipsize = Text.CalcSize(tip);
                 bool up = false,
                     left = false;
@@ -547,7 +714,8 @@ public class GraphRenderer(GraphSeries[] series)
         }
     }
 
-    internal static void ValidateTargetDataLength(int[][] data, int[]?[]? targetData)
+    internal static void ValidateTargetDataLength<T>(T[][] data, T[]?[]? targetData)
+        where T : struct
     {
         if (targetData != null && targetData.Length != data.Length)
         {
@@ -561,23 +729,24 @@ public class GraphRenderer(GraphSeries[] series)
         plotWidth / Math.Max(entries - 1, 1);
 
     /// <summary>Finds the shown series/target line closest to (unitXPosition, unitYPosition).</summary>
-    internal static (int SeriesIndex, bool IsTarget) FindClosestSeries(
-        int[][] shownData,
-        int[]?[] shownTargetData,
+    internal static (int SeriesIndex, bool IsTarget) FindClosestSeries<T>(
+        T[][] shownData,
+        T[]?[] shownTargetData,
         int unitXPosition,
         float unitYPosition,
         bool drawTargetLine
     )
+        where T : struct, IConvertible
     {
         var minSeriesIndex = 0;
         var minIsTarget = false;
-        float min = int.MaxValue;
+        var min = float.PositiveInfinity;
         for (var i = shownData.Length - 1; i >= 0; i--)
         {
             var data = shownData[i];
             if (unitXPosition < data.Length)
             {
-                var distance = Math.Abs(data[unitXPosition] - unitYPosition);
+                var distance = Math.Abs(ToFloat(data[unitXPosition]) - unitYPosition);
                 if (distance < min)
                 {
                     minSeriesIndex = i;
@@ -591,7 +760,7 @@ public class GraphRenderer(GraphSeries[] series)
                 var target = shownTargetData[i];
                 if (target != null && unitXPosition < target.Length)
                 {
-                    var distance = Math.Abs(target[unitXPosition] - unitYPosition);
+                    var distance = Math.Abs(ToFloat(target[unitXPosition]) - unitYPosition);
                     if (distance < min)
                     {
                         minSeriesIndex = i;
@@ -682,6 +851,25 @@ internal class GraphTest_Dialog : Window
         DrawTargetLine = true,
     };
 
+    private readonly GraphRenderer _xAxisGraphRenderer = new([
+        new() { Label = "Series 1", Color = ColorLibrary.BrickRed },
+        new() { Label = "Series 2", Color = ColorLibrary.Mustard },
+    ])
+    {
+        ShowNegativeValues = true,
+        XAxisLabelFormatter = i => $"Day {i + 1}",
+    };
+    private readonly float[][] _xAxisData =
+    [
+        [.. Enumerable.Range(0, 60).Select(i => 0.4f * Mathf.Sin(i / 6f))],
+        [.. Enumerable.Range(0, 60).Select(i => 0.2f * Mathf.Cos(i / 9f))],
+    ];
+    private readonly float[]?[] _xAxisTargetData =
+    [
+        [.. Enumerable.Repeat(-0.25f, 60)],
+        null,
+    ];
+
     public override Vector2 InitialSize => new(1024, 768);
 
     private int _currentTab;
@@ -758,6 +946,14 @@ internal class GraphTest_Dialog : Window
                 },
                 _currentTab == 3
             ),
+            new(
+                "X axis (w/negative floats)",
+                () =>
+                {
+                    _currentTab = 4;
+                },
+                _currentTab == 4
+            ),
         };
         Widgets.DrawMenuSection(inRect);
         _ = TabDrawer.DrawTabs(inRect, tabs);
@@ -806,6 +1002,10 @@ internal class GraphTest_Dialog : Window
                 );
                 break;
 
+            case 4:
+                _xAxisGraphRenderer.DrawGraph(inRect, _xAxisData, _xAxisTargetData);
+                break;
+
             default:
                 break;
         }
@@ -825,6 +1025,7 @@ internal class GraphTest_Dialog : Window
         setValue(_singleGraphRenderer, value);
         setValue(_multipleGraphRenderer, value);
         setValue(_multipleWithHiddenGraphRenderer, value);
+        setValue(_xAxisGraphRenderer, value);
     }
 }
 
