@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-24
+
 ### Added
 
 - ScribeMissingUtility helps load saved data that refers to things from a mod that is no longer active, without errors. LookLoadedDefs saves and loads a set or list of defs, leaving out the ones that are no longer loaded and telling you their names. LookValuesByDef does the same for a dictionary with defs as keys and simple values, and LookDefOrMissingName for a single def, which loads as null if it is no longer loaded. RemoveEntriesOfUnknownClass does the same for the entries of a deep-saved list whose class is no longer loaded, and RemoveEntriesOfMissingDef for those whose def is no longer loaded. IsMissingDef, HasMissingDef and IsOfUnknownClass check whether saved XML refers to a def or class that is not loaded.
@@ -418,7 +420,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First implementation of the library.
 
-[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.32.0..v0.33.0
 [0.32.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.31.1..v0.32.0
 [0.31.1]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.31.0..v0.31.1
 [0.31.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.30.1..v0.31.0
