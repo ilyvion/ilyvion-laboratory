@@ -52,15 +52,22 @@ public static class Utils
         unitSuffixes ??= ["", "k", "M", "G"];
 
         var i = 0;
-        while (Math.Abs(value) >= threshold && i < unitSuffixes.Length - 1)
+        var shownDecimals = decimals;
+        var shownValue = RoundToDecimals(value, shownDecimals);
+        while (Math.Abs(shownValue) >= threshold && i < unitSuffixes.Length - 1)
         {
             value /= threshold;
             i++;
+            shownDecimals = 1;
+            shownValue = RoundToDecimals(value, shownDecimals);
         }
 
         // The suffixes stay out of the format string, where characters such as '%' have a meaning.
-        var decimalDigits = new string('#', i == 0 ? decimals : 1);
-        var number = value.ToString($"0.{decimalDigits}", CultureInfo.CurrentCulture);
+        var decimalDigits = new string('#', shownDecimals);
+        var number = shownValue.ToString($"0.{decimalDigits}", CultureInfo.CurrentCulture);
         return $"{number} {unitSuffixes[i]}{suffix}";
     }
+
+    private static float RoundToDecimals(float value, int decimals) =>
+        (float)Math.Round(value, decimals, MidpointRounding.AwayFromZero);
 }

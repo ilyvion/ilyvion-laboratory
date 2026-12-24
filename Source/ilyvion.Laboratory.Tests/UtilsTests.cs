@@ -101,4 +101,34 @@ internal sealed class UtilsTests
     [TestCase(1_000_000f, ExpectedResult = "1 Ms")]
     public static string FormatCountShortensValuesFromTheThreshold(float value) =>
         Utils.FormatCount(value, "s");
+
+    // The unit prefix was chosen before rounding, so these were shown as '1000 s' and '1000 ks'.
+    [TestCase(999.96f, ExpectedResult = "1 ks")]
+    [TestCase(-999.96f, ExpectedResult = "-1 ks")]
+    [TestCase(999_999f, ExpectedResult = "1 Ms")]
+    [TestCase(-999_999f, ExpectedResult = "-1 Ms")]
+    [TestCase(999.94f, ExpectedResult = "999.9 s")]
+    [TestCase(999_940f, ExpectedResult = "999.9 ks")]
+    public static string FormatCountShortensValuesThatRoundToTheThreshold(float value) =>
+        Utils.FormatCount(value, "s");
+
+    [TestCase(999.6f, 0, ExpectedResult = "1 ks")]
+    [TestCase(999.4f, 0, ExpectedResult = "999 s")]
+    [TestCase(999.96f, 2, ExpectedResult = "999.96 s")]
+    [TestCase(999.996f, 2, ExpectedResult = "1 ks")]
+    [TestCase(999_960f, 2, ExpectedResult = "1 Ms")]
+    [TestCase(0.00012f, 10, ExpectedResult = "0.00012 s")]
+    public static string FormatCountRoundsToTheShownDecimalsBeforeShortening(
+        float value,
+        int decimals
+    ) => Utils.FormatCount(value, "s", decimals, threshold: 1000, unitSuffixes: null);
+
+    // Rounding before dividing as well would turn 1.94996 into 1.95, and then into 2.
+    [Test]
+    public static void FormatCountRoundsOnlyOnce()
+    {
+        var result = Utils.FormatCount(1949.96f, "s");
+
+        Expect.AreEqual("1.9 ks", result);
+    }
 }

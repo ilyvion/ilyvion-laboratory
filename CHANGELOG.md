@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The check for outdated mods treats a version such as 1.2 as the same as 1.2.0. A mod with version 1.2 was reported as too old for a mod that requires 1.2.0 before.
 - A custom ParentName (one starting with '::', such as the XPathParent handler) can now select a parent Def that has neither a Name nor a ParentName of its own. The Def using it no longer fails with a 'Cyclic inheritance hierarchy detected' error.
 - A custom ParentName whose handler type is missing or broken logs its error once, not once for every Def that uses it.
+- FormatCount and GraphRenderer show values that round up to 1000 with the next unit prefix, such as 1 M for 999999. It was shown as 1000 k before.
 
 ## [0.33.0] - 2026-12-24
 
