@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CustomFontManager works on RimWorld 1.3 and 1.4 too, so mods can use custom fonts on every supported version.
 - The mod settings have tooltips, and their buttons confirm what they did with a message.
 - The mod settings have a button to hide updates from before today in the update notifications, which undoes 'Show all old updates', and one to go back to the default for whether update notifications are shown.
+- The mod's page in the in-game mod list now links to its GitHub repository, where you can find releases and report issues.
 
 ### Fixed
 
