@@ -12,7 +12,7 @@ internal sealed class XPathParentTests
 {
     private const string LogPrefix = "[ilyvion's Laboratory]";
 
-    private static List<XmlNode> CreateDefs(string innerXml)
+    internal static List<XmlNode> CreateDefs(string innerXml)
     {
         var document = new XmlDocument();
         var defs = document.CreateElement("Defs");

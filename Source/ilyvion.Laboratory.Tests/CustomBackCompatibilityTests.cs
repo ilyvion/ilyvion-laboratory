@@ -113,6 +113,49 @@ internal sealed class CustomBackCompatibilityTests : IDisposable
         Expect.That(() => CustomBackCompatibility.CustomReplacements.SequenceEqual(replacements));
     }
 
+    private static Type GetBackCompatibleType(Type baseType, string className) =>
+        BackCompatibility.GetBackCompatibleType(
+            baseType,
+            className,
+            new XmlDocument().CreateElement("thing")
+        );
+
+    [Test]
+    public static void LookupsUseTheReplacementOfTheBaseType()
+    {
+        CustomBackCompatibility.RegisterBaseTypeReplacement(typeof(OldType), typeof(NewType));
+
+        Expect.AreEqual(
+            typeof(NewType),
+            GetBackCompatibleType(typeof(OldType), "SomeMod.RemovedClass")
+        );
+        // Another base type is looked up as usual.
+        Expect.AreEqual(typeof(Thing), GetBackCompatibleType(typeof(object), "Verse.Thing"));
+    }
+
+    [Test]
+    public static void LookupsUseTheReplacementOfTheClassName()
+    {
+        const string className = "SomeMod.RemovedClass";
+        CustomBackCompatibility.RegisterProvidedClassNameReplacement(className, typeof(NewType));
+
+        Expect.AreEqual(typeof(NewType), GetBackCompatibleType(typeof(OldType), className));
+        // Another class name is looked up as usual.
+        Expect.AreEqual(typeof(Thing), GetBackCompatibleType(typeof(OldType), "Verse.Thing"));
+    }
+
+    [Test]
+    public static void ABaseTypeReplacementWinsOverAClassNameOneAndBothOverACustomOne()
+    {
+        const string className = "SomeMod.RemovedClass";
+        CustomBackCompatibility.RegisterCustomReplacement((_, _, _) => typeof(OldType));
+        CustomBackCompatibility.RegisterProvidedClassNameReplacement(className, typeof(NewerType));
+        CustomBackCompatibility.RegisterBaseTypeReplacement(typeof(OldType), typeof(NewType));
+
+        Expect.AreEqual(typeof(NewType), GetBackCompatibleType(typeof(OldType), className));
+        Expect.AreEqual(typeof(NewerType), GetBackCompatibleType(typeof(object), className));
+    }
+
     // A throwing replacement used to abort the lookup for every mod's types.
     [Test]
     [ErrorsAllowed(ReplacementFailed)]
