@@ -1,5 +1,6 @@
 using System.Reflection.Emit;
 using System.Xml;
+using ilyvion.Laboratory;
 using Logger = ilyvion.Laboratory.Logger;
 
 namespace ilyvion.LaboratoryMod;
@@ -51,7 +52,7 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
                 Logger.LogError(
                     "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: assignment of Scribe.mode not found."
                 );
-                return codeMatcher.Instructions();
+                return FailedReversePatch.Body(nameof(CustomStreamScribeSaver));
             }
             _ = codeMatcher.Advance(1);
             if (!codeMatcher.IsValid || codeMatcher.Instruction.opcode != OpCodes.Ldarg_1)
@@ -59,7 +60,7 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
                 Logger.LogError(
                     "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: instantiation of FileStream not found [ldarg.1]."
                 );
-                return codeMatcher.Instructions();
+                return FailedReversePatch.Body(nameof(CustomStreamScribeSaver));
             }
             var fileStreamCreateStartPos = codeMatcher.Pos;
 
@@ -74,7 +75,7 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
                 Logger.LogError(
                     "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: instantiation of FileStream not found [stfld]."
                 );
-                return codeMatcher.Instructions();
+                return FailedReversePatch.Body(nameof(CustomStreamScribeSaver));
             }
             _ = codeMatcher.Advance(-1);
             var fileStreamCreateEndPos = codeMatcher.Pos;
@@ -103,7 +104,7 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
                 Logger.LogError(
                     "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: setting XmlWriterSettings fields not found [ldloc.1]."
                 );
-                return codeMatcher.Instructions();
+                return FailedReversePatch.Body(nameof(CustomStreamScribeSaver));
             }
             var setXmlWriterSetIndentStartPos = codeMatcher.Pos;
             _ = codeMatcher.CreateLabel(out var xmlWriterSetIndentLabel);
@@ -118,7 +119,7 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
                 Logger.LogError(
                     "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: setting XmlWriterSettings fields not found [callvirt]."
                 );
-                return codeMatcher.Instructions();
+                return FailedReversePatch.Body(nameof(CustomStreamScribeSaver));
             }
             _ = codeMatcher.Advance(1);
             _ = codeMatcher.CreateLabel(out var xmlWriterIndentCharsLabel);
@@ -143,7 +144,7 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
                 Logger.LogError(
                     "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: storing of Exception not found [stloc.2]."
                 );
-                return codeMatcher.Instructions();
+                return FailedReversePatch.Body(nameof(CustomStreamScribeSaver));
             }
 
             _ = codeMatcher.Advance(1);
@@ -155,7 +156,7 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
                 Logger.LogError(
                     "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: accessing this not found after storing Exception [ldarg.0]."
                 );
-                return codeMatcher.Instructions();
+                return FailedReversePatch.Body(nameof(CustomStreamScribeSaver));
             }
             _ = codeMatcher.Advance(-1);
             var logErrorEndPosition = codeMatcher.Pos;

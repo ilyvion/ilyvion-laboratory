@@ -1,6 +1,7 @@
 // ScribeInitReversePatchTests.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
+using System.Reflection.Emit;
 using DevTools.Testing;
 using ilyvion.LaboratoryMod;
 
@@ -89,5 +90,129 @@ internal sealed class ScribeInitReversePatchTests
         ExpectMismatchErrorsName(
             typeof(Verse_ScribeSaver_InitSaving_Reverse),
             "ScribeSaver.InitSaving"
+        );
+
+    private static void UnmatchedInitLoading(ScribeLoader loader, string filePath)
+    {
+        _ = loader;
+        _ = filePath;
+    }
+
+    private static void UnmatchedInitSaving(
+        ScribeSaver saver,
+        string filePath,
+        string documentElementName,
+        bool useIndentation
+    )
+    {
+        _ = saver;
+        _ = filePath;
+        _ = documentElementName;
+        _ = useIndentation;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void InitLoadingStandIn(ScribeLoader loader, StreamReader reader) =>
+        throw new NotSupportedException($"Not patched: {loader}, {reader}");
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void InitSavingStandIn(
+        ScribeSaver saver,
+        Stream stream,
+        string documentElementName,
+        bool useIndentation
+    ) =>
+        throw new NotSupportedException(
+            $"Not patched: {saver}, {stream}, {documentElementName}, {useIndentation}"
+        );
+
+    private static void ReversePatch(string original, string standIn, Type patchType) =>
+        _ = Harmony.ReversePatch(
+            AccessTools.Method(typeof(ScribeInitReversePatchTests), original),
+            new HarmonyMethod(typeof(ScribeInitReversePatchTests), standIn),
+            TranspilerOf(patchType)
+        );
+
+    // Regression guard: after a mismatch, calling the reverse patch ran the game's own code with a
+    // stream where that code expects a file path.
+    [Test]
+    [ErrorsAllowed("Could not reverse patch ScribeLoader.InitLoading")]
+    public static void InitLoadingThrowsWhenItCouldNotBePatched()
+    {
+        ReversePatch(
+            nameof(UnmatchedInitLoading),
+            nameof(InitLoadingStandIn),
+            typeof(Verse_ScribeLoader_InitLoading_Reverse)
+        );
+
+        using var reader = new StreamReader(new MemoryStream());
+        var exception = Expect.Throws<InvalidOperationException>(() =>
+            InitLoadingStandIn(Scribe.loader, reader)
+        );
+        Expect.IsTrue(
+            exception?.Message.Contains(
+                nameof(CustomStreamReaderScribeLoader),
+                StringComparison.Ordinal
+            ) == true
+        );
+    }
+
+    [Test]
+    [ErrorsAllowed("Could not reverse patch ScribeSaver.InitSaving")]
+    public static void InitSavingThrowsWhenItCouldNotBePatched()
+    {
+        ReversePatch(
+            nameof(UnmatchedInitSaving),
+            nameof(InitSavingStandIn),
+            typeof(Verse_ScribeSaver_InitSaving_Reverse)
+        );
+
+        using var stream = new MemoryStream();
+        var exception = Expect.Throws<InvalidOperationException>(() =>
+            InitSavingStandIn(Scribe.saver, stream, "root", true)
+        );
+        Expect.IsTrue(
+            exception?.Message.Contains(nameof(CustomStreamScribeSaver), StringComparison.Ordinal)
+                == true
+        );
+    }
+
+    // Cuts the game's method off right after it stores the caught exception, so that the
+    // transpiler only finds the mismatch after having modified the instructions.
+    private static void ExpectOnlyThrowsOnLateMismatch(
+        Type patchType,
+        MethodBase original,
+        OpCode storeException
+    )
+    {
+        var instructions = PatchProcessor.GetOriginalInstructions(original, out var generator);
+        var storeIndex = instructions.FindLastIndex(i => i.opcode == storeException);
+        Expect.GreaterThan(storeIndex, 0);
+
+        var result =
+            TranspilerOf(patchType)
+                .Invoke(null, [instructions.Take(storeIndex + 1).ToList(), generator])
+            as IEnumerable<CodeInstruction>;
+
+        OpCode[] expected = [OpCodes.Ldstr, OpCodes.Newobj, OpCodes.Throw];
+        Expect.IsTrue(result?.Select(i => i.opcode).SequenceEqual(expected) == true);
+    }
+
+    [Test]
+    [ErrorsAllowed("accessing this not found after storing Exception")]
+    public static void InitLoadingDiscardsPartialPatchOnLateMismatch() =>
+        ExpectOnlyThrowsOnLateMismatch(
+            typeof(Verse_ScribeLoader_InitLoading_Reverse),
+            AccessTools.Method(typeof(ScribeLoader), nameof(ScribeLoader.InitLoading)),
+            OpCodes.Stloc_3
+        );
+
+    [Test]
+    [ErrorsAllowed("accessing this not found after storing Exception")]
+    public static void InitSavingDiscardsPartialPatchOnLateMismatch() =>
+        ExpectOnlyThrowsOnLateMismatch(
+            typeof(Verse_ScribeSaver_InitSaving_Reverse),
+            AccessTools.Method(typeof(ScribeSaver), nameof(ScribeSaver.InitSaving)),
+            OpCodes.Stloc_2
         );
 }

@@ -1,4 +1,5 @@
 using System.Reflection.Emit;
+using ilyvion.Laboratory;
 using Logger = ilyvion.Laboratory.Logger;
 
 namespace ilyvion.LaboratoryMod;
@@ -40,7 +41,7 @@ internal static class Verse_ScribeLoader_InitLoading_Reverse
                 Logger.LogError(
                     "Could not reverse patch ScribeLoader.InitLoading, IL does not match expectations: instantiation of StreamReader not found [newobj]."
                 );
-                return codeMatcher.Instructions();
+                return FailedReversePatch.Body(nameof(CustomStreamReaderScribeLoader));
             }
             _ = codeMatcher.Advance(-1);
             if (!codeMatcher.IsValid || codeMatcher.Instruction.opcode != OpCodes.Ldarg_1)
@@ -48,7 +49,7 @@ internal static class Verse_ScribeLoader_InitLoading_Reverse
                 Logger.LogError(
                     "Could not reverse patch ScribeLoader.InitLoading, IL does not match expectations: instantiation of StreamReader not found [ldarg.1]."
                 );
-                return codeMatcher.Instructions();
+                return FailedReversePatch.Body(nameof(CustomStreamReaderScribeLoader));
             }
             var streamReaderInstantiationStartPosition = codeMatcher.Pos;
             var startBlocks = codeMatcher.Instruction.ExtractBlocks();
@@ -59,7 +60,7 @@ internal static class Verse_ScribeLoader_InitLoading_Reverse
                 Logger.LogError(
                     "Could not reverse patch ScribeLoader.InitLoading, IL does not match expectations: instantiation of StreamReader not found [stloc.0]."
                 );
-                return codeMatcher.Instructions();
+                return FailedReversePatch.Body(nameof(CustomStreamReaderScribeLoader));
             }
             var streamReaderInstantiationEndPosition = codeMatcher.Pos;
 
@@ -85,7 +86,7 @@ internal static class Verse_ScribeLoader_InitLoading_Reverse
                 Logger.LogError(
                     "Could not reverse patch ScribeLoader.InitLoading, IL does not match expectations: storing of Exception not found [stloc.3]."
                 );
-                return codeMatcher.Instructions();
+                return FailedReversePatch.Body(nameof(CustomStreamReaderScribeLoader));
             }
 
             _ = codeMatcher.Advance(1);
@@ -97,7 +98,7 @@ internal static class Verse_ScribeLoader_InitLoading_Reverse
                 Logger.LogError(
                     "Could not reverse patch ScribeLoader.InitLoading, IL does not match expectations: accessing this not found after storing Exception [ldarg.0]."
                 );
-                return codeMatcher.Instructions();
+                return FailedReversePatch.Body(nameof(CustomStreamReaderScribeLoader));
             }
             _ = codeMatcher.Advance(-1);
             var logErrorEndPosition = codeMatcher.Pos;

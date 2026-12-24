@@ -8,6 +8,9 @@ public static class CustomStreamScribeSaver
     /// Lets you do the equivalent of Scribe.saver.InitSaving() but with a custom
     /// Stream as the target instead of a file path.
     /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The game's code does not have the expected form, so it could not be adapted.
+    /// </exception>
     public static void InitSaving(
         Stream saveStream,
         string documentElementName,
