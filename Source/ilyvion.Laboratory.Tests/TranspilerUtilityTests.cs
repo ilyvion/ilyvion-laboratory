@@ -251,6 +251,155 @@ internal sealed class TranspilerUtilityTests
         Expect.AreEqual("ldarg.0 not found.", caught!.Detail);
     }
 
+    private static CodeMatcher MatcherWithTwoSequences() =>
+        new([
+            new CodeInstruction(OpCodes.Nop),
+            new CodeInstruction(OpCodes.Ldarg_0),
+            new CodeInstruction(OpCodes.Pop),
+            new CodeInstruction(OpCodes.Nop),
+            new CodeInstruction(OpCodes.Ldarg_0),
+            new CodeInstruction(OpCodes.Pop),
+            new CodeInstruction(OpCodes.Ret),
+        ]);
+
+    private static CodeMatch[] SequenceMatches() =>
+        [new CodeMatch(OpCodes.Ldarg_0), new CodeMatch(OpCodes.Pop)];
+
+    // In MatcherWithTwoSequences, both instructions occur, but never in this order.
+    private static CodeMatch[] AbsentSequenceMatches() =>
+        [new CodeMatch(OpCodes.Pop), new CodeMatch(OpCodes.Ldarg_0)];
+
+    private static void ExpectMismatch(string detail, Action action)
+    {
+        TranspilerMismatchException? caught = null;
+        try
+        {
+            action();
+        }
+        catch (TranspilerMismatchException e)
+        {
+            caught = e;
+        }
+
+        Expect.IsNotNull(caught);
+        Expect.AreEqual(detail, caught!.Detail);
+    }
+
+    [Test]
+    public static void ExpectMatchForwardMovesToStartOrEndOfNextSequence()
+    {
+        var start = MatcherWithTwoSequences();
+        var end = MatcherWithTwoSequences();
+
+        Expect.IsTrue(
+            ReferenceEquals(start, start.ExpectMatchStartForward("sequence", SequenceMatches()))
+        );
+        Expect.IsTrue(
+            ReferenceEquals(end, end.ExpectMatchEndForward("sequence", SequenceMatches()))
+        );
+
+        Expect.AreEqual(1, start.Pos);
+        Expect.AreEqual(2, end.Pos);
+    }
+
+    [Test]
+    public static void ExpectMatchBackwardsMovesToStartOrEndOfPreviousSequence()
+    {
+        var start = MatcherWithTwoSequences().End();
+        var end = MatcherWithTwoSequences().End();
+
+        Expect.IsTrue(
+            ReferenceEquals(start, start.ExpectMatchStartBackwards("sequence", SequenceMatches()))
+        );
+        Expect.IsTrue(
+            ReferenceEquals(end, end.ExpectMatchEndBackwards("sequence", SequenceMatches()))
+        );
+
+        Expect.AreEqual(4, start.Pos);
+        Expect.AreEqual(5, end.Pos);
+    }
+
+    [Test]
+    public static void ExpectMatchThrowsWhenSequenceNotFound()
+    {
+        ExpectMismatch(
+            "start forward not found.",
+            () =>
+                MatcherWithTwoSequences()
+                    .ExpectMatchStartForward("start forward", AbsentSequenceMatches())
+        );
+        ExpectMismatch(
+            "end forward not found.",
+            () =>
+                MatcherWithTwoSequences()
+                    .ExpectMatchEndForward("end forward", AbsentSequenceMatches())
+        );
+        ExpectMismatch(
+            "start backwards not found.",
+            () =>
+                MatcherWithTwoSequences()
+                    .End()
+                    .ExpectMatchStartBackwards("start backwards", AbsentSequenceMatches())
+        );
+        ExpectMismatch(
+            "end backwards not found.",
+            () =>
+                MatcherWithTwoSequences()
+                    .End()
+                    .ExpectMatchEndBackwards("end backwards", AbsentSequenceMatches())
+        );
+    }
+
+    [Test]
+    public static void ExpectReturnsMatcherWhenValidAndThrowsWhenOutOfBounds()
+    {
+        var codeMatcher = MatcherWithTwoSequences().Start();
+
+        Expect.IsTrue(ReferenceEquals(codeMatcher, codeMatcher.Expect("first instruction")));
+        Expect.AreEqual(0, codeMatcher.Pos);
+
+        ExpectMismatch(
+            "next instruction not found.",
+            () => codeMatcher.End().Advance(1).Expect("next instruction")
+        );
+        ExpectMismatch(
+            "previous instruction not found.",
+            () => codeMatcher.Start().Advance(-1).Expect("previous instruction")
+        );
+    }
+
+    [Test]
+    public static void PatchOrOriginalLogsAndReturnsOriginalOnSequenceMismatch()
+    {
+        var logged = new List<string>();
+
+        var result = TranspilerUtility
+            .PatchOrOriginal(
+                [new CodeInstruction(OpCodes.Ldc_I4_1), new CodeInstruction(OpCodes.Ret)],
+                "patch Target",
+                logged.Add,
+                codeMatcher =>
+                {
+                    _ = codeMatcher.ExpectMatchStartForward(
+                        "ldc.i4.1; ret",
+                        new CodeMatch(OpCodes.Ldc_I4_1),
+                        new CodeMatch(OpCodes.Ret)
+                    );
+                    codeMatcher.Opcode = OpCodes.Ldc_I4_2;
+                    _ = codeMatcher.ExpectMatchEndForward("[pop]", new CodeMatch(OpCodes.Pop));
+                }
+            )
+            .ToList();
+
+        Expect.AreEqual(1, logged.Count);
+        Expect.AreEqual(
+            "Could not patch Target, IL does not match expectations: [pop] not found.",
+            logged[0]
+        );
+        Expect.AreEqual(2, result.Count);
+        Expect.AreEqual(OpCodes.Ldc_I4_1, result[0].opcode);
+    }
+
     private sealed class IteratorOwner
     {
         internal IEnumerable<int> Iterate(int count)
