@@ -11,3 +11,9 @@ Other mods compile against this library, and players update it independently of 
 - **Behavior:** keep the documented behavior of existing members, including defaults and exceptions thrown. Offer different behavior through a new member or an opt-in.
 
 If a change can't be made without breaking consumers, stop and ask the user.
+
+## Mark new public API with `[SinceVersion]`
+
+Every new public type and every new public member must have a `[SinceVersion(major, minor, build)]` attribute giving the version that adds it. Members of a type that is itself new are covered by the attribute on the type.
+
+The version is always the released version with its second number raised by one and the third set to 0: when the released version is 0.32.x, use `[SinceVersion(0, 33, 0)]`. The released version is `<VersionPrefix>` in `Directory.Build.props`.
