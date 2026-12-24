@@ -414,6 +414,72 @@ internal sealed class GraphRendererTests
         );
 
     [Test]
+    public static IEnumerator SeriesWithoutEntriesShowOnlyTheNoDataLabel() =>
+        RecordGraph(
+            new([new GraphSeries { Label = "First" }, new GraphSeries { Label = "Second" }])
+            {
+                NoDataLabel = "Nothing yet",
+                MaxEntries = 10,
+            },
+            (renderer, rect) =>
+            {
+                renderer.DrawTargetLine = true;
+                renderer.DrawInlineLegend = true;
+                renderer.DrawGraph(
+                    rect,
+                    [
+                        [],
+                        [],
+                    ],
+                    [
+                        [],
+                        null,
+                    ]
+                );
+            },
+            (_, _, labels) => Expect.AreEqual("Nothing yet", string.Join(",", labels))
+        );
+
+    [Test]
+    public static IEnumerator NoDataLabelIsNotShownWhenOnlySomeSeriesHaveNoEntries() =>
+        RecordGraph(
+            new([new GraphSeries { Label = "First" }, new GraphSeries { Label = "Second" }])
+            {
+                NoDataLabel = "Nothing yet",
+            },
+            (renderer, rect) =>
+                renderer.DrawGraph(
+                    rect,
+                    [
+                        [],
+                        [1, 5, 2],
+                    ],
+                    null
+                ),
+            (_, _, labels) => Expect.IsFalse(labels.Contains("Nothing yet"))
+        );
+
+    [Test]
+    public static IEnumerator NoDataLabelIsNotShownWhenThereIsATargetLineToDraw() =>
+        RecordGraph(
+            new([new GraphSeries { Label = "Series" }]) { NoDataLabel = "Nothing yet" },
+            (renderer, rect) =>
+            {
+                renderer.DrawTargetLine = true;
+                renderer.DrawGraph(
+                    rect,
+                    [
+                        [],
+                    ],
+                    [
+                        [4, 4, 4],
+                    ]
+                );
+            },
+            (_, _, labels) => Expect.IsFalse(labels.Contains("Nothing yet"))
+        );
+
+    [Test]
     public static IEnumerator XAxisLabelsAreOnlyDrawnWithAFormatter()
     {
         foreach (var formatter in new Func<int, string>?[] { null, i => $"Day {i}" })

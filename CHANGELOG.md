@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - FormatCount and GraphRenderer shorten values from exactly 1000, which is shown as 1 k.
 - The warning about outdated mods lists every mod that needs updating when one mod requires newer versions of several others. Only one of them was shown before.
 - If a game update changes the code that CustomStreamReaderScribeLoader or CustomStreamScribeSaver is based on, using them throws an error that says they are unavailable. They could crash the game or misbehave before.
+- GraphRenderer shows its 'No data' text when it has series but none of them have any entries yet. This caused constant errors before.
 
 ## [0.32.0] - 2026-12-22
 

@@ -99,12 +99,7 @@ public class GraphRenderer(GraphSeries[] series)
 
         if (data.Length == 0)
         {
-            Widgets.DrawRectFast(plotRect, BackgroundColour);
-            using var _m = GUIScope.Multiple(
-                textAnchor: TextAnchor.MiddleCenter,
-                color: Color.grey
-            );
-            Widgets.Label(rect, NoDataLabel);
+            DrawNoData(rect, plotRect);
             return;
         }
 
@@ -130,6 +125,15 @@ public class GraphRenderer(GraphSeries[] series)
             throw new GraphException(
                 $"{nameof(data)}'s length must match the number of non-hidden {nameof(Series)}"
             );
+        }
+
+        var hasEntries =
+            data.Any(d => d.Length > 0)
+            || (DrawTargetLine && targetData?.Any(d => d is { Length: > 0 }) == true);
+        if (!hasEntries)
+        {
+            DrawNoData(rect, plotRect);
+            return;
         }
 
         if (MaxEntries.HasValue)
@@ -348,8 +352,15 @@ public class GraphRenderer(GraphSeries[] series)
         }
     }
 
+    private void DrawNoData(Rect rect, Rect plotRect)
+    {
+        Widgets.DrawRectFast(plotRect, BackgroundColour);
+        using var _ = GUIScope.Multiple(textAnchor: TextAnchor.MiddleCenter, color: Color.grey);
+        Widgets.Label(rect, NoDataLabel);
+    }
+
     /// <summary>
-    /// Draws the ticks and labels of the x axis. <paramref name="position"/> is the bottom left
+    /// Draws the ticks and labels of the x axis.<paramref name="position"/> is the bottom left
     /// corner of the plot.
     /// </summary>
     private static void DrawXAxis(
