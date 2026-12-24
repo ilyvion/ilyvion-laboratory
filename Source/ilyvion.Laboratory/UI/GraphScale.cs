@@ -11,7 +11,8 @@ internal readonly record struct GraphScale(float Bottom, float Top, float Interv
 
     /// <summary>
     /// The smallest scale that holds zero, <paramref name="min"/> and <paramref name="max"/>. If
-    /// it has values on both sides of zero, one of its ticks is at zero.
+    /// it has values on both sides of zero, one of its ticks is at zero. If every value is a whole
+    /// number, so is every tick.
     /// </summary>
     /// <param name="min">The lowest value to show.</param>
     /// <param name="max">The highest value to show.</param>
@@ -23,7 +24,13 @@ internal readonly record struct GraphScale(float Bottom, float Top, float Interv
         var below = min < 0f ? RoundUp(-min, wholeNumbers) : 0f;
         var above = max > 0f || below == 0f ? RoundUp(Math.Max(max, 0f), wholeNumbers) : 0f;
 
-        if (below > 0f && above > 0f && intervals > 1)
+        var isOneSided = below == 0f || above == 0f;
+        if (isOneSided && wholeNumbers && intervals > 0)
+        {
+            var height = RoundUp((above + below) / intervals, wholeNumbers) * intervals;
+            (below, above) = below > 0f ? (height, 0f) : (0f, height);
+        }
+        else if (!isOneSided && intervals > 1)
         {
             var interval = float.PositiveInfinity;
             var intervalsBelow = 0;
@@ -35,6 +42,10 @@ internal readonly record struct GraphScale(float Bottom, float Top, float Interv
                     interval = candidate;
                     intervalsBelow = i;
                 }
+            }
+            if (wholeNumbers)
+            {
+                interval = RoundUp(interval, wholeNumbers);
             }
             below = interval * intervalsBelow;
             above = interval * (intervals - intervalsBelow);
@@ -60,13 +71,12 @@ internal readonly record struct GraphScale(float Bottom, float Top, float Interv
         return Math.Abs(value) < Interval / 1000f ? 0f : value;
     }
 
+    /// <summary>
+    /// Rounds up to two significant digits, and to a whole number if
+    /// <paramref name="wholeNumbers"/> is true. A value that is already round stays the same.
+    /// </summary>
     private static float RoundUp(float value, bool wholeNumbers)
     {
-        if (wholeNumbers)
-        {
-            return Math.Max(Utils.CeilToPrecision(value), 2);
-        }
-
         // Too close to zero to show as anything else.
         if (value < 1e-30f)
         {
@@ -74,6 +84,10 @@ internal readonly record struct GraphScale(float Bottom, float Top, float Interv
         }
 
         var unit = Math.Pow(10, Math.Floor(Math.Log10(value)) - 1);
+        if (wholeNumbers)
+        {
+            unit = Math.Max(unit, 1);
+        }
         return (float)Math.Min(Math.Ceiling(value / unit) * unit, float.MaxValue);
     }
 }

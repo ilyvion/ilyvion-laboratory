@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Coroutines started without a name are named after the class and method they come from in log messages, rather than 'Unnamed' and a number.
 - The close button of the update notifications on the main menu hides them until the game is restarted. It turned them off for good before, which now has its own 'Turn off' button.
+- The y axis of graphs of whole numbers ends at a rounder number and has only whole numbers on it. A graph with a highest value of 50 ends at 50 with steps of 10, where it ended at 51 with steps of 10.2 before.
 
 ### Fixed
 
