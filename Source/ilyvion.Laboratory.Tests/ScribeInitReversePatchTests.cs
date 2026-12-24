@@ -13,9 +13,9 @@ namespace ilyvion.Laboratory.Tests;
 internal sealed class ScribeInitReversePatchTests
 {
     private const string LoadingError =
-        "Could not reverse patch ScribeLoader.InitLoading, IL does not match expectations: instantiation of StreamReader not found [newobj].";
+        "Could not reverse patch ScribeLoader.InitLoading, IL does not match expectations: instantiation of StreamReader not found.";
     private const string SavingError =
-        "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: assignment of Scribe.mode not found.";
+        "Could not reverse patch ScribeSaver.InitSaving, IL does not match expectations: instantiation of FileStream not found.";
 
     private static MethodInfo TranspilerOf(Type patchType) =>
         HarmonyTargetUtility.FindMethods(patchType, "Transpiler").Single();
@@ -24,19 +24,10 @@ internal sealed class ScribeInitReversePatchTests
     {
         _ = TranspilerOf(patchType).Invoke(null, [new List<CodeInstruction>(), null]);
 
-        IlyvionModTests.ExpectLoggedOnce("[ilyvion's Laboratory]", error);
-    }
-
-    private static void ExpectNoDirectLogCalls(Type patchType)
-    {
-        var calledMethods = PatchProcessor
-            .GetOriginalInstructions(TranspilerOf(patchType))
-            .Select(i => i.operand)
-            .OfType<MethodInfo>()
-            .ToList();
-
-        Expect.Any(calledMethods, m => m.DeclaringType == typeof(Logger));
-        Expect.None(calledMethods, m => m.DeclaringType == typeof(Log));
+        // Other tests in this fixture log the same error.
+        var logged = IlyvionModTests.LoggedTexts(error);
+        Expect.IsNotEmpty(logged);
+        Expect.All(logged, t => t == $"[ilyvion's Laboratory] {error}");
     }
 
     [Test]
@@ -49,47 +40,68 @@ internal sealed class ScribeInitReversePatchTests
     public static void InitSavingMismatchErrorHasModNamePrefix() =>
         ExpectPrefixedErrorOnMismatch(typeof(Verse_ScribeSaver_InitSaving_Reverse), SavingError);
 
-    [Test]
-    public static void InitLoadingTranspilerLogsOnlyThroughLogger() =>
-        ExpectNoDirectLogCalls(typeof(Verse_ScribeLoader_InitLoading_Reverse));
-
-    [Test]
-    public static void InitSavingTranspilerLogsOnlyThroughLogger() =>
-        ExpectNoDirectLogCalls(typeof(Verse_ScribeSaver_InitSaving_Reverse));
-
-    private static void ExpectMismatchErrorsName(Type patchType, string patchedMethod)
+    // Cuts the game's method off right before the last use of a member that the transpiler looks for.
+    private static void ExpectMismatchWithout(
+        Type patchType,
+        MethodBase original,
+        Type declaringType,
+        string memberName,
+        string error
+    )
     {
-        var errors = PatchProcessor
-            .GetOriginalInstructions(TranspilerOf(patchType))
-            .Select(i => i.operand)
-            .OfType<string>()
-            .Where(s => s.Contains("IL does not match expectations", StringComparison.Ordinal))
-            .ToList();
-
-        Expect.IsNotEmpty(errors);
-        Expect.All(
-            errors,
-            e =>
-                e.StartsWith(
-                    $"Could not reverse patch {patchedMethod}, IL does not match expectations: ",
-                    StringComparison.Ordinal
-                )
+        var instructions = PatchProcessor.GetOriginalInstructions(original, out var generator);
+        var index = instructions.FindLastIndex(i =>
+            i.operand is MemberInfo m && m.DeclaringType == declaringType && m.Name == memberName
         );
+        Expect.GreaterThan(index, 0);
+
+        var result = Transpile(patchType, instructions.Take(index), generator);
+
+        OpCode[] throwingBody = [OpCodes.Ldstr, OpCodes.Newobj, OpCodes.Throw];
+        Expect.IsTrue(result.Select(i => i.opcode).SequenceEqual(throwingBody));
+        var message =
+            $"Could not reverse patch {original.DeclaringType?.Name}.{original.Name}, IL does not match expectations: {error} not found.";
+        var logged = IlyvionModTests.LoggedTexts(message);
+        Expect.IsNotEmpty(logged);
+        Expect.All(logged, t => t == $"[ilyvion's Laboratory] {message}");
     }
 
-    [Test]
-    public static void InitLoadingMismatchErrorsNameThePatchedMethod() =>
-        ExpectMismatchErrorsName(
+    // Regression guard: one of the saving patch's errors named ScribeLoader.InitLoading.
+    [TestCase(typeof(StreamReader), ".ctor", "instantiation of StreamReader")]
+    [TestCase(typeof(Log), nameof(Log.Error), "call to Log.Error after storing Exception")]
+    [ErrorsAllowed("Could not reverse patch ScribeLoader.InitLoading")]
+    public static void InitLoadingMismatchIsLoggedAndDiscardsPartialPatch(
+        Type declaringType,
+        string memberName,
+        string error
+    ) =>
+        ExpectMismatchWithout(
             typeof(Verse_ScribeLoader_InitLoading_Reverse),
-            "ScribeLoader.InitLoading"
+            AccessTools.Method(typeof(ScribeLoader), nameof(ScribeLoader.InitLoading)),
+            declaringType,
+            memberName,
+            error
         );
 
-    // Regression guard: one of the saving patch's errors named ScribeLoader.InitLoading.
-    [Test]
-    public static void InitSavingMismatchErrorsNameThePatchedMethod() =>
-        ExpectMismatchErrorsName(
+    [TestCase(typeof(FileStream), ".ctor", "instantiation of FileStream")]
+    [TestCase(
+        typeof(System.Xml.XmlWriterSettings),
+        "set_Indent",
+        "assignment of XmlWriterSettings.Indent"
+    )]
+    [TestCase(typeof(Log), nameof(Log.Error), "call to Log.Error after storing Exception")]
+    [ErrorsAllowed("Could not reverse patch ScribeSaver.InitSaving")]
+    public static void InitSavingMismatchIsLoggedAndDiscardsPartialPatch(
+        Type declaringType,
+        string memberName,
+        string error
+    ) =>
+        ExpectMismatchWithout(
             typeof(Verse_ScribeSaver_InitSaving_Reverse),
-            "ScribeSaver.InitSaving"
+            AccessTools.Method(typeof(ScribeSaver), nameof(ScribeSaver.InitSaving)),
+            declaringType,
+            memberName,
+            error
         );
 
     private static void UnmatchedInitLoading(ScribeLoader loader, string filePath)
@@ -224,42 +236,138 @@ internal sealed class ScribeInitReversePatchTests
         ExpectMissingInitializationMessage(exception, nameof(CustomStreamScribeSaver));
     }
 
-    // Cuts the game's method off right after it stores the caught exception, so that the
-    // transpiler only finds the mismatch after having modified the instructions.
-    private static void ExpectOnlyThrowsOnLateMismatch(
+    private static List<CodeInstruction> Transpile(
+        Type patchType,
+        IEnumerable<CodeInstruction> instructions,
+        ILGenerator generator
+    ) =>
+        [
+            .. TranspilerOf(patchType).Invoke(null, [instructions.ToList(), generator])
+                as IEnumerable<CodeInstruction>
+                ?? [],
+        ];
+
+    private static void SwapLocals(IEnumerable<CodeInstruction> instructions, int a, int b)
+    {
+        OpCode[] loads = [OpCodes.Ldloc_0, OpCodes.Ldloc_1, OpCodes.Ldloc_2, OpCodes.Ldloc_3];
+        OpCode[] stores = [OpCodes.Stloc_0, OpCodes.Stloc_1, OpCodes.Stloc_2, OpCodes.Stloc_3];
+        foreach (var opCodes in new[] { loads, stores })
+        {
+            foreach (var instruction in instructions)
+            {
+                var index = Array.IndexOf(opCodes, instruction.opcode);
+                if (index == a || index == b)
+                {
+                    instruction.opcode = opCodes[index == a ? b : a];
+                }
+            }
+        }
+    }
+
+    private static string Describe(IEnumerable<CodeInstruction> instructions) =>
+        string.Join(
+            "\n",
+            instructions.Select(i => $"{i.opcode} {(i.operand is Label ? "label" : i.operand)}")
+        );
+
+    private static void ExpectSamePatchWithSwappedLocals(
         Type patchType,
         MethodBase original,
-        OpCode storeException
+        int a,
+        int b
     )
     {
         var instructions = PatchProcessor.GetOriginalInstructions(original, out var generator);
-        var storeIndex = instructions.FindLastIndex(i => i.opcode == storeException);
-        Expect.GreaterThan(storeIndex, 0);
+        var expected = Transpile(patchType, instructions, generator);
+        Expect.GreaterThan(expected.Count, 10);
 
-        var result =
-            TranspilerOf(patchType)
-                .Invoke(null, [instructions.Take(storeIndex + 1).ToList(), generator])
-            as IEnumerable<CodeInstruction>;
+        var swapped = PatchProcessor.GetOriginalInstructions(original, out var swappedGenerator);
+        SwapLocals(swapped, a, b);
+        var actual = Transpile(patchType, swapped, swappedGenerator);
+        SwapLocals(actual, a, b);
 
-        OpCode[] expected = [OpCodes.Ldstr, OpCodes.Newobj, OpCodes.Throw];
-        Expect.IsTrue(result?.Select(i => i.opcode).SequenceEqual(expected) == true);
+        Expect.AreEqual(Describe(expected), Describe(actual));
+    }
+
+    // Regression guard: the transpilers looked for hardcoded local variable slots, so a game update
+    // that only numbered the locals differently broke them or made them edit the wrong instructions.
+    [TestCase(0, 1)]
+    [TestCase(1, 2)]
+    [TestCase(2, 3)]
+    public static void InitLoadingPatchDoesNotDependOnLocalVariableSlots(int a, int b) =>
+        ExpectSamePatchWithSwappedLocals(
+            typeof(Verse_ScribeLoader_InitLoading_Reverse),
+            AccessTools.Method(typeof(ScribeLoader), nameof(ScribeLoader.InitLoading)),
+            a,
+            b
+        );
+
+    [TestCase(0, 1)]
+    [TestCase(1, 2)]
+    [TestCase(0, 2)]
+    public static void InitSavingPatchDoesNotDependOnLocalVariableSlots(int a, int b) =>
+        ExpectSamePatchWithSwappedLocals(
+            typeof(Verse_ScribeSaver_InitSaving_Reverse),
+            AccessTools.Method(typeof(ScribeSaver), nameof(ScribeSaver.InitSaving)),
+            a,
+            b
+        );
+
+    [TestCase(true, ExpectedResult = true)]
+    [TestCase(false, ExpectedResult = false)]
+    public static bool InitSavingIndentsOnlyWhenAskedTo(bool useIndentation)
+    {
+        using var stream = new MemoryStream();
+        CustomStreamScribeSaver.InitSaving(stream, "root", useIndentation);
+        try
+        {
+            var value = 1;
+            Scribe_Values.Look(ref value, "value");
+            Scribe.saver.FinalizeSaving();
+        }
+        finally
+        {
+            if (Scribe.mode != LoadSaveMode.Inactive)
+            {
+                Scribe.ForceStop();
+            }
+        }
+
+        var xml = System.Text.Encoding.UTF8.GetString(stream.ToArray());
+        Expect.IsTrue(xml.Contains("<value>1</value>", StringComparison.Ordinal));
+        return xml.Contains("\n\t<value>", StringComparison.Ordinal);
+    }
+
+    private static void ExpectExceptionLogged(string message)
+    {
+        Expect.Any(
+            Log.Messages.ToList(),
+            m => m.text.StartsWith($"[ilyvion's Laboratory] {message}:\n", StringComparison.Ordinal)
+        );
+        Expect.AreEqual(LoadSaveMode.Inactive, Scribe.mode);
     }
 
     [Test]
-    [ErrorsAllowed("accessing this not found after storing Exception")]
-    public static void InitLoadingDiscardsPartialPatchOnLateMismatch() =>
-        ExpectOnlyThrowsOnLateMismatch(
-            typeof(Verse_ScribeLoader_InitLoading_Reverse),
-            AccessTools.Method(typeof(ScribeLoader), nameof(ScribeLoader.InitLoading)),
-            OpCodes.Stloc_3
+    [ErrorsAllowed("Exception while init loading using custom StreamReader")]
+    public static void InitLoadingLogsAndRethrowsExceptions()
+    {
+        using var reader = new StreamReader(new MemoryStream());
+
+        _ = Expect.Throws<System.Xml.XmlException>(() =>
+            CustomStreamReaderScribeLoader.InitLoading(reader)
         );
 
+        ExpectExceptionLogged("Exception while init loading using custom StreamReader");
+    }
+
     [Test]
-    [ErrorsAllowed("accessing this not found after storing Exception")]
-    public static void InitSavingDiscardsPartialPatchOnLateMismatch() =>
-        ExpectOnlyThrowsOnLateMismatch(
-            typeof(Verse_ScribeSaver_InitSaving_Reverse),
-            AccessTools.Method(typeof(ScribeSaver), nameof(ScribeSaver.InitSaving)),
-            OpCodes.Stloc_2
-        );
+    [ErrorsAllowed("Exception while init saving using custom Stream")]
+    public static void InitSavingLogsAndRethrowsExceptions()
+    {
+        using var stream = new MemoryStream();
+
+        _ = Expect.Throws<ArgumentException>(() => CustomStreamScribeSaver.InitSaving(stream, ""));
+
+        ExpectExceptionLogged("Exception while init saving using custom Stream");
+    }
 }
