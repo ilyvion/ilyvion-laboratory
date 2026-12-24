@@ -4,8 +4,8 @@ namespace ilyvion.Laboratory;
 
 public static class Utils
 {
-    internal static void LogMissingInitialization(string problematicType) =>
-        Logger.LogError(
+    internal static InvalidOperationException MissingInitialization(string problematicType) =>
+        new(
             $"{problematicType} is not properly initialized. "
                 + $"Is the {Constants.AssemblyName} library in use without the companion mod being active?"
         );

@@ -177,6 +177,53 @@ internal sealed class ScribeInitReversePatchTests
         );
     }
 
+    private static void ExpectMissingInitializationMessage(
+        InvalidOperationException? exception,
+        string feature
+    ) =>
+        Expect.IsTrue(
+            exception?.Message.StartsWith(
+                $"{feature} is not properly initialized.",
+                StringComparison.Ordinal
+            ) == true
+        );
+
+    // Regression guard: without the companion mod, InitLoading and InitSaving only logged an error,
+    // so callers went on to use a Scribe that was never initialized.
+    [Test]
+    public static void InitLoadingThrowsWithoutTheCompanionMod()
+    {
+        using var restorer = new StateRestorer();
+        restorer.Set(
+            () => CustomStreamReaderScribeLoader.initLoadingWithCustomStreamReader,
+            v => CustomStreamReaderScribeLoader.initLoadingWithCustomStreamReader = v,
+            null
+        );
+
+        using var reader = new StreamReader(new MemoryStream());
+        var exception = Expect.Throws<InvalidOperationException>(() =>
+            CustomStreamReaderScribeLoader.InitLoading(reader)
+        );
+        ExpectMissingInitializationMessage(exception, nameof(CustomStreamReaderScribeLoader));
+    }
+
+    [Test]
+    public static void InitSavingThrowsWithoutTheCompanionMod()
+    {
+        using var restorer = new StateRestorer();
+        restorer.Set(
+            () => CustomStreamScribeSaver.initSavingWithCustomStream,
+            v => CustomStreamScribeSaver.initSavingWithCustomStream = v,
+            null
+        );
+
+        using var stream = new MemoryStream();
+        var exception = Expect.Throws<InvalidOperationException>(() =>
+            CustomStreamScribeSaver.InitSaving(stream, "root")
+        );
+        ExpectMissingInitializationMessage(exception, nameof(CustomStreamScribeSaver));
+    }
+
     // Cuts the game's method off right after it stores the caught exception, so that the
     // transpiler only finds the mismatch after having modified the instructions.
     private static void ExpectOnlyThrowsOnLateMismatch(

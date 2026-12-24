@@ -9,7 +9,8 @@ public static class CustomStreamScribeSaver
     /// Stream as the target instead of a file path.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// The game's code does not have the expected form, so it could not be adapted.
+    /// The companion mod is not active or has not been loaded yet, or the game's code does not have
+    /// the expected form, so it could not be adapted.
     /// </exception>
     public static void InitSaving(
         Stream saveStream,
@@ -19,8 +20,7 @@ public static class CustomStreamScribeSaver
     {
         if (initSavingWithCustomStream == null)
         {
-            Utils.LogMissingInitialization(nameof(CustomStreamScribeSaver));
-            return;
+            throw Utils.MissingInitialization(nameof(CustomStreamScribeSaver));
         }
         initSavingWithCustomStream(Scribe.saver, saveStream, documentElementName, useIndentation);
     }
