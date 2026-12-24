@@ -46,8 +46,8 @@ public static class EnumerableExtensions
             ((int?)null, (int?)null),
             (acc, value) =>
                 (
-                    acc.Item1.HasValue ? Mathf.Min(acc.Item1.Value, value) : value,
-                    acc.Item2.HasValue ? Mathf.Max(acc.Item2.Value, value) : value
+                    acc.Item1.HasValue ? Math.Min(acc.Item1.Value, value) : value,
+                    acc.Item2.HasValue ? Math.Max(acc.Item2.Value, value) : value
                 )
         );
 

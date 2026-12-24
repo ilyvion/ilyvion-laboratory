@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A warning is logged when an update of a mod that uses Tabula Rasa for its update notifications can't be shown because its date is missing or invalid, with the names of the update and the mod. It was left out without any message before.
 - On RimWorld 1.5 and earlier, WeakTable no longer uses more and more memory as its keys are garbage collected.
 - One Tabula Rasa update that can't be read, or that an XML patch adds, no longer hides the updates of every other mod that uses Tabula Rasa for its update notifications. Only that update is left out, and the reason is logged once.
+- An array rented with ArrayPool.RentWithSelfReturn() still equals itself and its copies after it is disposed, and keeps its hash code, so it can be found again in a HashSet or Dictionary. Comparing or disposing a default SelfReturningRent no longer throws a NullReferenceException.
+- EnumerableUtility.EmptyIfNull and WhereNotNull no longer give nullability warnings in mods that pass them a sequence that can be null, or one with elements that can be null.
 
 ## [0.33.0] - 2026-12-24
 

@@ -21,32 +21,34 @@ public readonly struct SelfReturningRent<T>(ArrayPool<T> arrayPool, int minimumL
     // Holding the rented array behind a shared reference-type box (rather than
     // directly in a struct field) means every copy of this struct sees the same
     // disposal state, so returning the array through one copy correctly prevents
-    // any other copy from also returning it.
+    // any other copy from also returning it. The box is also the rent's identity
+    // for equality, since it stays the same when the rent is disposed.
     private sealed class Box(T[] arr)
     {
         public T[]? Arr = arr;
     }
 
     private readonly ArrayPool<T> arrayPool = arrayPool;
-    private readonly Box box = new(arrayPool.Rent(minimumLength));
+
+    // Null in a default rent.
+    private readonly Box? box = new(arrayPool.Rent(minimumLength));
 
 #pragma warning disable CA1819
     [SinceVersion(0, 5, 0)]
-    public readonly T[] Arr => box.Arr!;
+    public readonly T[] Arr => box!.Arr!;
 #pragma warning restore CA1819
 
     [SinceVersion(0, 5, 0)]
     public readonly T this[int index]
     {
-        get => box.Arr![index];
-        set => box.Arr![index] = value;
+        get => box!.Arr![index];
+        set => box!.Arr![index] = value;
     }
 
     [SinceVersion(0, 5, 0)]
     public readonly void Dispose()
     {
-        var arr = box.Arr;
-        if (arr == null)
+        if (box?.Arr is not { } arr)
         {
             return;
         }
@@ -57,7 +59,7 @@ public readonly struct SelfReturningRent<T>(ArrayPool<T> arrayPool, int minimumL
     public override readonly bool Equals(object? obj) =>
         obj is SelfReturningRent<T> safeRent && Equals(safeRent);
 
-    public override readonly int GetHashCode() => box.Arr?.GetHashCode() ?? 0;
+    public override readonly int GetHashCode() => box?.GetHashCode() ?? 0;
 
     [SinceVersion(0, 5, 0)]
     public static bool operator ==(SelfReturningRent<T> left, SelfReturningRent<T> right)
@@ -72,6 +74,5 @@ public readonly struct SelfReturningRent<T>(ArrayPool<T> arrayPool, int minimumL
     }
 
     [SinceVersion(0, 5, 0)]
-    public readonly bool Equals(SelfReturningRent<T> other) =>
-        box.Arr?.Equals(other.box.Arr) ?? false;
+    public readonly bool Equals(SelfReturningRent<T> other) => ReferenceEquals(box, other.box);
 }

@@ -53,7 +53,7 @@ public static class EnumerableUtility
     /// <returns>The source sequence, or an empty sequence if <paramref name="source"/> is <c>null</c>.</returns>
     /// <remarks>See <a href="http://code.logos.com/blog/2008/03/emptyifnull.html">EmptyIfNull</a>.</remarks>
     [SinceVersion(0, 14, 0)]
-    public static IEnumerable<T> EmptyIfNull<T>(this IEnumerable<T> source) => source ?? [];
+    public static IEnumerable<T> EmptyIfNull<T>(this IEnumerable<T>? source) => source ?? [];
 
     /// <summary>
     /// Sorts the elements of a sequence in ascending order according to a key.
@@ -140,8 +140,12 @@ public static class EnumerableUtility
     /// <returns>The sum of the values in the sequence.</returns>
     /// <remarks>This method returns zero if <paramref name="source"/> contains no elements.</remarks>
     [SinceVersion(0, 14, 0)]
-    public static decimal? NullableSum(this IEnumerable<decimal?> source) =>
-        source.Aggregate((decimal?)0, (sum, value) => sum + value);
+    public static decimal? NullableSum(this IEnumerable<decimal?> source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        return source.Aggregate((decimal?)0, (sum, value) => sum + value);
+    }
 
     /// <summary>
     /// Computes the sum of a sequence of <see cref="Nullable{Double}"/> values.
@@ -150,8 +154,12 @@ public static class EnumerableUtility
     /// <returns>The sum of the values in the sequence.</returns>
     /// <remarks>This method returns zero if <paramref name="source"/> contains no elements.</remarks>
     [SinceVersion(0, 14, 0)]
-    public static double? NullableSum(this IEnumerable<double?> source) =>
-        source.Aggregate((double?)0, (sum, value) => sum + value);
+    public static double? NullableSum(this IEnumerable<double?> source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        return source.Aggregate((double?)0, (sum, value) => sum + value);
+    }
 
     /// <summary>
     /// Computes the sum of a sequence of <see cref="Nullable{Int32}"/> values.
@@ -160,14 +168,18 @@ public static class EnumerableUtility
     /// <returns>The sum of the values in the sequence.</returns>
     /// <remarks>This method returns zero if <paramref name="source"/> contains no elements.</remarks>
     [SinceVersion(0, 14, 0)]
-    public static int? NullableSum(this IEnumerable<int?> source) =>
-        source.Aggregate(
+    public static int? NullableSum(this IEnumerable<int?> source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        return source.Aggregate(
             (int?)0,
             (sum, value) =>
             {
                 return checked(sum + value);
             }
         );
+    }
 
     /// <summary>
     /// Computes the sum of a sequence of <see cref="Nullable{Int64}"/> values.
@@ -176,14 +188,18 @@ public static class EnumerableUtility
     /// <returns>The sum of the values in the sequence.</returns>
     /// <remarks>This method returns zero if <paramref name="source"/> contains no elements.</remarks>
     [SinceVersion(0, 14, 0)]
-    public static long? NullableSum(this IEnumerable<long?> source) =>
-        source.Aggregate(
+    public static long? NullableSum(this IEnumerable<long?> source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        return source.Aggregate(
             (long?)0,
             (sum, value) =>
             {
                 return checked(sum + value);
             }
         );
+    }
 
     /// <summary>
     /// Computes the sum of a sequence of <see cref="Nullable{Single}"/> values.
@@ -192,8 +208,12 @@ public static class EnumerableUtility
     /// <returns>The sum of the values in the sequence.</returns>
     /// <remarks>This method returns zero if <paramref name="source"/> contains no elements.</remarks>
     [SinceVersion(0, 14, 0)]
-    public static float? NullableSum(this IEnumerable<float?> source) =>
-        source.Aggregate((float?)0, (sum, value) => sum + value);
+    public static float? NullableSum(this IEnumerable<float?> source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        return source.Aggregate((float?)0, (sum, value) => sum + value);
+    }
 
     /// <summary>
     /// Returns all the elements in the specified collection that are not null.
@@ -202,8 +222,13 @@ public static class EnumerableUtility
     /// <returns>An <see cref="IEnumerable{T}"/> that contains elements from the input sequence that are not null.</returns>
     /// <remarks>See <a href="http://code.logos.com/blog/2010/04/wherenotnull_extension_method.html">WhereNotNull Extension Method</a>.</remarks>
     [SinceVersion(0, 14, 0)]
-    public static IEnumerable<T> WhereNotNull<T>(this IEnumerable<T> source)
-        where T : class => source.Where(x => x != null);
+    public static IEnumerable<T> WhereNotNull<T>(this IEnumerable<T?> source)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        return source.Where(x => x != null)!;
+    }
 
     /// <summary>
     /// Returns all the elements in the specified collection that are not null.
