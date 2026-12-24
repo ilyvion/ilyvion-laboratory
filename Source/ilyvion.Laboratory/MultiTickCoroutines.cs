@@ -439,7 +439,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
 
     [Obsolete(
         "This overload gives no way to tell whether the coroutine failed. Use the overload that "
-            + "takes an 'out List<Exception>? exceptions' argument."
+            + "takes an 'out List<Exception>? exceptions' argument. Will be removed in 0.38.0."
     )]
     public static void RunCoroutineImmediatelyToCompletion(
         IEnumerable<IResumeCondition> coroutine
@@ -599,7 +599,7 @@ public static class MultiTickCoroutineManagerExtensions
 {
     [Obsolete(
         "This overload gives no way to tell whether the coroutine failed. Use the overload that "
-            + "takes an 'out List<Exception>? exceptions' argument."
+            + "takes an 'out List<Exception>? exceptions' argument. Will be removed in 0.38.0."
     )]
     public static void RunImmediatelyToCompletion(this IEnumerable<IResumeCondition> coroutine) =>
         MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(coroutine, out _);

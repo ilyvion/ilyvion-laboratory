@@ -51,15 +51,8 @@ public static class TabView
         bool drawBackground = false
     )
     {
-        if (tabs == null)
-        {
-            throw new ArgumentNullException(nameof(tabs));
-        }
-
-        if (maxTabsPerRow < 1)
-        {
-            throw new ArgumentOutOfRangeException(nameof(maxTabsPerRow));
-        }
+        ArgumentNullException.ThrowIfNull(tabs);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxTabsPerRow, 1);
 
         List<Tab> visibleTabs = [.. tabs.Where(tab => tab.Show)];
         currentTab = SelectVisibleTab(visibleTabs, currentTab);

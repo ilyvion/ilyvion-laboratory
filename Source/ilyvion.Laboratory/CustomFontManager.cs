@@ -31,7 +31,7 @@ public class CustomFontManager
 
     [Obsolete(
         "Fonts used through any instance other than CustomFontManager.Instance have no effect. "
-            + "Use CustomFontManager.Instance instead."
+            + "Use CustomFontManager.Instance instead. Will be removed in 0.38.0."
     )]
     public CustomFontManager()
         : this([]) { }

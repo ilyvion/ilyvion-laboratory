@@ -202,7 +202,8 @@ public class CachedValue<T>
 
     [Obsolete(
         "Whether the initial value starts out fresh or stale is easy to get wrong. Use the "
-            + "overload that takes an 'updated' argument, or the one that takes an updater."
+            + "overload that takes an 'updated' argument, or the one that takes an updater. "
+            + "Will be removed in 0.38.0."
     )]
     public CachedValue(T initial, int updateInterval = CacheDefaults.UpdateInterval)
         : this(initial, updated: true, updateInterval) { }
@@ -322,8 +323,8 @@ public class MultiTickCachedValue<T>(
     public bool UpdateWhileGamePaused { get; set; }
 
     [Obsolete(
-        "This overload will be made private in a future version. Use the parameterless "
-            + "DoUpdateIfNeeded() or ForceUpdate() instead."
+        "Use the parameterless DoUpdateIfNeeded() or ForceUpdate() instead. "
+            + "Will be removed in 0.38.0."
     )]
     public CoroutineHandle? DoUpdateIfNeeded(bool force = false)
     {

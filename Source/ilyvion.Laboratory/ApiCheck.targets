@@ -1,0 +1,119 @@
+<Project>
+    <!--
+        Fails the build when the public API breaks mods compiled against the last release. That
+        release's assemblies are downloaded from GitHub once per release and kept in
+        obj/ApiBaseline/<release>/, shared by all RimWorld versions and configurations. An intended
+        break is listed in CompatibilitySuppressions.xml, next to this file.
+    -->
+    <PropertyGroup>
+        <ApiCompatValidateAssemblies>true</ApiCompatValidateAssemblies>
+        <!-- Set by FindApiBaseline; the package's targets need a value before that -->
+        <ApiCompatContractAssembly>none</ApiCompatContractAssembly>
+        <!-- Renaming a parameter breaks callers that pass it by name -->
+        <ApiCompatEnableRuleCannotChangeParameterName>true</ApiCompatEnableRuleCannotChangeParameterName>
+        <!-- One suppression file serves every RimWorld version, and not all have the same API -->
+        <ApiCompatPermitUnnecessarySuppressions>true</ApiCompatPermitUnnecessarySuppressions>
+        <ApiCompatPreserveUnnecessarySuppressions>true</ApiCompatPreserveUnnecessarySuppressions>
+
+        <ApiBaselineCache>$(MSBuildProjectDirectory)/obj/ApiBaseline/</ApiBaselineCache>
+        <ApiBaselineChangelog>$(MSBuildProjectDirectory)/../../CHANGELOG.md</ApiBaselineChangelog>
+    </PropertyGroup>
+    <ItemGroup>
+        <!-- Suppressions name the assemblies, so these names replace their paths, which differ per machine and version -->
+        <ApiCompatLeftAssembliesTransformationPattern
+            Include="^.+$"
+            ReplacementString="last release"
+        />
+        <ApiCompatRightAssembliesTransformationPattern
+            Include="^.+$"
+            ReplacementString="this build"
+        />
+        <PackageReference Include="Microsoft.DotNet.ApiCompat.Task" Version="10.0.402">
+            <PrivateAssets>all</PrivateAssets>
+        </PackageReference>
+    </ItemGroup>
+
+    <Target
+        Name="FindApiBaseline"
+        BeforeTargets="CoreCompile"
+        Condition="'$(DesignTimeBuild)' != 'true'"
+    >
+        <PropertyGroup>
+            <_ApiChangelog>$([System.IO.File]::ReadAllText('$(ApiBaselineChangelog)'))</_ApiChangelog>
+            <_ApiVersionPattern>(?&lt;=\n## \[)\d+\.\d+\.\d+(?=\])</_ApiVersionPattern>
+            <_ApiNewestVersion>$([System.Text.RegularExpressions.Regex]::Match($(_ApiChangelog), $(_ApiVersionPattern)).Value)</_ApiNewestVersion>
+            <_ApiPreviousVersion>$([System.Text.RegularExpressions.Regex]::Match($(_ApiChangelog), $(_ApiVersionPattern)).NextMatch().Value)</_ApiPreviousVersion>
+            <ApiBaselineVersion>$(_ApiNewestVersion)</ApiBaselineVersion>
+        </PropertyGroup>
+        <MSBuild
+            Projects="$(MSBuildProjectFullPath)"
+            Targets="DownloadApiBaseline"
+            Properties="ApiBaselineDownload=$(ApiBaselineVersion)"
+            Condition="!Exists('$(ApiBaselineCache)$(ApiBaselineVersion)/complete')"
+        />
+
+        <!-- The build that makes a release runs before that release is on GitHub -->
+        <PropertyGroup Condition="!Exists('$(ApiBaselineCache)$(ApiBaselineVersion)/complete')">
+            <ApiBaselineVersion>$(_ApiPreviousVersion)</ApiBaselineVersion>
+        </PropertyGroup>
+        <MSBuild
+            Projects="$(MSBuildProjectFullPath)"
+            Targets="DownloadApiBaseline"
+            Properties="ApiBaselineDownload=$(ApiBaselineVersion)"
+            Condition="!Exists('$(ApiBaselineCache)$(ApiBaselineVersion)/complete')"
+        />
+
+        <PropertyGroup>
+            <ApiCompatContractAssembly>$(ApiBaselineCache)$(ApiBaselineVersion)/ilyvion.Laboratory/$(RimWorldVersion)/Assemblies/$(AssemblyName).dll</ApiCompatContractAssembly>
+            <ApiCompatValidateAssemblies Condition="!Exists('$(ApiCompatContractAssembly)')"
+                >false</ApiCompatValidateAssemblies>
+        </PropertyGroup>
+        <Warning
+            Text="Could not download ilyvion's Laboratory $(_ApiNewestVersion) or $(_ApiPreviousVersion) from GitHub, so the public API is not checked for breaking changes."
+            Condition="!Exists('$(ApiBaselineCache)$(ApiBaselineVersion)/complete')"
+        />
+        <Message
+            Importance="High"
+            Text="Release $(ApiBaselineVersion) has no RimWorld $(RimWorldVersion) assembly, so the public API is not checked for breaking changes."
+            Condition="Exists('$(ApiBaselineCache)$(ApiBaselineVersion)/complete') And !Exists('$(ApiCompatContractAssembly)')"
+        />
+        <Message
+            Importance="High"
+            Text="Checking the public API against release $(ApiBaselineVersion)."
+            Condition="Exists('$(ApiCompatContractAssembly)')"
+        />
+    </Target>
+
+    <!-- Leaves no 'complete' file when the release $(ApiBaselineDownload) can't be downloaded -->
+    <Target Name="DownloadApiBaseline">
+        <PropertyGroup>
+            <_ApiZipName>ilyvion.Laboratory-v$(ApiBaselineDownload).zip</_ApiZipName>
+            <_ApiZip>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)$(_ApiZipName)</_ApiZip>
+            <_ApiDir>$(ApiBaselineCache)$(ApiBaselineDownload)/</_ApiDir>
+        </PropertyGroup>
+        <MakeDir Directories="$(MSBuildProjectDirectory)/$(IntermediateOutputPath)" />
+        <Exec
+            Command="curl --fail --silent --show-error --location --connect-timeout 10 --max-time 60 --output &quot;$(_ApiZip)&quot; https://github.com/ilyvion/ilyvion-laboratory/releases/download/v$(ApiBaselineDownload)/$(_ApiZipName)"
+            IgnoreExitCode="true"
+            IgnoreStandardErrorWarningFormat="true"
+        >
+            <Output TaskParameter="ExitCode" PropertyName="_ApiDownloadExitCode" />
+        </Exec>
+        <Unzip
+            SourceFiles="$(_ApiZip)"
+            DestinationFolder="$(_ApiDir)"
+            Include="ilyvion.Laboratory/*/Assemblies/$(AssemblyName).dll"
+            Condition="'$(_ApiDownloadExitCode)' == '0'"
+        />
+        <ItemGroup>
+            <_ApiDownloaded Include="$(_ApiDir)**/*.dll" />
+        </ItemGroup>
+        <!-- The check only runs again for files newer than its last run, and unzipped files keep their old times -->
+        <Touch
+            Files="@(_ApiDownloaded);$(_ApiDir)complete"
+            AlwaysCreate="true"
+            Condition="'$(_ApiDownloadExitCode)' == '0'"
+        />
+        <Delete Files="$(_ApiZip)" />
+    </Target>
+</Project>

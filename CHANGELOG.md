@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Showing the details of an update in the update notifications on the main menu takes less processing power, most noticeably for updates with long texts.
 - The warning about mods that need a newer version of another mod can be translated.
 - CustomFontManager's public constructor is obsolete, since only fonts used through CustomFontManager.Instance have an effect. Mods that call it keep working.
+- Obsolete members say which version they will be removed in: 0.38.0 for the current ones, such as DrawUIHelpers, DoUpdateIfNeeded with a force argument, and the RunImmediatelyToCompletion overload without exceptions. Mods that still use them keep working until then.
 
 ### Fixed
 

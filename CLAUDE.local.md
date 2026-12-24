@@ -6,11 +6,20 @@ Other mods compile against this library, and players update it independently of 
 
 - **New parameter:** add an overload and keep the existing signature, forwarding to the new one. Adding an optional parameter to an existing method changes its signature and breaks compiled callers.
 - **Rename, move, or changed type/return type:** add the new member under the new name, keep the old one working by forwarding to it, and mark the old one `[Obsolete("...")]` with a message naming the replacement.
-- **Removal:** don't remove; mark `[Obsolete("...")]` and keep it working. Leave out `error: true`, which breaks consumers on recompile.
+- **Removal:** mark `[Obsolete("...")]` and keep it working until its removal version. Leave out `error: true`, which breaks consumers on recompile.
+- **Removal version:** every `[Obsolete]` message ends with `Will be removed in 0.X.0.`, where 0.X.0 is five minor versions after the one that marks it obsolete: a member marked in 0.33.0 is removed in 0.38.0. Don't remove it earlier.
 - **Interfaces and abstract classes:** don't add members that existing implementers would have to implement. Add a new interface, or a `virtual` member with a default implementation.
 - **Behavior:** keep the documented behavior of existing members, including defaults and exceptions thrown. Offer different behavior through a new member or an opt-in.
 
 If a change can't be made without breaking consumers, stop and ask the user.
+
+### The API check in the build
+
+Building `ilyvion.Laboratory.csproj` compares its public API with the last release's (`ApiCheck.targets`), and fails with a `CP…` error on a removed or changed member, a new member that implementers of an interface must add, or a renamed parameter. It doesn't see changes in behavior, Defs or translation keys, or in the other assemblies.
+
+- **On a `CP…` error:** restore the old member as described above. Only a break the user approved, or an obsolete member that reached its removal version, goes in `Source/ilyvion.Laboratory/CompatibilitySuppressions.xml`: build once with `--property ApiCompatGenerateSuppressionFile=true` for each RimWorld version that reports it, check that the file lists nothing else, and mention the break in the changelog.
+- **The last release** is the newest version in `CHANGELOG.md` that is on GitHub. The build downloads it once and keeps it in `Source/ilyvion.Laboratory/obj/ApiBaseline/`; don't commit its DLLs.
+- **After a release,** the breaks listed in `CompatibilitySuppressions.xml` are part of it, so delete that file.
 
 ## Mark new public API with `[SinceVersion]`
 

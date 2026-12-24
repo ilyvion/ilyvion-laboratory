@@ -24,4 +24,6 @@
         <Publicize Include="UnityEngine.IMGUIModule:UnityEngine.GUI.blendMaterial" />
         <Publicize Include="mscorlib:System.Collections.Generic.List`1._items" />
     </ItemGroup>
+
+    <Import Project="ApiCheck.targets" />
 </Project>
