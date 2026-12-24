@@ -64,11 +64,25 @@ internal static class CacheClock
     internal static void ResetCurrentGame() => CurrentGame = () => Current.Game;
 }
 
-public class CachedValues<TKey, TValue>(int updateInterval = 250)
+internal static class CacheDefaults
+{
+    /// <summary>How many ticks a cached value stays fresh by default.</summary>
+    internal const int UpdateInterval = 250;
+}
+
+/// <summary>
+/// A keyed collection of <see cref="CachedValue{T}"/>s. A stale entry stays in the collection until
+/// it is removed with <see cref="Remove"/> or <see cref="Clear"/>.
+/// </summary>
+public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.UpdateInterval)
     where TKey : notnull
 {
     private readonly Dictionary<TKey, CachedValue<TValue>> _cacheEntries = [];
     private readonly int updateInterval = updateInterval;
+
+    /// <summary>The number of entries, including stale ones.</summary>
+    [SinceVersion(0, 33, 0)]
+    public int Count => _cacheEntries.Count;
 
     public TValue? this[TKey index]
     {
@@ -127,6 +141,49 @@ public class CachedValues<TKey, TValue>(int updateInterval = 250)
             cachedValue.Invalidate();
         }
     }
+
+    /// <summary>
+    /// Whether there is an entry for <paramref name="key"/>, fresh or stale. Never runs its updater.
+    /// </summary>
+    /// <param name="key">The key to look up.</param>
+    [SinceVersion(0, 33, 0)]
+    public bool ContainsKey(TKey key) => _cacheEntries.ContainsKey(key);
+
+    /// <summary>
+    /// Gets the value for <paramref name="key"/>. If there is no entry for it, or only a stale one
+    /// without an updater, an entry using <paramref name="updater"/> is stored first.
+    /// </summary>
+    /// <param name="key">The key to look up.</param>
+    /// <param name="updater">
+    /// Produces the value, now and whenever the entry is stale. Ignored if the existing entry is
+    /// fresh or has an updater of its own.
+    /// </param>
+    /// <returns>the existing value if it is fresh, otherwise an updated one</returns>
+    [SinceVersion(0, 33, 0)]
+    public TValue GetOrAdd(TKey key, Func<TValue> updater)
+    {
+        ArgumentNullException.ThrowIfNull(updater);
+
+        if (TryGetValue(key, out var existing))
+        {
+            return existing;
+        }
+
+        var cacheEntry = new CachedValue<TValue>(updater, updateInterval);
+        var value = cacheEntry.Value;
+        _cacheEntries[key] = cacheEntry;
+        return value;
+    }
+
+    /// <summary>Removes the entry for <paramref name="key"/>, if there is one.</summary>
+    /// <param name="key">The key to remove.</param>
+    /// <returns>whether there was an entry to remove</returns>
+    [SinceVersion(0, 33, 0)]
+    public bool Remove(TKey key) => _cacheEntries.Remove(key);
+
+    /// <summary>Removes all entries.</summary>
+    [SinceVersion(0, 33, 0)]
+    public void Clear() => _cacheEntries.Clear();
 }
 
 /// <summary>
@@ -147,7 +204,7 @@ public class CachedValue<T>
         "Whether the initial value starts out fresh or stale is easy to get wrong. Use the "
             + "overload that takes an 'updated' argument, or the one that takes an updater."
     )]
-    public CachedValue(T initial, int updateInterval = 250)
+    public CachedValue(T initial, int updateInterval = CacheDefaults.UpdateInterval)
         : this(initial, updated: true, updateInterval) { }
 
     /// <summary>
@@ -161,7 +218,7 @@ public class CachedValue<T>
     /// </param>
     /// <param name="updateInterval">How many ticks a value stays fresh.</param>
     [SinceVersion(0, 25, 0)]
-    public CachedValue(T initial, bool updated, int updateInterval = 250)
+    public CachedValue(T initial, bool updated, int updateInterval = CacheDefaults.UpdateInterval)
     {
         _updateInterval = updateInterval;
         _cached = initial;
@@ -169,7 +226,7 @@ public class CachedValue<T>
         _gameId = CacheClock.GetCurrentGameId();
     }
 
-    public CachedValue(Func<T>? updater, int updateInterval = 250)
+    public CachedValue(Func<T>? updater, int updateInterval = CacheDefaults.UpdateInterval)
     {
         _updateInterval = updateInterval;
         _updater = updater;
@@ -238,7 +295,7 @@ public class CachedValue<T>
 public class MultiTickCachedValue<T>(
     T initial,
     Func<AnyBoxed<T?>, IEnumerable<IResumeCondition>> updaterCoroutine,
-    int updateInterval = 250,
+    int updateInterval = CacheDefaults.UpdateInterval,
     bool allowNull = false
 )
 {

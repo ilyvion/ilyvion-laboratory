@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GraphRenderer can draw an x axis. Set XAxisLabelFormatter to a function that returns the text for an entry's index, such as a day, to show these texts below the graph and in its tooltips.
 - GraphRenderer can draw float values, with a scale that fits small fractions too. An entry that is NaN or infinite leaves a gap in the line.
 - GraphRenderer has ShowNegativeValues, which extends the graph below zero when it has negative values. Without it, the parts of a line below zero are cut off.
+- CachedValues has Remove and Clear, so entries that are no longer needed can be dropped rather than kept until the game is closed, as well as Count and ContainsKey. GetOrAdd gets the value for a key, adding it with the given updater first if there is none.
 
 ### Fixed
 

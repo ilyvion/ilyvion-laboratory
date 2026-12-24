@@ -158,6 +158,104 @@ internal sealed class CacheTests
     }
 
     [Test]
+    public static void RemoveDropsOnlyTheGivenEntry()
+    {
+        var cache = new CachedValues<string, int>();
+        cache.Add("removed", () => 1);
+        cache.Update("kept", 2);
+
+        Expect.IsTrue(cache.Remove("removed"));
+        Expect.IsFalse(cache.Remove("removed"));
+
+        Expect.AreEqual(1, cache.Count);
+        Expect.IsFalse(cache.ContainsKey("removed"));
+        Expect.IsFalse(cache.TryGetValue("removed", out _));
+        Expect.IsTrue(cache.TryGetValue("kept", out var kept));
+        Expect.AreEqual(2, kept);
+
+        cache.Add("removed", () => 3);
+        Expect.AreEqual(3, cache["removed"]);
+    }
+
+    [Test]
+    public static void ClearDropsAllEntries()
+    {
+        var cache = new CachedValues<string, int>();
+        cache.Add("first", () => 1);
+        cache.Update("second", 2);
+
+        cache.Clear();
+
+        Expect.AreEqual(0, cache.Count);
+        Expect.IsFalse(cache.TryGetValue("first", out _));
+        Expect.IsFalse(cache.TryGetValue("second", out _));
+    }
+
+    [Test]
+    public static void CountAndContainsKeyIncludeStaleEntriesWithoutUpdatingThem()
+    {
+        var runs = 0;
+        var cache = new CachedValues<string, int>(updateInterval: 10);
+        Expect.AreEqual(0, cache.Count);
+        Expect.IsFalse(cache.ContainsKey("updater"));
+
+        cache.Add("updater", () => ++runs);
+        cache.Update("value", 1);
+        _tick = 11;
+
+        Expect.AreEqual(2, cache.Count);
+        Expect.IsTrue(cache.ContainsKey("updater"));
+        Expect.IsTrue(cache.ContainsKey("value"));
+        Expect.AreEqual(0, runs);
+    }
+
+    [Test]
+    public static void GetOrAddStoresTheUpdaterAndRefreshesOnlyWhenStale()
+    {
+        var runs = 0;
+        var cache = new CachedValues<string, int>(updateInterval: 10);
+
+        Expect.AreEqual(1, cache.GetOrAdd("key", () => ++runs));
+        _tick = 10;
+        Expect.AreEqual(1, cache.GetOrAdd("key", () => -1));
+        Expect.AreEqual(1, cache.Count);
+
+        _tick = 11;
+        Expect.AreEqual(2, cache.GetOrAdd("key", () => -1));
+        _tick = 22;
+        Expect.AreEqual(3, cache["key"]);
+    }
+
+    [Test]
+    public static void GetOrAddGivesAStaleEntryWithoutUpdaterTheUpdater()
+    {
+        var runs = 0;
+        var cache = new CachedValues<string, int>(updateInterval: 10);
+        cache.Update("key", 42);
+
+        Expect.AreEqual(42, cache.GetOrAdd("key", () => ++runs));
+        Expect.AreEqual(0, runs);
+
+        _tick = 11;
+        Expect.AreEqual(1, cache.GetOrAdd("key", () => ++runs));
+        _tick = 22;
+        Expect.AreEqual(2, cache["key"]);
+        Expect.AreEqual(1, cache.Count);
+    }
+
+    [Test]
+    public static void GetOrAddStoresNothingWhenTheUpdaterThrows()
+    {
+        var cache = new CachedValues<string, int>();
+
+        _ = Expect.Throws<NotSupportedException>(() =>
+            _ = cache.GetOrAdd("key", () => throw new NotSupportedException())
+        );
+
+        Expect.AreEqual(0, cache.Count);
+    }
+
+    [Test]
     public static void InitialValueIsImmediatelyRetrievable()
     {
         var cached = new CachedValue<int>(42, updated: true, updateInterval: 10);
