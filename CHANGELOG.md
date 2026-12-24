@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mod's page in the in-game mod list now links to its GitHub repository, where you can find releases and report issues.
 - The settings of the mod Tabula Rasa have a note saying that its mod updates are shown in ilyvion's Laboratory's update notifications, and that turning those off hides them too.
 
+### Changed
+
+- Showing the details of an update in the update notifications on the main menu takes less processing power, most noticeably for updates with long texts.
+
 ### Fixed
 
 - Update notifications show web addresses with underscores in them, links inside bold or italic text, and formatting inside other formatting correctly.

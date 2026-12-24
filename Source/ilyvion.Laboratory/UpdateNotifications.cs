@@ -254,7 +254,8 @@ public static class UpdateNotifications
                     ? AllUpdates[currentIndex]
                     : null;
         }
-        DoLinkIcons(rect, info);
+        var details = UpdateDetails.For(info);
+        DoLinkIcons(rect, details);
 
         var flag = _updateViewRectHeight > inRect.height;
         var viewRect = new Rect(
@@ -268,53 +269,33 @@ public static class UpdateNotifications
         var scrollRect = new Rect(viewRect.x, viewRect.y, viewRect.width, 999999f);
         listing.Begin(scrollRect);
 
-        if (!info.Banner.NullOrEmpty())
+        var bannerImage = details.Banner?.Get();
+        if (bannerImage != null)
         {
-            var bannerImage = ContentFinder<Texture2D>.Get(info.Banner, false);
-            if (bannerImage != null)
-            {
-                listing.DoImage(bannerImage);
-                listing.GapLine();
-            }
+            listing.DoImage(bannerImage);
+            listing.GapLine();
         }
-        DoUpdateContents(listing, info);
+        DoUpdateContents(listing, details);
 
         _updateViewRectHeight = listing.CurHeight;
         listing.End();
         Widgets.EndScrollView();
     }
 
-    private static void DoLinkIcons(Rect rect, UpdateEntry info)
+    private static void DoLinkIcons(Rect rect, UpdateDetails details)
     {
-        var links = info.Links ?? [];
-        if (!info.LinkUrl.NullOrEmpty())
+        foreach (var link in details.Links)
         {
-            links = [.. links, new UpdateLink { linkUrl = info.LinkUrl }];
-        }
-        if (links.Count == 0)
-        {
-            return;
-        }
-        for (var i = 0; i < links.Count; i++)
-        {
-            var link = links[i];
-            if (link.linkUrl.NullOrEmpty())
+            var icon = link.Icon == null ? Resources.UpdateHyperlink : link.Icon.Get();
+            var iconRect = new Rect(
+                rect.x + rect.width - (22f * (3 + link.Position)),
+                rect.y + 4,
+                18f,
+                18f
+            );
+            if (DoLinkButton(iconRect, icon, link.Tooltip))
             {
-                continue;
-            }
-            var icon = link.linkTex.NullOrEmpty()
-                ? Resources.UpdateHyperlink
-                : ContentFinder<Texture2D>.Get(link.linkTex, false);
-            var iconRect = new Rect(rect.x + rect.width - (22f * (3 + i)), rect.y + 4, 18f, 18f);
-            if (
-                DoLinkButton(
-                    iconRect,
-                    icon,
-                    link.linkLabel.NullOrEmpty() ? link.linkUrl : link.linkLabel
-                )
-            )
-            {
-                Application.OpenURL(link.linkUrl);
+                Application.OpenURL(link.Url);
             }
         }
     }
@@ -328,25 +309,22 @@ public static class UpdateNotifications
         return icon != null && Widgets.ButtonImage(rect, icon);
     }
 
-    private static void DoUpdateContents(Listing_Standard listing, UpdateEntry info)
+    private static void DoUpdateContents(Listing_Standard listing, UpdateDetails details)
     {
-        foreach (var item in info.ContentList)
+        foreach (var item in details.Items)
         {
-            if (!item.header.NullOrEmpty())
+            if (item.Header is { } header)
             {
-                listing.LabelBacked(item.header!, Color.white, GameFont.Small);
+                listing.LabelBacked(header, Color.white, GameFont.Small);
             }
-            if (!item.text.NullOrEmpty())
+            if (item.Text != null)
             {
-                listing.TextContent(item.text!);
+                listing.TextContent(item.Text);
             }
-            if (!item.image.NullOrEmpty())
+            var image = item.Image?.Get();
+            if (image != null)
             {
-                var image = ContentFinder<Texture2D>.Get(item.image, false);
-                if (image != null)
-                {
-                    listing.DoImage(image);
-                }
+                listing.DoImage(image);
             }
         }
     }
@@ -410,12 +388,12 @@ internal static class ListingStandardUpdateExtensions
 
     public static void TextContent(
         this Listing_Standard listing,
-        string text,
+        List<MarkdownBlock> blocks,
         GameFont font = GameFont.Small
     )
     {
         Text.Font = font;
-        foreach (var block in MarkdownLite.ToBlocks(text))
+        foreach (var block in blocks)
         {
             if (block.IsBlockquote)
             {
@@ -529,13 +507,11 @@ internal static class ListingStandardUpdateExtensions
 
     public static void LabelBacked(
         this Listing_Standard list,
-        string inputText,
+        MarkdownText text,
         Color color,
         GameFont font = GameFont.Medium
     )
     {
-        var text = MarkdownLite.ToText(inputText);
-
         Text.Font = font;
         var anchor = Text.Anchor;
         Text.Anchor = TextAnchor.MiddleLeft;

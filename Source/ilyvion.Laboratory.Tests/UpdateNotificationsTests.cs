@@ -277,8 +277,29 @@ internal sealed class UpdateNotificationsTests
     /// </summary>
     private static IEnumerator DrawListing(int entryCount, bool scrollToEnd)
     {
-        _drawnKeys.Clear();
         _scrollToEnd = scrollToEnd;
+        yield return DrawPopup(
+            [
+                .. Enumerable
+                    .Range(0, entryCount)
+                    .Select(i =>
+                        MakeEntry(
+                            i.ToString(CultureInfo.InvariantCulture),
+                            new DateTime(2024, 1, 31).AddDays(-i)
+                        )
+                    ),
+            ],
+            selected: null
+        );
+    }
+
+    /// <summary>
+    /// Draws the popup in a window for a few frames with <paramref name="entries"/>, and the details
+    /// of <paramref name="selected"/> if it isn't null, on a screen large enough to show it.
+    /// </summary>
+    private static IEnumerator DrawPopup(List<UpdateEntry> entries, UpdateEntry? selected)
+    {
+        _drawnKeys.Clear();
 
         using var restorer = new StateRestorer();
         restorer.OnDispose(UpdateNotifications.InvalidateAllUpdatesCache);
@@ -290,19 +311,9 @@ internal sealed class UpdateNotificationsTests
         restorer.Set(
             () => UpdateNotifications._selectedUpdate,
             v => UpdateNotifications._selectedUpdate = v,
-            null
+            selected
         );
-        UpdateNotifications.AllUpdatesCached =
-        [
-            .. Enumerable
-                .Range(0, entryCount)
-                .Select(i =>
-                    MakeEntry(
-                        i.ToString(CultureInfo.InvariantCulture),
-                        new DateTime(2024, 1, 31).AddDays(-i)
-                    )
-                ),
-        ];
+        UpdateNotifications.AllUpdatesCached = entries;
 
         var repaints = 0;
         var window = new ListingWindow(() =>
@@ -379,6 +390,43 @@ internal sealed class UpdateNotificationsTests
 
         Expect.AreEqual(6, _drawnKeys.Count, "Entries drawn");
         Expect.IsFalse(_listOverflows, "The list needs scrolling");
+    }
+
+    private static readonly List<string> _parsedTexts = [];
+
+    private static void RecordParsedText(string text) => _parsedTexts.Add(text);
+
+    // The Markdown used to be parsed again on every GUI event.
+    [Test]
+    public static IEnumerator DetailsParseEachTextOnlyOnce()
+    {
+        var selected = MakeEntry("selected", new DateTime(2024, 1, 1)) with
+        {
+            ContentList =
+            [
+                new UpdateContentItem { header = "A **header**", text = "Some *text*" },
+                new UpdateContentItem { text = "> [!NOTE]\n> More text" },
+            ],
+        };
+
+        _parsedTexts.Clear();
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(typeof(MarkdownLite), nameof(MarkdownLite.ToBlocks)),
+                prefix: new HarmonyMethod(
+                    typeof(UpdateNotificationsTests),
+                    nameof(RecordParsedText)
+                )
+            )
+        )
+        {
+            yield return DrawPopup([selected], selected);
+        }
+
+        foreach (var text in new[] { "A **header**", "Some *text*", "> [!NOTE]\n> More text" })
+        {
+            Expect.AreEqual(1, _parsedTexts.Count(parsed => parsed == text), $"Parses of '{text}'");
+        }
     }
 
     private sealed class ListingWindow(Action draw) : Window
