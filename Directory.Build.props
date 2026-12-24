@@ -2,5 +2,6 @@
     <Import Project="../rimworld-utils/Common.props" />
     <PropertyGroup>
         <VersionPrefix>0.32.0</VersionPrefix>
+        <LanguageDataStripPrefixes>ilyvion.Laboratory.</LanguageDataStripPrefixes>
     </PropertyGroup>
 </Project>

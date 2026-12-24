@@ -104,9 +104,9 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
 
         var showModUpdates = UpdateNotifications.ShowModUpdates;
         listing.CheckboxLabeled(
-            "ilyvion.Laboratory.UpdateNotifications.Settings.ShowModUpdates".Translate(),
+            LanguageData.UpdateNotifications.Settings.ShowModUpdates.Self,
             ref showModUpdates,
-            "ilyvion.Laboratory.UpdateNotifications.Settings.ShowModUpdates.Tip".Translate()
+            LanguageData.UpdateNotifications.Settings.ShowModUpdates.Tip
         );
         if (showModUpdates != UpdateNotifications.ShowModUpdates)
         {
@@ -116,59 +116,53 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
         if (
             ButtonWithTooltip(
                 listing,
-                "ilyvion.Laboratory.UpdateNotifications.Settings.ResetShowModUpdates".Translate(),
-                "ilyvion.Laboratory.UpdateNotifications.Settings.ResetShowModUpdates.Tip".Translate()
+                LanguageData.UpdateNotifications.Settings.ResetShowModUpdates.Self,
+                LanguageData.UpdateNotifications.Settings.ResetShowModUpdates.Tip
             )
         )
         {
             ResetShowModUpdates();
             Confirm(
                 DefaultShowModUpdates
-                    ? "ilyvion.Laboratory.UpdateNotifications.Settings.ResetShowModUpdates.DoneOn".Translate()
-                    : "ilyvion.Laboratory.UpdateNotifications.Settings.ResetShowModUpdates.DoneOff".Translate()
+                    ? LanguageData.UpdateNotifications.Settings.ResetShowModUpdates.DoneOn
+                    : LanguageData.UpdateNotifications.Settings.ResetShowModUpdates.DoneOff
             );
         }
 
         if (
             ButtonWithTooltip(
                 listing,
-                "ilyvion.Laboratory.UpdateNotifications.Settings.ShowAllOldUpdates".Translate(),
-                "ilyvion.Laboratory.UpdateNotifications.Settings.ShowAllOldUpdates.Tip".Translate()
+                LanguageData.UpdateNotifications.Settings.ShowAllOldUpdates.Self,
+                LanguageData.UpdateNotifications.Settings.ShowAllOldUpdates.Tip
             )
         )
         {
             UpdateNotifications.SetCutoffDate(DateTime.MinValue);
-            Confirm(
-                "ilyvion.Laboratory.UpdateNotifications.Settings.ShowAllOldUpdates.Done".Translate()
-            );
+            Confirm(LanguageData.UpdateNotifications.Settings.ShowAllOldUpdates.Done);
         }
 
         if (
             ButtonWithTooltip(
                 listing,
-                "ilyvion.Laboratory.UpdateNotifications.Settings.HideOldUpdates".Translate(),
-                "ilyvion.Laboratory.UpdateNotifications.Settings.HideOldUpdates.Tip".Translate()
+                LanguageData.UpdateNotifications.Settings.HideOldUpdates.Self,
+                LanguageData.UpdateNotifications.Settings.HideOldUpdates.Tip
             )
         )
         {
             UpdateNotifications.SetCutoffDate(DateTime.Today);
-            Confirm(
-                "ilyvion.Laboratory.UpdateNotifications.Settings.HideOldUpdates.Done".Translate()
-            );
+            Confirm(LanguageData.UpdateNotifications.Settings.HideOldUpdates.Done);
         }
 
         if (
             ButtonWithTooltip(
                 listing,
-                "ilyvion.Laboratory.UpdateNotifications.Settings.UnmarkAllAsSeen".Translate(),
-                "ilyvion.Laboratory.UpdateNotifications.Settings.UnmarkAllAsSeen.Tip".Translate()
+                LanguageData.UpdateNotifications.Settings.UnmarkAllAsSeen.Self,
+                LanguageData.UpdateNotifications.Settings.UnmarkAllAsSeen.Tip
             )
         )
         {
             UpdateNotifications.UnmarkAllAsSeen();
-            Confirm(
-                "ilyvion.Laboratory.UpdateNotifications.Settings.UnmarkAllAsSeen.Done".Translate()
-            );
+            Confirm(LanguageData.UpdateNotifications.Settings.UnmarkAllAsSeen.Done);
         }
 
         listing.End();

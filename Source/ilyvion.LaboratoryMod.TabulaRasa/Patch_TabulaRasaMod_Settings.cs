@@ -16,7 +16,7 @@ internal static class Patch_TabulaRasaMod_Settings
 {
     private static void Prefix(Listing_Standard __0)
     {
-        _ = __0.Label("ilyvion.Laboratory.UpdateNotifications.TabulaRasa.SettingsNote".Translate());
+        _ = __0.Label(LanguageData.UpdateNotifications.TabulaRasa.SettingsNote);
         __0.Gap();
     }
 }

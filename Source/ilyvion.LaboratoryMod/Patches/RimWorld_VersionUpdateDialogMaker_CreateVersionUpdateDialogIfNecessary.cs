@@ -142,7 +142,7 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
             "\n",
             requiredVersionRequests.Select(r =>
                 "\t- "
-                + "ilyvion.Laboratory.VersionCheck.Dialog.Requirement".Translate(
+                + LanguageData.VersionCheck.Dialog.Requirement(
                     r.Key.RequiringModName,
                     r.Value.TargetModName,
                     r.Value.RequiredVersion.ToString(),
@@ -152,9 +152,7 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
         );
 
         Find.WindowStack.Add(
-            new Dialog_MessageBox(
-                "ilyvion.Laboratory.VersionCheck.Dialog.Text".Translate(modRequirements)
-            )
+            new Dialog_MessageBox(LanguageData.VersionCheck.Dialog.Text(modRequirements))
         );
     }
 }

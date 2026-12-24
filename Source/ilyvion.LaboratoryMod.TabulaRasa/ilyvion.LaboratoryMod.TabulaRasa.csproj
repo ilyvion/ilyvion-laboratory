@@ -2,7 +2,12 @@
     <PropertyGroup>
         <RootNamespace>ilyvion.LaboratoryMod.TabulaRasa</RootNamespace>
         <AssemblyName>ilyvion.LaboratoryMod.TabulaRasa</AssemblyName>
+        <UseLanguageData>true</UseLanguageData>
     </PropertyGroup>
+
+    <ItemGroup>
+        <LanguageDataFile Include="..\..\Integrations\TabulaRasa\Common\Languages\English\Keyed\*.xml" />
+    </ItemGroup>
 
     <PropertyGroup>
         <OutputPath>../../Integrations/TabulaRasa/$(RimWorldVersion)/Assemblies</OutputPath>

@@ -111,7 +111,7 @@ public static class UpdateNotifications
             DoLinkButton(
                 CloseButtonRect(rect),
                 TexButton.CloseXSmall,
-                "ilyvion.Laboratory.UpdateNotifications.TurnOff".Translate()
+                LanguageData.UpdateNotifications.TurnOff
             )
         )
         {
@@ -124,11 +124,8 @@ public static class UpdateNotifications
         var listing = new Listing_Standard();
         listing.Begin(inRect);
 
-        _ = listing.Label("ilyvion.Laboratory.UpdateNotifications.ModUpdates".Translate());
-        curY += Text.CalcHeight(
-            "ilyvion.Laboratory.UpdateNotifications.ModUpdates".Translate(),
-            inRect.width
-        );
+        _ = listing.Label(LanguageData.UpdateNotifications.ModUpdates);
+        curY += Text.CalcHeight(LanguageData.UpdateNotifications.ModUpdates, inRect.width);
 
         listing.GapLine();
         curY += 12;
@@ -336,14 +333,14 @@ public static class UpdateNotifications
         DoLinkButton(
             CloseButtonRect(rect),
             TexButton.CloseXSmall,
-            "ilyvion.Laboratory.UpdateNotifications.Close".Translate()
+            LanguageData.UpdateNotifications.Close
         );
 
     private static bool MarkAsReadButtonFor(Rect rect) =>
         DoLinkButton(
             new Rect(rect.x + rect.width - 36f - 8f, rect.y + 4, 18f, 18f),
             Resources.UpdateMarkAsRead,
-            "ilyvion.Laboratory.UpdateNotifications.MarkAsRead".Translate()
+            LanguageData.UpdateNotifications.MarkAsRead
         );
 }
 

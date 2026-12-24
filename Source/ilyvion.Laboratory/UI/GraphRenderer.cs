@@ -29,8 +29,8 @@ public class GraphRenderer(GraphSeries[] series)
 
     public Color BackgroundColour { get; set; } = new(0f, 0f, 0f, .2f);
 
-    public string NoDataLabel { get; set; } = "ilyvion.Laboratory.Graph.NoData".Translate();
-    public string LegendLabel { get; set; } = "ilyvion.Laboratory.Graph.Legend".Translate();
+    public string NoDataLabel { get; set; } = LanguageData.Graph.NoData;
+    public string LegendLabel { get; set; } = LanguageData.Graph.Legend;
 
     public bool Interactive { get; set; } = true;
 
@@ -190,10 +190,8 @@ public class GraphRenderer(GraphSeries[] series)
 
                 if (Interactive)
                 {
-                    var tooltip = "ilyvion.Laboratory.Graph.ClickToEnable".Translate(
-                        isShown
-                            ? "ilyvion.Laboratory.Graph.Hide".Translate()
-                            : "ilyvion.Laboratory.Graph.Show".Translate(),
+                    var tooltip = LanguageData.Graph.ClickToEnable(
+                        isShown ? LanguageData.Graph.Hide : LanguageData.Graph.Show,
                         series.Label.UncapitalizeFirst()
                     );
                     TooltipHandler.TipRegion(legendRect, tooltip);
@@ -676,14 +674,8 @@ public class GraphRenderer(GraphSeries[] series)
                     decimals
                 );
                 string tip = useValue
-                    ? "ilyvion.Laboratory.Graph.ValueTooltip".Translate(
-                        closestSeries.Label,
-                        formattedValue
-                    )
-                    : "ilyvion.Laboratory.Graph.TargetTooltip".Translate(
-                        closestSeries.Label,
-                        formattedValue
-                    );
+                    ? LanguageData.Graph.ValueTooltip(closestSeries.Label, formattedValue)
+                    : LanguageData.Graph.TargetTooltip(closestSeries.Label, formattedValue);
                 if (XAxisLabelFormatter != null)
                 {
                     tip = $"{XAxisLabelFormatter(unitXPosition)}\n{tip}";
