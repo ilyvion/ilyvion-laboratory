@@ -462,6 +462,17 @@ internal sealed class IlyvionsLaboratorySettingsTests
     }
 
     [Test]
+    public static void AcknowledgedVersionMismatchesAreSavedAndLoaded()
+    {
+        var (loaded, _, _) = RoundTrip(
+            new IlyvionsLaboratorySettings { AcknowledgedVersionMismatches = ["A|b|min|1.2|1.1"] },
+            loadModActive: false
+        );
+
+        Expect.AreEqual("A|b|min|1.2|1.1", string.Join(",", loaded.AcknowledgedVersionMismatches));
+    }
+
+    [Test]
     public static IEnumerator ResettingFollowsTheDefaultAgain()
     {
         using var restorer = PinState();

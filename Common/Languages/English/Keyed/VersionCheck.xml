@@ -7,4 +7,14 @@
     <!-- {0}: the mod with the requirement, {1}: the mod it requires, {2}: the required version, {3}: the installed version -->
     <!-- params: {0}: requiringModName, {1}: targetModName, {2}: requiredVersion, {3}: actualVersion -->
     <ilyvion.Laboratory.VersionCheck.Dialog.Requirement>{0} requires {1} to be at least version {2}, but you have {3}</ilyvion.Laboratory.VersionCheck.Dialog.Requirement>
+    <!-- {0}: the list of mods and the versions they support, one per line -->
+    <!-- params: {0}: limits -->
+    <ilyvion.Laboratory.VersionCheck.Dialog.TooNewText>Some mod(s) have indicated that they don't work with a version of another mod as new as the one you are currently running. The mod(s) that only support older versions are:\n{0}\n\nCheck whether there is an update for these mod(s). If there isn't one, you may be able to install an older version of the other mod.\n\nYou will most likely run into errors if you keep playing with a newer version than the dependent mods support.</ilyvion.Laboratory.VersionCheck.Dialog.TooNewText>
+    <!-- {0}: the mod with the limit, {1}: the mod it limits, {2}: the newest supported version, {3}: the installed version -->
+    <!-- params: {0}: limitingModName, {1}: targetModName, {2}: maxVersion, {3}: actualVersion -->
+    <ilyvion.Laboratory.VersionCheck.Dialog.MaxVersion>{0} supports {1} up to version {2}, but you have {3}</ilyvion.Laboratory.VersionCheck.Dialog.MaxVersion>
+    <ilyvion.Laboratory.VersionCheck.Dialog.WorkshopPage>Workshop page</ilyvion.Laboratory.VersionCheck.Dialog.WorkshopPage>
+    <ilyvion.Laboratory.VersionCheck.Dialog.Website>Website</ilyvion.Laboratory.VersionCheck.Dialog.Website>
+    <ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain>Don't warn me about these versions again</ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain>
+    <ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain.Tip>You will be warned again if the installed version or the version a mod asks for changes and they still don't match.</ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain.Tip>
 </LanguageData>

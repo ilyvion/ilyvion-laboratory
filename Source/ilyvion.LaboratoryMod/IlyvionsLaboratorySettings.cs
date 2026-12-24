@@ -20,6 +20,12 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
     /// </summary>
     internal bool? ShowModUpdatesOverride;
 
+    /// <summary>
+    /// The <see cref="VersionMismatch.AcknowledgementKey"/>s the player doesn't want to be warned
+    /// about again.
+    /// </summary>
+    internal List<string> AcknowledgedVersionMismatches = [];
+
     internal bool ShowModUpdatesModActive = ModsConfig.ActiveModsInLoadOrder.Any(
         IsShowModUpdatesMod
     );
@@ -49,6 +55,9 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
         UpdateNotifications.MarkedAsSeen ??= [];
         Scribe_Collections.Look(ref UpdateNotifications.MutedMods, "updateNotificationsMutedMods");
         UpdateNotifications.MutedMods ??= [];
+
+        Scribe_Collections.Look(ref AcknowledgedVersionMismatches, "acknowledgedVersionMismatches");
+        AcknowledgedVersionMismatches ??= [];
 
         // Verse's ParseHelper has no built-in DateTime parser, so Scribe_Values.Look can't
         // round-trip a DateTime directly - scribe its ticks instead.
@@ -83,6 +92,11 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
 
         UpdateNotifications.ShowModUpdates = ShowModUpdatesOverride ?? DefaultShowModUpdates;
     }
+
+    internal void Acknowledge(IEnumerable<VersionMismatch> mismatches) =>
+        AcknowledgedVersionMismatches = [
+            .. AcknowledgedVersionMismatches.Union(mismatches.Select(m => m.AcknowledgementKey)),
+        ];
 
     internal void SetShowModUpdates(bool value)
     {

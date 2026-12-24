@@ -19,6 +19,15 @@ public class VersionCheckDef : Def
     [SinceVersion(0, 23, 0)]
     public int? revisionVersion;
 
+    /// <summary>
+    /// The newest version that works, such as 1.2 or 1.2.3. Components that are left out accept
+    /// anything: 1.2 accepts every 1.2.x. Leave unset to accept every newer version. When this is
+    /// set, <see cref="majorVersion"/> and <see cref="minorVersion"/> can both be left out to not
+    /// require a minimum version.
+    /// </summary>
+    [SinceVersion(0, 34, 0)]
+    public string? maxVersion;
+
     public string? modName;
 
     /// <summary>
@@ -40,6 +49,14 @@ public class VersionCheckDef : Def
                 : new Version(majorVersion, minorVersion, build)
             : new Version(majorVersion, minorVersion);
 
+    internal bool HasRequiredVersion => majorVersion != -1 && minorVersion != -1;
+
+    /// <summary>
+    /// <see cref="maxVersion"/>, or <see langword="null"/> if it is unset or not a version.
+    /// </summary>
+    internal Version? ParsedMaxVersion =>
+        Version.TryParse(maxVersion, out var version) ? version : null;
+
     public override IEnumerable<string> ConfigErrors()
     {
         foreach (var item in base.ConfigErrors())
@@ -47,12 +64,14 @@ public class VersionCheckDef : Def
             yield return item;
         }
 
-        if (majorVersion == -1)
+        var hasOnlyMaxVersion = maxVersion != null && majorVersion == -1 && minorVersion == -1;
+
+        if (majorVersion == -1 && !hasOnlyMaxVersion)
         {
             yield return $"{nameof(majorVersion)} is not set";
         }
 
-        if (minorVersion == -1)
+        if (minorVersion == -1 && !hasOnlyMaxVersion)
         {
             yield return $"{nameof(minorVersion)} is not set";
         }
@@ -61,6 +80,22 @@ public class VersionCheckDef : Def
         {
             yield return $"{nameof(revisionVersion)} is set without {nameof(buildVersion)}; "
                 + $"{nameof(revisionVersion)} is ignored unless {nameof(buildVersion)} is also set";
+        }
+
+        if (maxVersion != null && ParsedMaxVersion == null)
+        {
+            yield return $"{nameof(maxVersion)} ('{maxVersion}') is not a version, such as 1.2 or "
+                + "1.2.3; it is ignored";
+        }
+
+        if (
+            HasRequiredVersion
+            && ParsedMaxVersion is { } max
+            && VersionCheck.IsNewerThanMax(RequiredVersion, max)
+        )
+        {
+            yield return $"{nameof(maxVersion)} ({max}) is lower than the required version "
+                + $"({RequiredVersion}), so no version is accepted";
         }
 
         if (modName == null)

@@ -4,13 +4,6 @@ namespace ilyvion.Laboratory;
 
 public static class VersionCheck
 {
-    internal readonly record struct VersionRequirement(
-        string TargetModId,
-        string TargetModName,
-        Version RequiredVersion,
-        string ActualVersion
-    );
-
     /// <summary>
     /// Parses a mod's version, ignoring a pre-release suffix: 1.2.0-beta.1 counts as 1.2.0.
     /// </summary>
@@ -20,13 +13,23 @@ public static class VersionCheck
     ) => Version.TryParse(modVersion?.Split('-')[0], out version);
 
     /// <summary>
-    /// The unmet version requirements, by the name of the requiring mod and the uppercase package
-    /// ID of the mod it requires a newer version of.
+    /// Whether <paramref name="version"/> is newer than <paramref name="maxVersion"/>, comparing
+    /// only the components <paramref name="maxVersion"/> has: 1.2.3 isn't newer than 1.2.
     /// </summary>
-    internal static Dictionary<
-        (string RequiringModName, string TargetModId),
-        VersionRequirement
-    >? RequiredVersionRequests { get; set; } = [];
+    internal static bool IsNewerThanMax(Version version, Version maxVersion)
+    {
+        var comparable =
+            maxVersion.Build < 0 ? new Version(version.Major, version.Minor)
+            : maxVersion.Revision < 0
+                ? new Version(version.Major, version.Minor, Math.Max(version.Build, 0))
+            : new Version(
+                version.Major,
+                version.Minor,
+                Math.Max(version.Build, 0),
+                Math.Max(version.Revision, 0)
+            );
+        return comparable > maxVersion;
+    }
 
     public static bool IsAtLeastVersion(Version requiredVersion) => OurVersion >= requiredVersion;
 

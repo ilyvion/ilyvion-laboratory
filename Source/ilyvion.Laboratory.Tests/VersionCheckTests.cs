@@ -3,6 +3,7 @@
 
 using DevTools.Testing;
 using ilyvion.LaboratoryMod;
+using PublishedFileId_t = Steamworks.PublishedFileId_t;
 
 namespace ilyvion.Laboratory.Tests;
 
@@ -221,6 +222,54 @@ internal sealed class VersionCheckTests
         Expect.IsFalse(texts.Any(t => t.Contains("version 1.3.0,", StringComparison.Ordinal)));
     }
 
+    // Regression guard: the check read the version of whichever installed copy the game listed
+    // first, even when another copy was the active one.
+    [Test]
+    public static void OutdatedInactiveCopyIsNotReported()
+    {
+        using var restorer = new StateRestorer();
+        ListInactiveCopyFirst(restorer, HarmonyModId, "1.1.9");
+
+        var texts = DialogTexts("1.2.0", RequirementOf(HarmonyModId, minorVersion: 2));
+
+        Expect.IsFalse(texts.Any(t => t.Contains(RequiringMod, StringComparison.Ordinal)));
+    }
+
+    [Test]
+    public static void OutdatedActiveCopyIsReportedDespiteANewerInactiveCopy()
+    {
+        using var restorer = new StateRestorer();
+        ListInactiveCopyFirst(restorer, HarmonyModId, "1.2.0");
+
+        var texts = DialogTexts("1.1.9", RequirementOf(HarmonyModId, minorVersion: 2));
+
+        ExpectRequirementLine(texts, HarmonyModId, "1.2.0");
+    }
+
+    /// <summary>
+    /// Adds an installed but inactive copy of a mod, before its other copies.
+    /// </summary>
+    private static void ListInactiveCopyFirst(
+        StateRestorer restorer,
+        string modId,
+        string modVersion
+    )
+    {
+        var copy = (ModMetaData)RuntimeHelpers.GetUninitializedObject(typeof(ModMetaData));
+        copy.packageIdLowerCase = modId;
+        copy.appendPackageIdSteamPostfix = true;
+        copy.meta = new ModMetaData.ModMetaDataInternal
+        {
+            packageId = modId,
+            name = "Inactive copy",
+            modVersion = modVersion,
+        };
+
+        var copies = ModLister.modsByPackageIdIgnorePostfix[modId];
+        copies.Insert(0, copy);
+        restorer.OnDispose(() => copies.Remove(copy));
+    }
+
     // Regression guard: the dialog's text was hardcoded in English.
     [Test]
     public static void DialogIsShownInThePlayersLanguage()
@@ -228,7 +277,7 @@ internal sealed class VersionCheckTests
         using var restorer = new StateRestorer();
         restorer.SetTranslation(DialogKeys + "Text", "Translated text:\n{0}\nTranslated end");
         restorer.SetTranslation(DialogKeys + "Requirement", "{1} >= {2} ({3}) for {0}");
-        var targetModName = ModLister.GetModWithIdentifier(HarmonyModId, true).Name;
+        var targetModName = ActiveMod(HarmonyModId).Name;
 
         var texts = DialogTexts("1.1.9", RequirementOf(HarmonyModId, minorVersion: 2));
 
@@ -248,9 +297,246 @@ internal sealed class VersionCheckTests
         );
     }
 
+    [TestCase("1.2", "1.2", ExpectedResult = false)]
+    [TestCase("1.2.9", "1.2", ExpectedResult = false)]
+    [TestCase("1.3", "1.2", ExpectedResult = true)]
+    [TestCase("2.0", "1.2", ExpectedResult = true)]
+    [TestCase("1.2", "1.2.0", ExpectedResult = false)]
+    [TestCase("1.2.3.4", "1.2.3", ExpectedResult = false)]
+    [TestCase("1.2.4", "1.2.3", ExpectedResult = true)]
+    [TestCase("1.2.3.5", "1.2.3.4", ExpectedResult = true)]
+    public static bool MaxVersionOnlyLimitsTheComponentsItHas(string version, string max) =>
+        VersionCheck.IsNewerThanMax(new Version(version), new Version(max));
+
+    [Test]
+    public static void TooNewVersionIsReportedWithoutAskingForANewerOne()
+    {
+        var texts = DialogTexts("1.3.0", LimitOf(HarmonyModId, "1.2"));
+
+        var text = texts.SingleOrDefault(t => t.Contains(RequiringMod, StringComparison.Ordinal));
+        Expect.IsTrue(text != null, "The limit is reported");
+        Expect.IsTrue(
+            text!.Contains(
+                $"{RequiringMod} supports {ActiveMod(HarmonyModId).Name} up to version 1.2, "
+                    + "but you have 1.3.0",
+                StringComparison.Ordinal
+            ),
+            text
+        );
+        Expect.IsFalse(text.Contains("require a newer version", StringComparison.Ordinal));
+    }
+
+    [Test]
+    public static void VersionWithinTheLimitIsNotReported() =>
+        Expect.AreEqual(0, DialogTexts("1.2.9", LimitOf(HarmonyModId, "1.2")).Count);
+
+    [Test]
+    [WarningsAllowed("Multiple VersionCheckDefs present for mod 'Version Check Test Mod'")]
+    public static void OnlyTheLowestLimitOfTheSameModIsReported()
+    {
+        var texts = DialogTexts(
+            "1.9.0",
+            LimitOf(HarmonyModId, "1.4"),
+            LimitOf(HarmonyModId, "1.2"),
+            LimitOf(HarmonyModId, "1.3")
+        );
+
+        Expect.AreEqual(1, texts.Count);
+        Expect.IsTrue(texts[0].Contains("up to version 1.2,", StringComparison.Ordinal));
+        Expect.IsFalse(texts[0].Contains("up to version 1.3,", StringComparison.Ordinal));
+        Expect.IsFalse(texts[0].Contains("up to version 1.4,", StringComparison.Ordinal));
+    }
+
+    [TestCase(-1, -1, "1.2", ExpectedResult = "")]
+    [TestCase(1, 2, "1.2", ExpectedResult = "")]
+    [TestCase(1, -1, "1.2", ExpectedResult = "minorVersion is not set")]
+    [TestCase(-1, -1, null, ExpectedResult = "majorVersion is not set;minorVersion is not set")]
+    [TestCase(
+        1,
+        3,
+        "1.2",
+        ExpectedResult = "maxVersion (1.2) is lower than the required version (1.3), so no version is accepted"
+    )]
+    [TestCase(
+        1,
+        2,
+        "newest",
+        ExpectedResult = "maxVersion ('newest') is not a version, such as 1.2 or 1.2.3; it is ignored"
+    )]
+    public static string ConfigErrorsCheckTheMaxVersion(int major, int minor, string? max)
+    {
+        var def = new VersionCheckDef
+        {
+            defName = "ilyvion_Laboratory_VersionCheckTest",
+            majorVersion = major,
+            minorVersion = minor,
+            maxVersion = max,
+            modName = RequiringMod,
+        };
+
+        return string.Join(";", def.ConfigErrors());
+    }
+
+    [TestCase("1.1.9", 2, ExpectedResult = false)]
+    [TestCase("1.1.8", 2, ExpectedResult = true)]
+    [TestCase("1.1.9", 3, ExpectedResult = true)]
+    public static bool AcknowledgedWarningReturnsOnceAVersionChanges(string installed, int minor)
+    {
+        using var restorer = new StateRestorer();
+        restorer.Set(() => _acknowledged, v => _acknowledged = v, []);
+        var settings = new IlyvionsLaboratorySettings();
+        settings.Acknowledge([Mismatch("1.1.9", new Version(1, 2, 0))]);
+        _acknowledged = settings.AcknowledgedVersionMismatches;
+
+        return DialogTexts(installed, RequirementOf(HarmonyModId, minor)).Count > 0;
+    }
+
+    [TestCase(true, ExpectedResult = 1)]
+    [TestCase(false, ExpectedResult = 0)]
+    public static int ClosingTheDialogOnlyAcknowledgesWhenAsked(bool dontWarnAgain)
+    {
+        var acknowledged = 0;
+        var dialog = new VersionMismatchDialog(
+            [Mismatch("1.1.9", new Version(1, 2, 0))],
+            [],
+            mismatches => acknowledged += mismatches.Count
+        )
+        {
+            DontWarnAgain = dontWarnAgain,
+        };
+
+        Find.WindowStack.Add(dialog);
+        _ = Find.WindowStack.TryRemove(dialog, doCloseSound: false);
+
+        return acknowledged;
+    }
+
+    [Test]
+    public static void OnlyWebAddressesAndPublishedModsGetPageButtons()
+    {
+        Expect.AreEqual(
+            "steam://url/CommunityFilePage/42,https://example.com/mod",
+            Urls(new PublishedFileId_t(42), "https://example.com/mod")
+        );
+        Expect.AreEqual("", Urls(PublishedFileId_t.Invalid, ""));
+        Expect.AreEqual("", Urls(PublishedFileId_t.Invalid, null));
+        Expect.AreEqual("", Urls(PublishedFileId_t.Invalid, "file:///usr/bin/true"));
+        Expect.AreEqual("", Urls(PublishedFileId_t.Invalid, "not an address"));
+
+        static string Urls(PublishedFileId_t id, string? url)
+        {
+            return string.Join(",", ModPages.LinksOf(id, url).Select(link => link.Url));
+        }
+    }
+
+    [Test]
+    public static void PagesAreThoseOfTheModsThatCanSolveTheMismatch()
+    {
+        var harmony = ActiveMod(HarmonyModId);
+        var laboratory = ActiveMod(VersionCheck.OurModId);
+        var tooOld = Mismatch("1.1.9", new Version(1, 2)) with { RequiringMod = laboratory };
+
+        Expect.AreEqual(harmony.Name, Names(tooOld, tooOld));
+        Expect.AreEqual(
+            $"{laboratory.Name},{harmony.Name}",
+            Names(tooOld with { IsTooNew = true })
+        );
+
+        static string Names(params VersionMismatch[] mismatches)
+        {
+            return string.Join(",", ModPages.For(mismatches).Select(pages => pages.ModName));
+        }
+    }
+
+    private static string? _buttonToClick;
+
+    private static void ClickButton(string label, ref bool __result)
+    {
+        if (label == _buttonToClick)
+        {
+            _buttonToClick = null;
+            __result = true;
+        }
+    }
+
+    [Test]
+    public static IEnumerator PageButtonOpensItsPageAndLeavesTheDialogOpen()
+    {
+        const string Label = "Version check test page";
+        var opened = new List<string>();
+        var dialog = new VersionMismatchDialog(
+            [Mismatch("1.1.9", new Version(1, 2, 0))],
+            [new ModPages("Some mod", [new ModPageLink(Label, "https://example.com", opened.Add)])],
+            _ => { }
+        );
+        _buttonToClick = Label;
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(
+                    typeof(Widgets),
+                    nameof(Widgets.ButtonText),
+                    [
+                        typeof(Rect),
+                        typeof(string),
+                        typeof(bool),
+                        typeof(bool),
+                        typeof(bool),
+                        typeof(TextAnchor?),
+                    ]
+                ),
+                postfix: new HarmonyMethod(typeof(VersionCheckTests), nameof(ClickButton))
+            )
+        )
+        {
+            Find.WindowStack.Add(dialog);
+            try
+            {
+                for (var frame = 0; frame < 300 && _buttonToClick != null; frame++)
+                {
+                    yield return null;
+                }
+                Expect.IsTrue(Find.WindowStack.IsOpen(dialog), "The dialog is still open");
+            }
+            finally
+            {
+                _buttonToClick = null;
+                _ = Find.WindowStack.TryRemove(dialog, doCloseSound: false);
+            }
+        }
+
+        Expect.AreEqual("https://example.com", string.Join(",", opened));
+    }
+
+    /// <summary>What <see cref="DialogTexts"/> has the player's settings acknowledge.</summary>
+    private static List<string> _acknowledged = [];
+
+    private static VersionMismatch Mismatch(string installedVersion, Version requiredVersion) =>
+        new(
+            RequiringMod,
+            null,
+            ActiveMod(HarmonyModId),
+            requiredVersion,
+            installedVersion,
+            IsTooNew: false
+        );
+
+    /// <summary>A def that accepts a mod up to <paramref name="maxVersion"/>.</summary>
+    private static VersionCheckDef LimitOf(string targetModId, string maxVersion) =>
+        new()
+        {
+            maxVersion = maxVersion,
+            modName = RequiringMod,
+            modId = targetModId,
+        };
+
     private const string DialogKeys = "ilyvion.Laboratory.VersionCheck.Dialog.";
     private const string RequiringMod = "Version Check Test Mod";
     private const string HarmonyModId = "brrainz.harmony";
+
+    private static ModMetaData ActiveMod(string modId) =>
+        ModsConfig.ActiveModsInLoadOrder.First(mod =>
+            string.Equals(mod.PackageIdNonUnique, modId, StringComparison.OrdinalIgnoreCase)
+        );
 
     private static void ExpectRequirementLine(
         List<string> texts,
@@ -258,7 +544,7 @@ internal sealed class VersionCheckTests
         string requiredVersion
     )
     {
-        var targetModName = ModLister.GetModWithIdentifier(targetModId, true).Name;
+        var targetModName = ActiveMod(targetModId).Name;
         var line =
             $"{RequiringMod} requires {targetModName} to be at least version {requiredVersion}, "
             + "but you have 1.1.9";
@@ -295,12 +581,18 @@ internal sealed class VersionCheckTests
     private static List<string> DialogTexts(string installedVersion, params VersionCheckDef[] defs)
     {
         using var restorer = new StateRestorer();
+        var settings = IlyvionsLaboratoryMod._mod.Settings;
+        restorer.Set(
+            () => settings.AcknowledgedVersionMismatches,
+            v => settings.AcknowledgedVersionMismatches = v,
+            [.. _acknowledged]
+        );
 
         for (var i = 0; i < defs.Length; i++)
         {
             var def = defs[i];
 
-            var meta = ModLister.GetModWithIdentifier(def.modId, true).meta;
+            var meta = ActiveMod(def.modId).meta;
             restorer.Set(() => meta.modVersion, v => meta.modVersion = v, installedVersion);
 
             def.defName = $"ilyvion_Laboratory_VersionCheckTest{i}";
@@ -313,13 +605,13 @@ internal sealed class VersionCheckTests
 
         var opened = Find
             .WindowStack.Windows.Except(windowsBefore)
-            .OfType<Dialog_MessageBox>()
+            .OfType<VersionMismatchDialog>()
             .ToList();
         foreach (var dialog in opened)
         {
             _ = Find.WindowStack.TryRemove(dialog, doCloseSound: false);
         }
 
-        return [.. opened.Select(d => d.text.RawText)];
+        return [.. opened.Select(d => d.Text)];
     }
 }

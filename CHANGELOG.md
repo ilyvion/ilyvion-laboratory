@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The update notifications on the main menu show how many unread updates there are.
 - The dev mode debug action 'Show mod updates' opens the window with all updates. It reads changelog files again each time it is opened, so mod authors can check how their updates look without restarting the game.
 - UpdateEntry has SourcePackageId, for mods that add updates with UpdateNotifications.RegisterUpdateSource. It keeps a mod muted when its name changes.
+- The warning about mods with the wrong version has buttons that open the Workshop page and website of the affected mods, where they are known.
+- The warning about mods with the wrong version can be turned off for the versions it lists. It returns if one of those versions changes and they still don't match.
+- VersionCheckDef has maxVersion, the newest version of the other mod that works. Players with a newer version are warned. A def can have a maximum version, a minimum version or both.
 
 ### Changed
 
@@ -26,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The details of an update in the update notifications on the main menu start at the top when you select another update, rather than where the previous one was scrolled to.
 - Very short stretches of a target line in a graph are drawn. They were left out before, such as when a target changed quickly in a graph with many entries.
 - An error in one mod's custom type replacement (CustomBackCompatibility.RegisterCustomReplacement) no longer stops saved things of other mods from loading. The replacement is skipped, and its first error is logged with the name of the class it comes from.
+- The check for outdated mods looks at the copy of a mod that is active. With several copies installed, such as a local and a Workshop one, it could look at another copy, and give a false warning or miss an outdated mod.
+- On RimWorld 1.3, the check for an outdated ilyvion's Laboratory also works when a mod writes its package ID with capital letters.
 
 ## [0.33.0] - 2026-12-24
 
