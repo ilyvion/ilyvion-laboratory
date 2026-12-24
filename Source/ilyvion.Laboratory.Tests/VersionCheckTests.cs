@@ -226,8 +226,8 @@ internal sealed class VersionCheckTests
     public static void DialogIsShownInThePlayersLanguage()
     {
         using var restorer = new StateRestorer();
-        SetTranslation(restorer, DialogKeys + "Text", "Translated text:\n{0}\nTranslated end");
-        SetTranslation(restorer, DialogKeys + "Requirement", "{1} >= {2} ({3}) for {0}");
+        restorer.SetTranslation(DialogKeys + "Text", "Translated text:\n{0}\nTranslated end");
+        restorer.SetTranslation(DialogKeys + "Requirement", "{1} >= {2} ({3}) for {0}");
         var targetModName = ModLister.GetModWithIdentifier(HarmonyModId, true).Name;
 
         var texts = DialogTexts("1.1.9", RequirementOf(HarmonyModId, minorVersion: 2));
@@ -251,25 +251,6 @@ internal sealed class VersionCheckTests
     private const string DialogKeys = "ilyvion.Laboratory.VersionCheck.Dialog.";
     private const string RequiringMod = "Version Check Test Mod";
     private const string HarmonyModId = "brrainz.harmony";
-
-    /// <summary>Makes the active language translate <paramref name="key"/> as <paramref name="value"/>.</summary>
-    private static void SetTranslation(StateRestorer restorer, string key, string value)
-    {
-        var translations = LanguageDatabase.activeLanguage.keyedReplacements;
-        var hadOriginal = translations.TryGetValue(key, out var original);
-        restorer.OnDispose(() =>
-        {
-            if (hadOriginal)
-            {
-                translations[key] = original;
-            }
-            else
-            {
-                _ = translations.Remove(key);
-            }
-        });
-        translations[key] = new LoadedLanguage.KeyedReplacement { key = key, value = value };
-    }
 
     private static void ExpectRequirementLine(
         List<string> texts,

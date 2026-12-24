@@ -429,6 +429,95 @@ internal sealed class UpdateNotificationsTests
         }
     }
 
+    private static readonly HashSet<string> _drawnLabels = [];
+
+    private static void RecordDrawnLabel(string label)
+    {
+        if (_drawingListing)
+        {
+            _ = _drawnLabels.Add(label);
+        }
+    }
+
+    private static readonly AdmonitionKind[] _labeledAdmonitions =
+    [
+        AdmonitionKind.Note,
+        AdmonitionKind.Tip,
+        AdmonitionKind.Important,
+        AdmonitionKind.Warning,
+        AdmonitionKind.Caution,
+    ];
+
+    /// <summary>Draws the details of an entry with one admonition of each kind.</summary>
+    private static IEnumerator DrawAdmonitions()
+    {
+        var selected = MakeEntry("selected", new DateTime(2024, 1, 1)) with
+        {
+            ContentList =
+            [
+                .. _labeledAdmonitions.Select(kind => new UpdateContentItem
+                {
+                    text = $"> [!{kind.ToString().ToUpperInvariant()}]\n> Quoted text",
+                }),
+            ],
+        };
+
+        _drawnLabels.Clear();
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(
+                    typeof(Widgets),
+                    nameof(Widgets.Label),
+                    [typeof(Rect), typeof(string)]
+                ),
+                prefix: new HarmonyMethod(
+                    typeof(UpdateNotificationsTests),
+                    nameof(RecordDrawnLabel)
+                )
+            )
+        )
+        {
+            yield return DrawPopup([selected], selected);
+        }
+
+        Expect.IsTrue(_drawnLabels.Contains("Quoted text"), "The admonitions were drawn");
+    }
+
+    private const string AdmonitionKeys = "ilyvion.Laboratory.UpdateNotifications.Admonition.";
+
+    // The labels used to be hardcoded in English. Drawing them once before replacing the
+    // translations also catches labels that are kept in the language they were first drawn in.
+    [Test]
+    public static IEnumerator AdmonitionLabelsAreShownInThePlayersLanguage()
+    {
+        yield return DrawAdmonitions();
+
+        using var restorer = new StateRestorer();
+        foreach (var kind in _labeledAdmonitions)
+        {
+            restorer.SetTranslation(AdmonitionKeys + kind, $"Translated {kind}");
+        }
+
+        yield return DrawAdmonitions();
+
+        foreach (var kind in _labeledAdmonitions)
+        {
+            Expect.IsTrue(
+                _drawnLabels.Contains($"<b>Translated {kind}</b>"),
+                $"The label of {kind} is translated"
+            );
+        }
+    }
+
+    [Test]
+    public static void EveryAdmonitionLabelHasATranslation()
+    {
+        foreach (var kind in _labeledAdmonitions)
+        {
+            Expect.IsTrue((AdmonitionKeys + kind).CanTranslate(), $"{kind} has a translation");
+        }
+    }
+
     private sealed class ListingWindow(Action draw) : Window
     {
         public override void DoWindowContents(Rect inRect) => draw();

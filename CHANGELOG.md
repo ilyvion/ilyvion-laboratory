@@ -50,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ScribeFileUtility.Save keeps the existing file as it was when saving fails, and leaves no incomplete file behind if there was none. The existing file was replaced with an incomplete one before.
 - On RimWorld 1.7, using both ilyvion's Laboratory and Tabula Rasa shows one combined update popup on the main menu, like on earlier versions. Both mods could show their own on top of each other before.
 - CustomStreamReaderScribeLoader.InitLoading and CustomStreamScribeSaver.InitSaving throw an InvalidOperationException when ilyvion's Laboratory is not active as a mod or has not been loaded yet. They only logged an error before, so the calling mod carried on with saving or loading that had never started.
+- The 'Note', 'Tip', 'Important', 'Warning' and 'Caution' labels in mod update notifications can now be translated.
 
 ## [0.32.0] - 2026-12-22
 

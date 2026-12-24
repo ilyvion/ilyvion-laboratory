@@ -351,27 +351,15 @@ internal static class ListingStandardUpdateExtensions
     // plain blockquote with no marker) uses GitHub's own muted quote-bar gray and no icon/label.
     private static readonly Dictionary<
         AdmonitionKind,
-        (Texture2D? Icon, string? Label, Color Color)
+        (Texture2D? Icon, Color Color)
     > AdmonitionStyles = new()
     {
-        [AdmonitionKind.None] = (null, null, new Color(0.545f, 0.576f, 0.62f)),
-        [AdmonitionKind.Note] = (Resources.AdmonitionNote, "Note", new Color(0.345f, 0.651f, 1f)),
-        [AdmonitionKind.Tip] = (Resources.AdmonitionTip, "Tip", new Color(0.247f, 0.725f, 0.314f)),
-        [AdmonitionKind.Important] = (
-            Resources.AdmonitionImportant,
-            "Important",
-            new Color(0.737f, 0.549f, 1f)
-        ),
-        [AdmonitionKind.Warning] = (
-            Resources.AdmonitionWarning,
-            "Warning",
-            new Color(0.824f, 0.6f, 0.133f)
-        ),
-        [AdmonitionKind.Caution] = (
-            Resources.AdmonitionCaution,
-            "Caution",
-            new Color(0.973f, 0.318f, 0.286f)
-        ),
+        [AdmonitionKind.None] = (null, new Color(0.545f, 0.576f, 0.62f)),
+        [AdmonitionKind.Note] = (Resources.AdmonitionNote, new Color(0.345f, 0.651f, 1f)),
+        [AdmonitionKind.Tip] = (Resources.AdmonitionTip, new Color(0.247f, 0.725f, 0.314f)),
+        [AdmonitionKind.Important] = (Resources.AdmonitionImportant, new Color(0.737f, 0.549f, 1f)),
+        [AdmonitionKind.Warning] = (Resources.AdmonitionWarning, new Color(0.824f, 0.6f, 0.133f)),
+        [AdmonitionKind.Caution] = (Resources.AdmonitionCaution, new Color(0.973f, 0.318f, 0.286f)),
     };
 
     // The same color as MarkdownLite.CodeColorHex.
@@ -447,8 +435,8 @@ internal static class ListingStandardUpdateExtensions
         MarkdownText body
     )
     {
-        var (icon, label, color) = AdmonitionStyles[kind];
-        var hasHeader = label != null;
+        var (icon, color) = AdmonitionStyles[kind];
+        var hasHeader = kind != AdmonitionKind.None;
 
         var contentWidth =
             listing.ColumnWidth - BlockquoteBarWidth - (BlockquoteContentPadding * 2);
@@ -490,7 +478,7 @@ internal static class ListingStandardUpdateExtensions
             GUI.color = color;
             Widgets.Label(
                 new Rect(labelX, curY, contentX + contentWidth - labelX, BlockquoteIconSize),
-                $"<b>{label}</b>"
+                $"<b>{LanguageData.UpdateNotifications.Admonition(kind)}</b>"
             );
             GUI.color = Color.white;
             Text.Anchor = anchor;
