@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace ilyvion.Laboratory;
 
 public static class VersionCheck
@@ -34,8 +36,16 @@ public static class VersionCheck
         string TargetModId,
         string TargetModName,
         Version RequiredVersion,
-        Version ActualVersion
+        string ActualVersion
     );
+
+    /// <summary>
+    /// Parses a mod's version, ignoring a pre-release suffix: 1.2.0-beta.1 counts as 1.2.0.
+    /// </summary>
+    internal static bool TryParseModVersion(
+        string? modVersion,
+        [NotNullWhen(true)] out Version? version
+    ) => Version.TryParse(modVersion?.Split('-')[0], out version);
 
     internal static Dictionary<string, VersionRequirement>? RequiredVersionRequests { get; set; } =
     [];

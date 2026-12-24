@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Update notifications show web addresses with underscores in them, links inside bold or italic text, and formatting inside other formatting correctly.
 - FormatCount shortens large negative numbers like it does positive ones, such as -1.5 k for -1500.
+- The check for whether a mod is new enough for the mods that depend on it works for pre-releases too, such as 1.2.0-beta.1, which counts as 1.2.0. These were skipped, with a warning in the log.
 
 ## [0.32.0] - 2026-12-22
 

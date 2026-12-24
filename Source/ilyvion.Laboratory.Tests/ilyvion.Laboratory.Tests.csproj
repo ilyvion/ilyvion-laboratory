@@ -44,6 +44,10 @@
         </ProjectReference>
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.packageIdLowerCase" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.appendPackageIdSteamPostfix" />
+        <Publicize Include="Assembly-CSharp:Verse.ModMetaData.meta" />
+        <Publicize Include="Assembly-CSharp:Verse.ModMetaData+ModMetaDataInternal" />
+        <Publicize Include="Assembly-CSharp:Verse.ModMetaData+ModMetaDataInternal.modVersion" />
+        <Publicize Include="Assembly-CSharp:Verse.DefDatabase`1.Remove" />
         <Publicize Include="Assembly-CSharp:Verse.TickManager.curTimeSpeed" />
         <Publicize Include="Assembly-CSharp:Verse.Messages.liveMessages" />
     </ItemGroup>

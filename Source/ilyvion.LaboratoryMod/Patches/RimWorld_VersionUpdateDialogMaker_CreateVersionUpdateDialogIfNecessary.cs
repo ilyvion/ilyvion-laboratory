@@ -14,7 +14,8 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
     private static bool TryGetTargetModActualVersion(
         VersionCheckDef item,
         [NotNullWhen(true)] out string? targetModName,
-        [NotNullWhen(true)] out Version? actualVersion
+        [NotNullWhen(true)] out Version? actualVersion,
+        [NotNullWhen(true)] out string? actualVersionText
     )
     {
 #if v1_3
@@ -22,6 +23,7 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
         {
             targetModName = "ilyvion's Laboratory";
             actualVersion = VersionCheck.OurVersion;
+            actualVersionText = actualVersion.ToString();
             return true;
         }
 
@@ -32,6 +34,7 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
         );
         targetModName = null;
         actualVersion = null;
+        actualVersionText = null;
         return false;
 #else
         var targetMod = ModLister.GetModWithIdentifier(item.modId, true);
@@ -40,10 +43,11 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
             // Target mod isn't installed/active; nothing to check against.
             targetModName = null;
             actualVersion = null;
+            actualVersionText = null;
             return false;
         }
 
-        if (!Version.TryParse(targetMod.ModVersion, out var parsedVersion))
+        if (!VersionCheck.TryParseModVersion(targetMod.ModVersion, out var parsedVersion))
         {
             Laboratory.Logger.LogWarning(
                 $"VersionCheckDef '{item.defName}' (from '{item.modName}') checks the version "
@@ -52,16 +56,18 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
             );
             targetModName = null;
             actualVersion = null;
+            actualVersionText = null;
             return false;
         }
 
         targetModName = targetMod.Name;
         actualVersion = parsedVersion;
+        actualVersionText = targetMod.ModVersion;
         return true;
 #endif
     }
 
-    private static void Postfix()
+    internal static void Postfix()
     {
         var requiredVersionRequests = VersionCheck.RequiredVersionRequests;
 
@@ -72,7 +78,14 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
                 continue;
             }
 
-            if (!TryGetTargetModActualVersion(item, out var targetModName, out var actualVersion))
+            if (
+                !TryGetTargetModActualVersion(
+                    item,
+                    out var targetModName,
+                    out var actualVersion,
+                    out var actualVersionText
+                )
+            )
             {
                 continue;
             }
@@ -94,7 +107,7 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
                             item.modId,
                             targetModName,
                             requiredVersion,
-                            actualVersion
+                            actualVersionText
                         );
                     }
                 }
@@ -106,7 +119,7 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
                             item.modId,
                             targetModName,
                             requiredVersion,
-                            actualVersion
+                            actualVersionText
                         )
                     );
                 }
