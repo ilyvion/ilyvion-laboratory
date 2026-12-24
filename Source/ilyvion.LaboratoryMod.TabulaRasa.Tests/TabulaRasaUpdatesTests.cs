@@ -182,6 +182,7 @@ internal sealed class TabulaRasaUpdatesTests
         Expect.IsNotNull(entry, "The update is listed");
         Expect.AreEqual(new DateTime(2026, 1, 2), entry.Date);
         Expect.AreEqual("Something happened", entry.ContentList[0].text);
+        Expect.AreEqual("ilyvion.laboratory", entry.SourcePackageId);
     }
 
     // Tabula Rasa's own update settings do nothing while its popup is hidden, and nothing used to

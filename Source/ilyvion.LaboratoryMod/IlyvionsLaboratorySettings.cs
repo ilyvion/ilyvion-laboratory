@@ -47,6 +47,8 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
             "updateNotificationsMarkedAsSeen"
         );
         UpdateNotifications.MarkedAsSeen ??= [];
+        Scribe_Collections.Look(ref UpdateNotifications.MutedMods, "updateNotificationsMutedMods");
+        UpdateNotifications.MutedMods ??= [];
 
         // Verse's ParseHelper has no built-in DateTime parser, so Scribe_Values.Look can't
         // round-trip a DateTime directly - scribe its ticks instead.
@@ -85,7 +87,7 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
     internal void SetShowModUpdates(bool value)
     {
         ShowModUpdatesOverride = value;
-        UpdateNotifications.ShowModUpdates = value;
+        UpdateNotifications.SetShowModUpdates(value);
     }
 
     /// <summary>
@@ -94,13 +96,24 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
     internal void ResetShowModUpdates()
     {
         ShowModUpdatesOverride = null;
-        UpdateNotifications.ShowModUpdates = DefaultShowModUpdates;
+        UpdateNotifications.SetShowModUpdates(DefaultShowModUpdates);
     }
 
     internal void DoWindowContents(Rect inRect)
     {
         var listing = new Listing_Standard();
         listing.Begin(inRect);
+
+        if (
+            ButtonWithTooltip(
+                listing,
+                LanguageData.UpdateNotifications.Settings.OpenHistory.Self,
+                LanguageData.UpdateNotifications.Settings.OpenHistory.Tip
+            )
+        )
+        {
+            UpdateHistoryWindow.Open();
+        }
 
         var showModUpdates = UpdateNotifications.ShowModUpdates;
         listing.CheckboxLabeled(

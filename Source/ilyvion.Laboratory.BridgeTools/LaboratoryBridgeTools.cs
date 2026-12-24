@@ -126,6 +126,7 @@ public sealed class LaboratoryBridgeTools
             null,
             false
         );
+        UpdateNotifications.HiddenForNow = false;
         UpdateNotifications.AllUpdatesCached = [entry];
         UpdateNotifications._selectedUpdate = entry;
         await ctx.Game.FramesAsync(FramesPerEvent, cancellationToken: cancellationToken);

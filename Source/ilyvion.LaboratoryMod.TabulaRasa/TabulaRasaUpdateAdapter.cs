@@ -42,7 +42,10 @@ internal static class TabulaRasaUpdateAdapter
                 null,
                 def.linkUrl,
                 def.important
-            );
+            )
+            {
+                SourcePackageId = def.modContentPack.PackageIdPlayerFacing,
+            };
     }
 #else
     public static IEnumerable<UpdateEntry> GetEntries() =>
@@ -86,7 +89,10 @@ internal static class TabulaRasaUpdateAdapter
             def.links?.Select(ToLink).ToList(),
             def.linkUrl,
             def.important
-        );
+        )
+        {
+            SourcePackageId = def.modContentPack.PackageIdPlayerFacing,
+        };
     }
 
     private static UpdateContentItem ToContentItem(global::TabulaRasa.UpdateItem item) =>

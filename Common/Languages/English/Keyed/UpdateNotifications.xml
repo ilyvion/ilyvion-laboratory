@@ -2,6 +2,21 @@
 
 <LanguageData>
     <ilyvion.Laboratory.UpdateNotifications.ModUpdates>Mod Updates</ilyvion.Laboratory.UpdateNotifications.ModUpdates>
+    <!-- params: {0}: count -->
+    <ilyvion.Laboratory.UpdateNotifications.ModUpdates.WithUnread>Mod Updates ({0} unread)</ilyvion.Laboratory.UpdateNotifications.ModUpdates.WithUnread>
+    <ilyvion.Laboratory.UpdateNotifications.AllUpdates>All updates</ilyvion.Laboratory.UpdateNotifications.AllUpdates>
+    <ilyvion.Laboratory.UpdateNotifications.HideForNow>Hide until the game is restarted</ilyvion.Laboratory.UpdateNotifications.HideForNow>
+    <ilyvion.Laboratory.UpdateNotifications.TurnOff.Label>Turn off</ilyvion.Laboratory.UpdateNotifications.TurnOff.Label>
+    <ilyvion.Laboratory.UpdateNotifications.History.Empty>None of your mods have any updates to show.</ilyvion.Laboratory.UpdateNotifications.History.Empty>
+    <ilyvion.Laboratory.UpdateNotifications.History.SelectUpdate>Select an update to read it</ilyvion.Laboratory.UpdateNotifications.History.SelectUpdate>
+    <ilyvion.Laboratory.UpdateNotifications.History.Unread>Unread</ilyvion.Laboratory.UpdateNotifications.History.Unread>
+    <!-- params: {0}: count -->
+    <ilyvion.Laboratory.UpdateNotifications.History.UnreadCount>{0} unread</ilyvion.Laboratory.UpdateNotifications.History.UnreadCount>
+    <ilyvion.Laboratory.UpdateNotifications.History.MarkAsUnread>Mark as unread</ilyvion.Laboratory.UpdateNotifications.History.MarkAsUnread>
+    <ilyvion.Laboratory.UpdateNotifications.History.Mute>Mute</ilyvion.Laboratory.UpdateNotifications.History.Mute>
+    <ilyvion.Laboratory.UpdateNotifications.History.Mute.Tip>Leave this mod's updates out of the main menu's list. You can still read them here.</ilyvion.Laboratory.UpdateNotifications.History.Mute.Tip>
+    <ilyvion.Laboratory.UpdateNotifications.History.Unmute>Unmute</ilyvion.Laboratory.UpdateNotifications.History.Unmute>
+    <ilyvion.Laboratory.UpdateNotifications.History.Unmute.Tip>Include this mod's updates in the main menu's list again.</ilyvion.Laboratory.UpdateNotifications.History.Unmute.Tip>
     <ilyvion.Laboratory.UpdateNotifications.Close>Close</ilyvion.Laboratory.UpdateNotifications.Close>
     <ilyvion.Laboratory.UpdateNotifications.TurnOff>Turn off mod update notifications (they can be turned back on in ilyvion's Laboratory's mod settings)</ilyvion.Laboratory.UpdateNotifications.TurnOff>
     <ilyvion.Laboratory.UpdateNotifications.MarkAsRead>Mark as read</ilyvion.Laboratory.UpdateNotifications.MarkAsRead>
@@ -11,6 +26,8 @@
     <ilyvion.Laboratory.UpdateNotifications.Admonition.Important>Important</ilyvion.Laboratory.UpdateNotifications.Admonition.Important>
     <ilyvion.Laboratory.UpdateNotifications.Admonition.Warning>Warning</ilyvion.Laboratory.UpdateNotifications.Admonition.Warning>
     <ilyvion.Laboratory.UpdateNotifications.Admonition.Caution>Caution</ilyvion.Laboratory.UpdateNotifications.Admonition.Caution>
+    <ilyvion.Laboratory.UpdateNotifications.Settings.OpenHistory>Show all mod updates</ilyvion.Laboratory.UpdateNotifications.Settings.OpenHistory>
+    <ilyvion.Laboratory.UpdateNotifications.Settings.OpenHistory.Tip>Browse every update of your mods, including old ones and those you have marked as read, and mute the mods whose updates you don't want on the main menu.</ilyvion.Laboratory.UpdateNotifications.Settings.OpenHistory.Tip>
     <ilyvion.Laboratory.UpdateNotifications.Settings.ShowModUpdates>Show mod update notifications</ilyvion.Laboratory.UpdateNotifications.Settings.ShowModUpdates>
     <ilyvion.Laboratory.UpdateNotifications.Settings.ShowModUpdates.Tip>List what's new in your mods on the main menu.\n\nUntil you change this setting, it is on, unless the mod Show Mod Updates is active, since that mod already shows mod updates.\n\nIf the mod Tabula Rasa is active, this also covers the updates it would show itself.</ilyvion.Laboratory.UpdateNotifications.Settings.ShowModUpdates.Tip>
     <ilyvion.Laboratory.UpdateNotifications.Settings.ResetShowModUpdates>Use the default for showing notifications</ilyvion.Laboratory.UpdateNotifications.Settings.ResetShowModUpdates>
@@ -18,12 +35,12 @@
     <ilyvion.Laboratory.UpdateNotifications.Settings.ResetShowModUpdates.DoneOn>Mod update notifications use the default again, which is currently on.</ilyvion.Laboratory.UpdateNotifications.Settings.ResetShowModUpdates.DoneOn>
     <ilyvion.Laboratory.UpdateNotifications.Settings.ResetShowModUpdates.DoneOff>Mod update notifications use the default again, which is currently off because Show Mod Updates is active.</ilyvion.Laboratory.UpdateNotifications.Settings.ResetShowModUpdates.DoneOff>
     <ilyvion.Laboratory.UpdateNotifications.Settings.ShowAllOldUpdates>Show all old updates</ilyvion.Laboratory.UpdateNotifications.Settings.ShowAllOldUpdates>
-    <ilyvion.Laboratory.UpdateNotifications.Settings.ShowAllOldUpdates.Tip>Include updates of any age in the main menu's list, except those you have marked as read. Use the button below to hide old updates again.</ilyvion.Laboratory.UpdateNotifications.Settings.ShowAllOldUpdates.Tip>
+    <ilyvion.Laboratory.UpdateNotifications.Settings.ShowAllOldUpdates.Tip>Include updates of any age in the main menu's list, except those you have marked as read and those of muted mods. Use the button below to hide old updates again.</ilyvion.Laboratory.UpdateNotifications.Settings.ShowAllOldUpdates.Tip>
     <ilyvion.Laboratory.UpdateNotifications.Settings.ShowAllOldUpdates.Done>While mod update notifications are on, the main menu includes updates of any age.</ilyvion.Laboratory.UpdateNotifications.Settings.ShowAllOldUpdates.Done>
     <ilyvion.Laboratory.UpdateNotifications.Settings.HideOldUpdates>Hide updates from before today</ilyvion.Laboratory.UpdateNotifications.Settings.HideOldUpdates>
     <ilyvion.Laboratory.UpdateNotifications.Settings.HideOldUpdates.Tip>Only include updates dated today or later in the main menu's list. Use the button above to show old updates again.</ilyvion.Laboratory.UpdateNotifications.Settings.HideOldUpdates.Tip>
     <ilyvion.Laboratory.UpdateNotifications.Settings.HideOldUpdates.Done>While mod update notifications are on, the main menu only includes updates from today on.</ilyvion.Laboratory.UpdateNotifications.Settings.HideOldUpdates.Done>
     <ilyvion.Laboratory.UpdateNotifications.Settings.UnmarkAllAsSeen>Unmark all updates as seen</ilyvion.Laboratory.UpdateNotifications.Settings.UnmarkAllAsSeen>
-    <ilyvion.Laboratory.UpdateNotifications.Settings.UnmarkAllAsSeen.Tip>Include updates you have marked as read in the main menu's list again, unless they are hidden for being old.</ilyvion.Laboratory.UpdateNotifications.Settings.UnmarkAllAsSeen.Tip>
+    <ilyvion.Laboratory.UpdateNotifications.Settings.UnmarkAllAsSeen.Tip>Include updates you have marked as read in the main menu's list again, unless they are hidden for being old or their mod is muted.</ilyvion.Laboratory.UpdateNotifications.Settings.UnmarkAllAsSeen.Tip>
     <ilyvion.Laboratory.UpdateNotifications.Settings.UnmarkAllAsSeen.Done>No updates are marked as read any more.</ilyvion.Laboratory.UpdateNotifications.Settings.UnmarkAllAsSeen.Done>
 </LanguageData>

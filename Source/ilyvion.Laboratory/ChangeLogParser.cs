@@ -107,6 +107,9 @@ internal static class ChangeLogParser
                     linkUrl,
                     important
                 )
+                {
+                    Version = version,
+                }
             );
         }
 

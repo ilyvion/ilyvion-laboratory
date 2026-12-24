@@ -37,6 +37,20 @@ public static class DebugActions
 
     [IlyvionDebugAction(
         IlyvionDebugActionAttribute.IlyvionLaboratoryCategory,
+        "Show mod updates",
+        allowedGameStates = AllowedGameStates.Entry
+    )]
+    private static void ShowModUpdates() => UpdateHistoryWindow.Open();
+
+    [IlyvionDebugAction(
+        IlyvionDebugActionAttribute.IlyvionLaboratoryCategory,
+        "Show mod updates",
+        allowedGameStates = AllowedGameStates.Playing
+    )]
+    private static void ShowModUpdatesPlaying() => ShowModUpdates();
+
+    [IlyvionDebugAction(
+        IlyvionDebugActionAttribute.IlyvionLaboratoryCategory,
         "List coroutines",
         allowedGameStates = AllowedGameStates.Playing
     )]

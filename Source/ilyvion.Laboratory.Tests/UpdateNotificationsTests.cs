@@ -64,18 +64,75 @@ internal sealed class UpdateNotificationsTests
             false
         );
 
+    private static List<UpdateEntry> ComputeAllUpdates(
+        IEnumerable<UpdateDef> defs,
+        IEnumerable<UpdateEntry> externalEntries,
+        ICollection<string> markedAsSeen,
+        DateTime cutoffDate
+    ) =>
+        UpdateNotifications.FilterToShown(
+            UpdateNotifications.ComputeAllEntries(defs, externalEntries),
+            markedAsSeen,
+            cutoffDate,
+            mutedMods: []
+        );
+
+    [Test]
+    public static void FilterToShownLeavesOutTheEntriesOfMutedMods()
+    {
+        var muted = MakeEntry("muted", new DateTime(2024, 1, 2)) with
+        {
+            SourcePackageId = "Author.Muted",
+        };
+        var other = MakeEntry("other", new DateTime(2024, 1, 1)) with
+        {
+            SourcePackageId = "Author.Other",
+        };
+
+        var result = UpdateNotifications.FilterToShown(
+            [muted, other],
+            [],
+            DateTime.MinValue,
+            [muted.MuteKey]
+        );
+
+        Expect.AreEqual("other", string.Join(",", result.Select(entry => entry.Key)));
+    }
+
+    [Test]
+    public static void MuteKeyFollowsThePackageIdOverTheModName()
+    {
+        var entry = MakeEntry("a", new DateTime(2024, 1, 1));
+        var withId = entry with { SourcePackageId = "Author.Mod" };
+
+        Expect.AreEqual(entry.SourceModName, entry.MuteKey);
+        Expect.AreEqual(
+            withId.MuteKey,
+            (withId with { SourcePackageId = "author.mod", SourceModName = "Renamed" }).MuteKey
+        );
+        Expect.IsTrue(withId.MuteKey != entry.MuteKey, "The package id is used");
+    }
+
+    [Test]
+    public static void EntriesOfAChangeLogDefHaveItsPackageIdAndTheirVersion() =>
+        WithChangeLogDef(
+            "## [1.0.0] - 2025-01-01\n\n- Good.\n",
+            (def, _) =>
+            {
+                var entry = UpdateNotifications.ComputeAllEntries([def], []).Single();
+
+                Expect.AreEqual("ilyvion.laboratory", entry.SourcePackageId);
+                Expect.AreEqual("1.0.0", entry.Version);
+            }
+        );
+
     [Test]
     public static void ComputeAllUpdatesFiltersOutEntriesMarkedAsSeen()
     {
         var seen = MakeEntry("seen", new DateTime(2024, 1, 1));
         var unseen = MakeEntry("unseen", new DateTime(2024, 1, 2));
 
-        var result = UpdateNotifications.ComputeAllUpdates(
-            [],
-            [seen, unseen],
-            ["seen"],
-            DateTime.MinValue
-        );
+        var result = ComputeAllUpdates([], [seen, unseen], ["seen"], DateTime.MinValue);
 
         Expect.AreEqual(1, result.Count);
         Expect.AreEqual("unseen", result[0].Key);
@@ -87,12 +144,7 @@ internal sealed class UpdateNotificationsTests
         var old = MakeEntry("old", new DateTime(2020, 1, 1));
         var recent = MakeEntry("recent", new DateTime(2024, 1, 1));
 
-        var result = UpdateNotifications.ComputeAllUpdates(
-            [],
-            [old, recent],
-            [],
-            new DateTime(2023, 1, 1)
-        );
+        var result = ComputeAllUpdates([], [old, recent], [], new DateTime(2023, 1, 1));
 
         Expect.AreEqual(1, result.Count);
         Expect.AreEqual("recent", result[0].Key);
@@ -104,12 +156,7 @@ internal sealed class UpdateNotificationsTests
         var empty = MakeEntry("empty", new DateTime(2024, 1, 1), withContent: false);
         var withContent = MakeEntry("withContent", new DateTime(2024, 1, 2));
 
-        var result = UpdateNotifications.ComputeAllUpdates(
-            [],
-            [empty, withContent],
-            [],
-            DateTime.MinValue
-        );
+        var result = ComputeAllUpdates([], [empty, withContent], [], DateTime.MinValue);
 
         Expect.AreEqual(1, result.Count);
         Expect.AreEqual("withContent", result[0].Key);
@@ -122,12 +169,7 @@ internal sealed class UpdateNotificationsTests
         var newest = MakeEntry("newest", new DateTime(2024, 1, 1));
         var middle = MakeEntry("middle", new DateTime(2023, 1, 1));
 
-        var result = UpdateNotifications.ComputeAllUpdates(
-            [],
-            [oldest, newest, middle],
-            [],
-            DateTime.MinValue
-        );
+        var result = ComputeAllUpdates([], [oldest, newest, middle], [], DateTime.MinValue);
 
         Expect.IsTrue(result.Select(entry => entry.Key).ToList().Contains("newest"));
         Expect.AreEqual("newest", result[0].Key);
@@ -183,12 +225,7 @@ internal sealed class UpdateNotificationsTests
 
                 for (var i = 0; i < 2; i++)
                 {
-                    var result = UpdateNotifications.ComputeAllUpdates(
-                        [def],
-                        [other],
-                        [],
-                        DateTime.MinValue
-                    );
+                    var result = ComputeAllUpdates([def], [other], [], DateTime.MinValue);
 
                     Expect.AreEqual(2, result.Count);
                     Expect.AreEqual($"{def.defName}:1.0.0", result[0].Key);
@@ -226,12 +263,7 @@ internal sealed class UpdateNotificationsTests
                     List<UpdateEntry>? result = null;
                     try
                     {
-                        result = UpdateNotifications.ComputeAllUpdates(
-                            [def],
-                            [other],
-                            [],
-                            DateTime.MinValue
-                        );
+                        result = ComputeAllUpdates([def], [other], [], DateTime.MinValue);
                     }
                     catch (IOException) { }
 
@@ -366,6 +398,7 @@ internal sealed class UpdateNotificationsTests
     private static bool _drawingListing;
     private static bool _scrollToEnd;
     private static bool _listOverflows;
+    private static float _lastScrollY;
     private static readonly HashSet<string> _drawnKeys = [];
 
     private static void RecordDrawnEntry(UpdateEntry info)
@@ -388,6 +421,7 @@ internal sealed class UpdateNotificationsTests
         {
             scrollPosition.y = viewRect.height - outRect.height;
         }
+        _lastScrollY = scrollPosition.y;
     }
 
     /// <summary>
@@ -509,6 +543,152 @@ internal sealed class UpdateNotificationsTests
 
         Expect.AreEqual(6, _drawnKeys.Count, "Entries drawn");
         Expect.IsFalse(_listOverflows, "The list needs scrolling");
+    }
+
+    private static UpdateEntry MakeLongEntry(string key) =>
+        MakeEntry(key, new DateTime(2024, 1, 1)) with
+        {
+            ContentList =
+            [
+                new UpdateContentItem
+                {
+                    text = string.Join("\n", Enumerable.Repeat("- Line", 100)),
+                },
+            ],
+        };
+
+    // The details used to stay scrolled to where the previous update was.
+    [Test]
+    public static IEnumerator SelectingAnotherUpdateScrollsTheDetailsToTheTop()
+    {
+        var first = MakeLongEntry("first");
+        var second = MakeLongEntry("second");
+
+        _scrollToEnd = true;
+        yield return DrawPopup([first, second], first);
+        Expect.IsTrue(_lastScrollY > 0f, "The first update is scrolled down");
+
+        _scrollToEnd = false;
+        yield return DrawPopup([first, second], first);
+        Expect.IsTrue(_lastScrollY > 0f, "The same update stays scrolled down");
+
+        yield return DrawPopup([first, second], second);
+        Expect.AreEqual(0f, _lastScrollY, "Scroll position of the second update");
+    }
+
+    private static string? _buttonToClick;
+
+    private static void ClickButton(string label, ref bool __result) => Click(label, ref __result);
+
+    private static void ClickIcon(string? tooltip, ref bool __result) =>
+        Click(tooltip, ref __result);
+
+    private static void Click(string? text, ref bool result)
+    {
+        if (_drawingListing && text != null && text == _buttonToClick)
+        {
+            _buttonToClick = null;
+            result = true;
+        }
+    }
+
+    /// <summary>
+    /// Draws the popup with one entry and clicks the button whose label or tooltip has the given
+    /// translation key.
+    /// </summary>
+    private static IEnumerator ClickInPopup(string key)
+    {
+        _buttonToClick = $"ilyvion.Laboratory.UpdateNotifications.{key}".Translate();
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(
+                    typeof(Widgets),
+                    nameof(Widgets.ButtonText),
+                    [
+                        typeof(Rect),
+                        typeof(string),
+                        typeof(bool),
+                        typeof(bool),
+                        typeof(bool),
+                        typeof(TextAnchor?),
+                    ]
+                ),
+                postfix: new HarmonyMethod(typeof(UpdateNotificationsTests), nameof(ClickButton))
+            )
+        )
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(
+                    typeof(UpdateDetailsView),
+                    nameof(UpdateDetailsView.DoIconButton)
+                ),
+                postfix: new HarmonyMethod(typeof(UpdateNotificationsTests), nameof(ClickIcon))
+            )
+        )
+        {
+            yield return DrawPopup([MakeEntry("0", new DateTime(2024, 1, 1))], selected: null);
+        }
+
+        Expect.IsTrue(_buttonToClick == null, "The button was found and clicked");
+    }
+
+    private static int _timesTurnedOff;
+
+    private static StateRestorer PinPopup()
+    {
+        var restorer = new StateRestorer();
+        restorer.Set(
+            () => UpdateNotifications.HiddenForNow,
+            v => UpdateNotifications.HiddenForNow = v,
+            false
+        );
+        _timesTurnedOff = 0;
+        restorer.Set(
+            () => UpdateNotifications.TurnOffModUpdates,
+            v => UpdateNotifications.TurnOffModUpdates = v,
+            () => _timesTurnedOff++
+        );
+        return restorer;
+    }
+
+    // The close button used to turn the notifications of every mod off for good.
+    [Test]
+    public static IEnumerator ClosingThePopupOnlyHidesItForNow()
+    {
+        using var restorer = PinPopup();
+        yield return ClickInPopup("HideForNow");
+
+        Expect.AreEqual(0, _timesTurnedOff, "Times turned off");
+        Expect.IsTrue(UpdateNotifications.HiddenForNow, "The popup is hidden");
+
+        yield return DrawListing(entryCount: 1, scrollToEnd: false);
+
+        Expect.AreEqual(0, _drawnKeys.Count, "Entries drawn while hidden");
+    }
+
+    [Test]
+    public static IEnumerator ThePopupHasAButtonToTurnItOff()
+    {
+        using var restorer = PinPopup();
+        yield return ClickInPopup("TurnOff.Label");
+
+        Expect.AreEqual(1, _timesTurnedOff, "Times turned off");
+    }
+
+    [Test]
+    public static IEnumerator ThePopupOpensTheListOfAllUpdates()
+    {
+        using var restorer = PinPopup();
+        try
+        {
+            yield return ClickInPopup("AllUpdates");
+
+            Expect.IsTrue(Find.WindowStack.IsOpen<UpdateHistoryWindow>(), "The list is open");
+        }
+        finally
+        {
+            _ = Find.WindowStack.TryRemove(typeof(UpdateHistoryWindow), doCloseSound: false);
+        }
     }
 
     private static readonly List<string> _parsedTexts = [];

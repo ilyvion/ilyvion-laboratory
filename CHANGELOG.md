@@ -10,10 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The dev mode debug action 'List coroutines' shows the unfinished coroutines of the current game, with whether each has started or is paused, and what it is waiting for. Mods can get the same information from MultiTickCoroutineManager.GetCoroutineSnapshots, and a coroutine's name from CoroutineHandle.DebugHandle.
+- A window with every update of your mods, grouped by mod, including old ones and those you have marked as read. Open it with the 'All updates' button of the update notifications on the main menu, or from this mod's settings, which also works during a game. Updates can be marked as read or unread there.
+- The updates of a single mod can be muted in the window with all updates, which keeps them out of the update notifications on the main menu.
+- The update notifications on the main menu show how many unread updates there are.
+- The dev mode debug action 'Show mod updates' opens the window with all updates. It reads changelog files again each time it is opened, so mod authors can check how their updates look without restarting the game.
+- UpdateEntry has SourcePackageId, for mods that add updates with UpdateNotifications.RegisterUpdateSource. It keeps a mod muted when its name changes.
 
 ### Changed
 
 - Coroutines started without a name are named after the class and method they come from in log messages, rather than 'Unnamed' and a number.
+- The close button of the update notifications on the main menu hides them until the game is restarted. It turned them off for good before, which now has its own 'Turn off' button.
+
+### Fixed
+
+- The details of an update in the update notifications on the main menu start at the top when you select another update, rather than where the previous one was scrolled to.
 
 ## [0.33.0] - 2026-12-24
 

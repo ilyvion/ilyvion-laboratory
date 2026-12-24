@@ -22,7 +22,23 @@ public sealed record UpdateEntry(
     List<UpdateLink>? Links,
     string? LinkUrl,
     bool Important
-);
+)
+{
+    /// <summary>
+    /// The package id of the mod the update belongs to. The player can mute the updates of a mod;
+    /// without a package id, <see cref="SourceModName"/> tells which mod that is, so the mute is
+    /// lost when that name changes.
+    /// </summary>
+    [SinceVersion(0, 34, 0)]
+    public string? SourcePackageId { get; init; }
+
+    /// <summary>The version from a changelog, or null for updates that don't have one.</summary>
+    internal string? Version { get; init; }
+
+    /// <summary>Identifies the mod for <see cref="UpdateNotifications.MutedMods"/>.</summary>
+    internal string MuteKey =>
+        SourcePackageId.NullOrEmpty() ? SourceModName : SourcePackageId!.ToUpperInvariant();
+}
 #pragma warning restore CA1054, CA1056
 
 internal static class UpdateDefExtensions
@@ -99,7 +115,10 @@ internal static class UpdateDefExtensions
 
             foreach (var entry in entries)
             {
-                yield return entry;
+                yield return entry with
+                {
+                    SourcePackageId = def.modContentPack.PackageIdPlayerFacing,
+                };
             }
 
             yield break;
@@ -119,6 +138,9 @@ internal static class UpdateDefExtensions
             def.links,
             def.linkUrl,
             def.important
-        );
+        )
+        {
+            SourcePackageId = def.modContentPack.PackageIdPlayerFacing,
+        };
     }
 }

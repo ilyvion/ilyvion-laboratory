@@ -13,8 +13,8 @@ public static class UpdateNotifications
 {
     internal static UpdateEntry? _selectedUpdate;
     private static readonly ScrollViewStatus _listScrollStatus = new();
-    private static Vector2 _updateScrollPosition;
-    private static float _updateViewRectHeight;
+    private static readonly UpdateDetailsView _detailsView = new();
+    private static List<UpdateEntry>? AllEntriesCached { get; set; }
 
     internal static List<UpdateEntry>? AllUpdatesCached { get; set; }
 
@@ -23,6 +23,18 @@ public static class UpdateNotifications
     /// settings - not for other mods to poke at directly, hence internal rather than public.
     /// </summary>
     internal static bool ShowModUpdates = true;
+
+    /// <summary>
+    /// Whether the player closed the popup, which hides it until the game restarts or the player
+    /// makes updates show up in it again.
+    /// </summary>
+    internal static bool HiddenForNow;
+
+    /// <summary>
+    /// Keys (see <see cref="UpdateEntry.MuteKey"/>) of mods whose updates are left out of the
+    /// popup. Persisted by the hosting mod's settings.
+    /// </summary>
+    internal static List<string> MutedMods = [];
 
     /// <summary>
     /// Keys (see <see cref="UpdateEntry.Key"/>) of entries the player has dismissed. Persisted by
@@ -39,14 +51,16 @@ public static class UpdateNotifications
     internal static DateTime CutoffDate = DateTime.MinValue;
 
     /// <summary>
-    /// Called after the player marks an entry as seen, so the hosting mod can persist
-    /// <see cref="MarkedAsSeen"/>. Wired up by the hosting mod at startup.
+    /// Called after the player marks an entry as seen or unseen, or mutes or unmutes a mod, so the
+    /// hosting mod can persist <see cref="MarkedAsSeen"/> and <see cref="MutedMods"/>. Wired up by
+    /// the hosting mod at startup.
     /// </summary>
     internal static Action? SaveSettings;
 
     /// <summary>
-    /// Called when the player closes the popup with its close button, so the hosting mod can turn
-    /// <see cref="ShowModUpdates"/> off and persist that. Wired up by the hosting mod at startup.
+    /// Called when the player turns the popup off with its button for that, so the hosting mod can
+    /// turn <see cref="ShowModUpdates"/> off and persist that. Wired up by the hosting mod at
+    /// startup.
     /// </summary>
     internal static Action? TurnOffModUpdates;
 
@@ -66,41 +80,69 @@ public static class UpdateNotifications
         InvalidateAllUpdatesCache();
     }
 
+    /// <summary>
+    /// The unread updates that the popup shows, newest first.
+    /// </summary>
     public static List<UpdateEntry> AllUpdates =>
-        AllUpdatesCached ??= ComputeAllUpdates(
+        AllUpdatesCached ??= FilterToShown(AllEntries, MarkedAsSeen, CutoffDate, MutedMods);
+
+    /// <summary>
+    /// Every update, newest first, including those that <see cref="AllUpdates"/> leaves out for
+    /// being read, old or from a muted mod.
+    /// </summary>
+    internal static List<UpdateEntry> AllEntries =>
+        AllEntriesCached ??= ComputeAllEntries(
             DefDatabase<UpdateDef>.AllDefsListForReading,
-            ExternalSources.SelectMany(source => source.GetEntriesOrNone()),
-            MarkedAsSeen,
-            CutoffDate
+            ExternalSources.SelectMany(source => source.GetEntriesOrNone())
         );
 
     /// <summary>
-    /// Pure merge/filter/sort step, kept separate from <see cref="AllUpdates"/> so it's testable
-    /// without <c>DefDatabase</c>/game state.
+    /// Pure merge/sort step, kept separate from <see cref="AllEntries"/> so it's testable without
+    /// <c>DefDatabase</c>/game state.
     /// </summary>
-    internal static List<UpdateEntry> ComputeAllUpdates(
+    internal static List<UpdateEntry> ComputeAllEntries(
         IEnumerable<UpdateDef> defs,
-        IEnumerable<UpdateEntry> externalEntries,
+        IEnumerable<UpdateEntry> externalEntries
+    ) =>
+        [
+            .. defs.SelectMany(def => def.ToUpdateEntriesOrNone())
+                .Concat(externalEntries)
+                .Where(entry => !entry.ContentList.NullOrEmpty())
+                .OrderByDescending(entry => entry.Date),
+        ];
+
+    /// <summary>
+    /// Pure filter step, kept separate from <see cref="AllUpdates"/> so it's testable without game
+    /// state.
+    /// </summary>
+    internal static List<UpdateEntry> FilterToShown(
+        IEnumerable<UpdateEntry> entries,
         ICollection<string> markedAsSeen,
-        DateTime cutoffDate
-    )
-    {
-        var entries = defs.SelectMany(def => def.ToUpdateEntriesOrNone()).Concat(externalEntries);
+        DateTime cutoffDate,
+        ICollection<string> mutedMods
+    ) =>
+        [
+            .. entries.Where(entry =>
+                !markedAsSeen.Contains(entry.Key)
+                && entry.Date >= cutoffDate
+                && !mutedMods.Contains(entry.MuteKey)
+            ),
+        ];
 
-        var result = entries
-            .Where(entry => !markedAsSeen.Contains(entry.Key))
-            .Where(entry => entry.Date >= cutoffDate)
-            .Where(entry => !entry.ContentList.NullOrEmpty())
-            .OrderByDescending(entry => entry.Date)
-            .ToList();
+    internal static bool IsSinceCutoff(UpdateEntry entry) => entry.Date >= CutoffDate;
 
-        return result;
-    }
+    /// <summary>
+    /// Whether the player has yet to read <paramref name="entry"/>, whether or not its mod is
+    /// muted. Entries from before <see cref="CutoffDate"/> count as read.
+    /// </summary>
+    internal static bool IsUnread(UpdateEntry entry) =>
+        IsSinceCutoff(entry) && !MarkedAsSeen.Contains(entry.Key);
 
     public static void DoUpdateListing()
     {
         if (
             !ShowModUpdates
+            || HiddenForNow
             || Verse.UI.screenHeight < 768
             || Verse.UI.screenWidth < 1366
             || AllUpdates.NullOrEmpty()
@@ -115,15 +157,15 @@ public static class UpdateNotifications
         var rect = new Rect(8, Verse.UI.screenHeight - (height + 120), width, height);
         Widgets.DrawWindowBackground(rect);
         if (
-            DoLinkButton(
+            UpdateDetailsView.DoIconButton(
                 CloseButtonRect(rect),
                 TexButton.CloseXSmall,
-                LanguageData.UpdateNotifications.TurnOff
+                LanguageData.UpdateNotifications.HideForNow
             )
         )
         {
             _selectedUpdate = null;
-            TurnOffModUpdates?.Invoke();
+            HiddenForNow = true;
             return;
         }
         var inRect = rect.ContractedBy(16f);
@@ -131,13 +173,21 @@ public static class UpdateNotifications
         var listing = new Listing_Standard();
         listing.Begin(inRect);
 
-        _ = listing.Label(LanguageData.UpdateNotifications.ModUpdates);
-        curY += Text.CalcHeight(LanguageData.UpdateNotifications.ModUpdates, inRect.width);
+        string title = LanguageData.UpdateNotifications.ModUpdates.WithUnread(AllUpdates.Count);
+        _ = listing.Label(title);
+        curY += Text.CalcHeight(title, inRect.width);
 
         listing.GapLine();
         curY += 12;
 
-        DoUpdateSelections(new Rect(0, curY, inRect.width, inRect.height - curY));
+        const float ButtonHeight = 24f;
+        const float ButtonGap = 4f;
+        var listHeight = inRect.height - curY - ButtonHeight - ButtonGap;
+        DoUpdateSelections(new Rect(0, curY, inRect.width, listHeight));
+        DoPopupButtons(
+            new Rect(0, inRect.height - ButtonHeight, inRect.width, ButtonHeight),
+            ButtonGap
+        );
         listing.End();
 
         MainMenuDrawer.DoExpansionIcons();
@@ -148,11 +198,84 @@ public static class UpdateNotifications
         }
     }
 
-    private static void RemoveSelection(string key)
+    private static void DoPopupButtons(Rect rect, float gap)
     {
-        MarkedAsSeen.Add(key);
+        var width = (rect.width - gap) / 2f;
+        if (
+            Widgets.ButtonText(
+                new Rect(rect.x, rect.y, width, rect.height),
+                LanguageData.UpdateNotifications.AllUpdates
+            )
+        )
+        {
+            UpdateHistoryWindow.Open();
+        }
+
+        var turnOffRect = new Rect(rect.x + width + gap, rect.y, width, rect.height);
+        TooltipHandler.TipRegion(turnOffRect, LanguageData.UpdateNotifications.TurnOff.Self);
+        if (Widgets.ButtonText(turnOffRect, LanguageData.UpdateNotifications.TurnOff.Label))
+        {
+            _selectedUpdate = null;
+            TurnOffModUpdates?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Turns the popup on or off. Turning it on also shows it again if the player closed it.
+    /// </summary>
+    internal static void SetShowModUpdates(bool value)
+    {
+        ShowModUpdates = value;
+        if (value)
+        {
+            HiddenForNow = false;
+        }
+    }
+
+    /// <summary>
+    /// Marks <paramref name="entry"/> as seen or unseen, and closes the popup's details panel if it
+    /// shows an entry that is now seen.
+    /// </summary>
+    internal static void SetSeen(UpdateEntry entry, bool seen)
+    {
+        _ = MarkedAsSeen.RemoveAll(key => key == entry.Key);
+        if (seen)
+        {
+            MarkedAsSeen.Add(entry.Key);
+            if (_selectedUpdate?.Key == entry.Key)
+            {
+                _selectedUpdate = null;
+            }
+        }
+        else
+        {
+            HiddenForNow = false;
+        }
+        AllUpdatesCached = null;
         SaveSettings?.Invoke();
-        InvalidateAllUpdatesCache();
+    }
+
+    /// <summary>
+    /// Leaves the updates of the mod with the given <see cref="UpdateEntry.MuteKey"/> out of the
+    /// popup, or includes them again.
+    /// </summary>
+    internal static void SetMuted(string muteKey, bool muted)
+    {
+        _ = MutedMods.RemoveAll(key => key == muteKey);
+        if (muted)
+        {
+            MutedMods.Add(muteKey);
+            if (_selectedUpdate?.MuteKey == muteKey)
+            {
+                _selectedUpdate = null;
+            }
+        }
+        else
+        {
+            HiddenForNow = false;
+        }
+        AllUpdatesCached = null;
+        SaveSettings?.Invoke();
     }
 
     /// <summary>
@@ -162,7 +285,8 @@ public static class UpdateNotifications
     internal static void UnmarkAllAsSeen()
     {
         MarkedAsSeen.Clear();
-        InvalidateAllUpdatesCache();
+        HiddenForNow = false;
+        AllUpdatesCached = null;
     }
 
     /// <summary>
@@ -171,18 +295,27 @@ public static class UpdateNotifications
     /// </summary>
     internal static void SetCutoffDate(DateTime cutoffDate)
     {
+        if (cutoffDate < CutoffDate)
+        {
+            HiddenForNow = false;
+        }
         CutoffDate = cutoffDate;
         if (_selectedUpdate?.Date < cutoffDate)
         {
             _selectedUpdate = null;
         }
-        InvalidateAllUpdatesCache();
+        AllUpdatesCached = null;
     }
 
     /// <summary>
-    /// Forces <see cref="AllUpdates"/> to recompute on next access.
+    /// Forces <see cref="AllUpdates"/> and <see cref="AllEntries"/> to be read from their sources
+    /// again on next access.
     /// </summary>
-    internal static void InvalidateAllUpdatesCache() => AllUpdatesCached = null;
+    internal static void InvalidateAllUpdatesCache()
+    {
+        AllEntriesCached = null;
+        AllUpdatesCached = null;
+    }
 
     private static void DoUpdateSelections(Rect rect)
     {
@@ -215,7 +348,7 @@ public static class UpdateNotifications
         else
         {
             Widgets.DrawWindowBackground(rect);
-            if (highlight || _selectedUpdate == info)
+            if (highlight || _selectedUpdate?.Key == info.Key)
             {
                 GUI.DrawTexture(rect, TexUI.HighlightTex);
             }
@@ -251,100 +384,30 @@ public static class UpdateNotifications
         }
         if (MarkAsReadButtonFor(rect))
         {
-            var currentIndex = AllUpdates.IndexOf(info);
-            RemoveSelection(info.Key);
+            var currentIndex = AllUpdates.FindIndex(entry => entry.Key == info.Key);
+            SetSeen(info, seen: true);
             _selectedUpdate =
                 currentIndex >= 0 && currentIndex < AllUpdates.Count
                     ? AllUpdates[currentIndex]
                     : null;
         }
-        var details = UpdateDetails.For(info);
-        DoLinkIcons(rect, details);
-
-        var flag = _updateViewRectHeight > inRect.height;
-        var viewRect = new Rect(
-            inRect.x,
-            inRect.y,
-            inRect.width - (flag ? 26f : 0f),
-            _updateViewRectHeight
-        );
-        Widgets.BeginScrollView(inRect, ref _updateScrollPosition, viewRect);
-        var listing = new Listing_Standard();
-        var scrollRect = new Rect(viewRect.x, viewRect.y, viewRect.width, 999999f);
-        listing.Begin(scrollRect);
-
-        var bannerImage = details.Banner?.Get();
-        if (bannerImage != null)
-        {
-            listing.DoImage(bannerImage);
-            listing.GapLine();
-        }
-        DoUpdateContents(listing, details);
-
-        _updateViewRectHeight = listing.CurHeight;
-        listing.End();
-        Widgets.EndScrollView();
-    }
-
-    private static void DoLinkIcons(Rect rect, UpdateDetails details)
-    {
-        foreach (var link in details.Links)
-        {
-            var icon = link.Icon == null ? Resources.UpdateHyperlink : link.Icon.Get();
-            var iconRect = new Rect(
-                rect.x + rect.width - (22f * (3 + link.Position)),
-                rect.y + 4,
-                18f,
-                18f
-            );
-            if (DoLinkButton(iconRect, icon, link.Tooltip))
-            {
-                Application.OpenURL(link.Url);
-            }
-        }
-    }
-
-    private static bool DoLinkButton(Rect rect, Texture2D? icon, string? tooltip = null)
-    {
-        if (tooltip != null)
-        {
-            TooltipHandler.TipRegion(rect, tooltip);
-        }
-        return icon != null && Widgets.ButtonImage(rect, icon);
-    }
-
-    private static void DoUpdateContents(Listing_Standard listing, UpdateDetails details)
-    {
-        foreach (var item in details.Items)
-        {
-            if (item.Header is { } header)
-            {
-                listing.LabelBacked(header, Color.white, GameFont.Small);
-            }
-            if (item.Text != null)
-            {
-                listing.TextContent(item.Text);
-            }
-            var image = item.Image?.Get();
-            if (image != null)
-            {
-                listing.DoImage(image);
-            }
-        }
+        // The close and mark as read buttons are to the right of the links.
+        _ = UpdateDetailsView.DoLinkIcons(rect.xMax - 44f, rect.y + 4, info);
+        _detailsView.Draw(inRect, info);
     }
 
     private static Rect CloseButtonRect(Rect rect) =>
         new(rect.x + rect.width - 18f - 4f, rect.y + 4, 18f, 18f);
 
     private static bool CloseButtonFor(Rect rect) =>
-        DoLinkButton(
+        UpdateDetailsView.DoIconButton(
             CloseButtonRect(rect),
             TexButton.CloseXSmall,
             LanguageData.UpdateNotifications.Close
         );
 
     private static bool MarkAsReadButtonFor(Rect rect) =>
-        DoLinkButton(
+        UpdateDetailsView.DoIconButton(
             new Rect(rect.x + rect.width - 36f - 8f, rect.y + 4, 18f, 18f),
             Resources.UpdateMarkAsRead,
             LanguageData.UpdateNotifications.MarkAsRead

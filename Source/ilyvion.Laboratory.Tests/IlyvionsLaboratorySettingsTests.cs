@@ -11,6 +11,8 @@ internal sealed class IlyvionsLaboratorySettingsTests
 {
     private const string ShowModUpdatesNode = "<showModUpdates>";
 
+    private static List<string> _loadedMutedMods = [];
+
     /// <summary>
     /// Saves <paramref name="saveSettings"/>, then loads the result into fresh settings that see
     /// the Show Mod Updates mod as <paramref name="loadModActive"/>. Restores the
@@ -23,6 +25,7 @@ internal sealed class IlyvionsLaboratorySettingsTests
     {
         var originalShowModUpdates = UpdateNotifications.ShowModUpdates;
         var originalMarkedAsSeen = UpdateNotifications.MarkedAsSeen;
+        var originalMutedMods = UpdateNotifications.MutedMods;
         var originalCutoffDate = UpdateNotifications.CutoffDate;
         try
         {
@@ -45,6 +48,7 @@ internal sealed class IlyvionsLaboratorySettingsTests
                 saved = memory.ToArray();
             }
 
+            UpdateNotifications.MutedMods = [];
             var loaded = new IlyvionsLaboratorySettings { ShowModUpdatesModActive = loadModActive };
             try
             {
@@ -63,6 +67,7 @@ internal sealed class IlyvionsLaboratorySettingsTests
                 }
             }
 
+            _loadedMutedMods = UpdateNotifications.MutedMods;
             return (
                 loaded,
                 UpdateNotifications.ShowModUpdates,
@@ -73,6 +78,7 @@ internal sealed class IlyvionsLaboratorySettingsTests
         {
             UpdateNotifications.ShowModUpdates = originalShowModUpdates;
             UpdateNotifications.MarkedAsSeen = originalMarkedAsSeen;
+            UpdateNotifications.MutedMods = originalMutedMods;
             UpdateNotifications.CutoffDate = originalCutoffDate;
         }
     }
@@ -232,6 +238,7 @@ internal sealed class IlyvionsLaboratorySettingsTests
 
     private static readonly string[] _buttonKeys =
     [
+        "OpenHistory",
         "ResetShowModUpdates",
         "ShowAllOldUpdates",
         "HideOldUpdates",
@@ -293,6 +300,11 @@ internal sealed class IlyvionsLaboratorySettingsTests
             () => UpdateNotifications._selectedUpdate,
             v => UpdateNotifications._selectedUpdate = v,
             null
+        );
+        restorer.Set(
+            () => UpdateNotifications.HiddenForNow,
+            v => UpdateNotifications.HiddenForNow = v,
+            true
         );
         restorer.OnDispose(UpdateNotifications.InvalidateAllUpdatesCache);
         return restorer;
@@ -408,6 +420,48 @@ internal sealed class IlyvionsLaboratorySettingsTests
     }
 
     [Test]
+    public static IEnumerator TheListOfAllUpdatesCanBeOpened()
+    {
+        using var restorer = PinState();
+        try
+        {
+            yield return DrawSettings(new IlyvionsLaboratorySettings(), "OpenHistory");
+
+            Expect.IsTrue(Find.WindowStack.IsOpen<UpdateHistoryWindow>(), "The list is open");
+        }
+        finally
+        {
+            _ = Find.WindowStack.TryRemove(typeof(UpdateHistoryWindow), doCloseSound: false);
+        }
+    }
+
+    [TestCase(true, ExpectedResult = false)]
+    [TestCase(false, ExpectedResult = true)]
+    public static bool OnlyTurningNotificationsOnBringsAClosedPopupBack(bool value)
+    {
+        using var restorer = PinState();
+
+        new IlyvionsLaboratorySettings().SetShowModUpdates(value);
+
+        return UpdateNotifications.HiddenForNow;
+    }
+
+    [Test]
+    public static void MutedModsAreSavedAndLoaded()
+    {
+        using var restorer = PinState();
+        restorer.Set(
+            () => UpdateNotifications.MutedMods,
+            v => UpdateNotifications.MutedMods = v,
+            ["AUTHOR.MUTED"]
+        );
+
+        _ = RoundTrip(new IlyvionsLaboratorySettings(), loadModActive: false);
+
+        Expect.AreEqual("AUTHOR.MUTED", string.Join(",", _loadedMutedMods));
+    }
+
+    [Test]
     public static IEnumerator ResettingFollowsTheDefaultAgain()
     {
         using var restorer = PinState();
@@ -447,6 +501,7 @@ internal sealed class IlyvionsLaboratorySettingsTests
         yield return DrawSettings(new IlyvionsLaboratorySettings(), "ShowAllOldUpdates");
 
         Expect.AreEqual(DateTime.MinValue, UpdateNotifications.CutoffDate);
+        Expect.IsFalse(UpdateNotifications.HiddenForNow, "The popup is back");
         ExpectOnlyMessage("ShowAllOldUpdates.Done");
     }
 
@@ -473,6 +528,7 @@ internal sealed class IlyvionsLaboratorySettingsTests
         yield return DrawSettings(new IlyvionsLaboratorySettings(), "UnmarkAllAsSeen");
 
         Expect.AreEqual(0, UpdateNotifications.MarkedAsSeen.Count);
+        Expect.IsFalse(UpdateNotifications.HiddenForNow, "The popup is back");
         Expect.AreEqual(new DateTime(2024, 1, 1), UpdateNotifications.CutoffDate);
         ExpectOnlyMessage("UnmarkAllAsSeen.Done");
     }
