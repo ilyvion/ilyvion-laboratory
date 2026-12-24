@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The warning about mods with the wrong version has buttons that open the Workshop page and website of the affected mods, where they are known.
 - The warning about mods with the wrong version can be turned off for the versions it lists. It returns if one of those versions changes and they still don't match. This mod's settings have a list of the warnings you turned off, where you can turn them back on.
 - VersionCheckDef has maxVersion, the newest version of the other mod that works. Players with a newer version are warned. A def can have a maximum version, a minimum version or both.
+- A warning is logged when an UpdateDef in ChangeLog mode points to a changelog file that doesn't exist, with the path that was tried. In dev mode, an error is logged when such a def sets date or contentList, which are ignored in that mode.
 
 ### Changed
 
@@ -31,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An error in one mod's custom type replacement (CustomBackCompatibility.RegisterCustomReplacement) no longer stops saved things of other mods from loading. The replacement is skipped, and its first error is logged with the name of the class it comes from.
 - The check for outdated mods looks at the copy of a mod that is active. With several copies installed, such as a local and a Workshop one, it could look at another copy, and give a false warning or miss an outdated mod.
 - On RimWorld 1.3, the check for an outdated ilyvion's Laboratory also works when a mod writes its package ID with capital letters.
+- Updates that a mod writes directly in an UpdateDef, rather than in a changelog file, are also shown when dev mode is off.
 
 ## [0.33.0] - 2026-12-24
 

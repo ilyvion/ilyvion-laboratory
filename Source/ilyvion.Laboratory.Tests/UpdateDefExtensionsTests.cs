@@ -97,6 +97,17 @@ internal sealed class UpdateDefExtensionsTests
         Expect.IsEmpty(def.ToUpdateEntries());
     }
 
+    // The game only calls ConfigErrors in dev mode. The date used to be parsed there, so players
+    // without dev mode didn't get the update.
+    [Test]
+    public void ARegularDefHasItsEntryWithoutAConfigErrorCheck()
+    {
+        var def = MakeDef(UpdateMode.Regular);
+        def.date = "2024-03-14";
+
+        Expect.AreEqual("TestUpdate", Keys(def));
+    }
+
     [Test]
     public void ADefWithErrorsHasNoEntriesInEitherMode()
     {
@@ -159,6 +170,24 @@ internal sealed class UpdateDefExtensionsTests
     }
 
     [Test]
+    public void FieldsThatChangeLogModeIgnoresAreConfigErrorsButKeepTheEntries()
+    {
+        WriteChangeLog("CHANGELOG.md", "## [1.0.0] - 2025-01-01\n\n- Good.\n");
+        var def = MakeDef(UpdateMode.ChangeLog);
+        Expect.IsEmpty(def.ConfigErrors());
+
+        def.date = "2024-03-14";
+        def.contentList = [new UpdateContentItem { text = "Something happened" }];
+        var errors = def.ConfigErrors().ToList();
+
+        Expect.AreEqual(2, errors.Count);
+        Expect.IsTrue(errors[0].Contains("date", StringComparison.Ordinal), errors[0]);
+        Expect.IsTrue(errors[1].Contains("contentList", StringComparison.Ordinal), errors[1]);
+        Expect.AreEqual("TestUpdate:1.0.0", Keys(def));
+    }
+
+    [Test]
+    [WarningsAllowed("there is no changelog file at")]
     public void AChangeLogDefWithoutAFileHasNoEntries() =>
         Expect.IsEmpty(MakeDef(UpdateMode.ChangeLog).ToUpdateEntries());
 

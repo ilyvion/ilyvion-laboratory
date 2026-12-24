@@ -71,8 +71,8 @@ internal static class UpdateDefExtensions
     /// <summary>
     /// Converts a def to its <see cref="UpdateEntry"/> values. Yields exactly one entry in
     /// <see cref="UpdateMode.Regular"/> mode, or one entry per released version section of the
-    /// def's changelog file in <see cref="UpdateMode.ChangeLog"/> mode (none if that file doesn't
-    /// exist).
+    /// def's changelog file in <see cref="UpdateMode.ChangeLog"/> mode (none, with a warning
+    /// logged once per def, if that file doesn't exist).
     /// </summary>
     public static IEnumerable<UpdateEntry> ToUpdateEntries(this UpdateDef def)
     {
@@ -89,6 +89,14 @@ internal static class UpdateDefExtensions
             );
             if (!File.Exists(path))
             {
+                if (!def.hasLoggedEntryProblems)
+                {
+                    def.hasLoggedEntryProblems = true;
+                    Logger.LogWarning(
+                        $"{def.defName} from {def.modContentPack.Name} has no updates to show: "
+                            + $"there is no changelog file at {path}"
+                    );
+                }
                 yield break;
             }
 

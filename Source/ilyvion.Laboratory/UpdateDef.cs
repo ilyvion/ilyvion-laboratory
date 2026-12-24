@@ -62,7 +62,20 @@ public class UpdateDef : Def
     /// </summary>
     internal bool hasLoggedEntryProblems;
 
-    internal DateTime? ParsedDate { get; private set; }
+    /// <summary>
+    /// <see cref="date"/> as a value, or null if it is missing or invalid. Doesn't depend on
+    /// <see cref="ConfigErrors"/>, which the game only calls in dev mode.
+    /// </summary>
+    internal DateTime? ParsedDate =>
+        DateTime.TryParseExact(
+            date,
+            "yyyy-MM-dd",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out var parsedDate
+        )
+            ? parsedDate
+            : null;
 
     public override IEnumerable<string> ConfigErrors()
     {
@@ -73,6 +86,14 @@ public class UpdateDef : Def
 
         if (mode == UpdateMode.ChangeLog)
         {
+            if (date != null)
+            {
+                yield return $"{nameof(date)} is ignored in {nameof(UpdateMode.ChangeLog)} mode";
+            }
+            if (!contentList.NullOrEmpty())
+            {
+                yield return $"{nameof(contentList)} is ignored in {nameof(UpdateMode.ChangeLog)} mode";
+            }
             yield break;
         }
 
@@ -83,22 +104,11 @@ public class UpdateDef : Def
             yield break;
         }
 
-        if (
-            !DateTime.TryParseExact(
-                date,
-                "yyyy-MM-dd",
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.None,
-                out var parsedDate
-            )
-        )
+        if (ParsedDate == null)
         {
             hasErrors = true;
             yield return $"{nameof(date)} '{date}' isn't a valid yyyy-MM-dd date";
-            yield break;
         }
-
-        ParsedDate = parsedDate;
     }
 }
 

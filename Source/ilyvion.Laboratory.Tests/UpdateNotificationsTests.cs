@@ -236,6 +236,26 @@ internal sealed class UpdateNotificationsTests
             }
         );
 
+    // A mistyped path used to leave the updates out without a trace in the log.
+    [Test]
+    [WarningsAllowed("there is no changelog file at")]
+    public static void AMissingChangeLogIsLoggedWithItsPathAsASingleWarning() =>
+        WithChangeLogDef(
+            "",
+            (def, path) =>
+            {
+                File.Delete(path);
+
+                for (var i = 0; i < 2; i++)
+                {
+                    Expect.IsEmpty(UpdateNotifications.ComputeAllEntries([def], []));
+                }
+
+                Expect.AreEqual(1, TimesLogged(LogMessageType.Warning, def.defName));
+                Expect.AreEqual(1, TimesLogged(LogMessageType.Warning, path));
+            }
+        );
+
     // An unreadable file used to throw on every GUI event of the main menu, hiding every mod's
     // updates.
     [Test]
