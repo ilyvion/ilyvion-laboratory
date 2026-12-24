@@ -58,6 +58,7 @@ public class GraphRenderer(GraphSeries[] series)
     /// Whether the y axis extends below zero when there are values below zero. If not, the parts
     /// of a line that are below zero are cut off.
     /// </summary>
+    [SinceVersion(0, 33, 0)]
     public bool ShowNegativeValues { get; set; }
 
     /// <summary>
@@ -65,6 +66,7 @@ public class GraphRenderer(GraphSeries[] series)
     /// graph has an x axis with these texts, and tooltips show the one of their entry. With
     /// <see cref="MaxEntries"/>, it is also called for indexes that have no data yet.
     /// </summary>
+    [SinceVersion(0, 33, 0)]
     public Func<int, string>? XAxisLabelFormatter { get; set; }
 
     public Texture2D MouseOverIndicatorTexture { get; set; } = Resources.GraphDot;
@@ -77,6 +79,7 @@ public class GraphRenderer(GraphSeries[] series)
         DrawGraph(rect, data, targetData, wholeNumbers: true);
 
     /// <remarks>An entry that is not a finite number leaves a gap in its line.</remarks>
+    [SinceVersion(0, 33, 0)]
     public void DrawGraph(in Rect rect, in float[][] data, in float[]?[]? targetData) =>
         DrawGraph(rect, data, targetData, wholeNumbers: false);
 
