@@ -81,7 +81,14 @@ internal static class MarkdownLite
         RegexOptions.Compiled
     );
     private static readonly Regex CodePattern = new("`([^`]+)`", RegexOptions.Compiled);
-    private static readonly Regex BoldPattern = new(@"\*\*(.+?)\*\*", RegexOptions.Compiled);
+
+    // The content is made of other characters, whole "*italic*" spans and single asterisks, so that
+    // in "***both***" the inner asterisks belong to the content. The group is atomic to keep
+    // unclosed bold text with many asterisks from backtracking exponentially.
+    private static readonly Regex BoldPattern = new(
+        @"\*\*((?>[^*]|\*(?!\s)[^*]+\*(?=\*\*|[^*]|$)|(?<!\*)\*(?!\*))+?)\*\*",
+        RegexOptions.Compiled
+    );
 
     // Underscores inside a word, such as a def name, are part of the word.
     private static readonly Regex ItalicPattern = new(
@@ -230,13 +237,18 @@ internal static class MarkdownLite
 
         string ProtectEmphasis(string text)
         {
-            text = BoldPattern.Replace(text, m => Protect("<b>", m.Groups[1].Value, "</b>"));
+            text = BoldPattern.Replace(
+                text,
+                m => Protect("<b>", ProtectEmphasis(m.Groups[1].Value), "</b>")
+            );
             return ItalicPattern.Replace(
                 text,
                 m =>
                     Protect(
                         "<i>",
-                        m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value,
+                        ProtectEmphasis(
+                            m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value
+                        ),
                         "</i>"
                     )
             );

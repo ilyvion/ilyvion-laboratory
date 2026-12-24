@@ -42,6 +42,33 @@ internal sealed class MarkdownLiteTests
             MarkdownLite.ToRichText("(_one_), **two**_three_.")
         );
 
+    // Regression guard: emphasis inside other emphasis used to keep its asterisks and underscores.
+    [TestCase("**a *b* c**", ExpectedResult = "<b>a <i>b</i> c</b>")]
+    [TestCase("**a _b_ c**", ExpectedResult = "<b>a <i>b</i> c</b>")]
+    [TestCase("*a **b** c*", ExpectedResult = "<i>a <b>b</b> c</i>")]
+    [TestCase("_a **b** c_", ExpectedResult = "<i>a <b>b</b> c</i>")]
+    [TestCase("*a _b_ c*", ExpectedResult = "<i>a <i>b</i> c</i>")]
+    [TestCase("_a *b* c_", ExpectedResult = "<i>a <i>b</i> c</i>")]
+    [TestCase("*a **b _c_** d*", ExpectedResult = "<i>a <b>b <i>c</i></b> d</i>")]
+    public static string ConvertsEmphasisInsideEmphasis(string markdown) =>
+        MarkdownLite.ToRichText(markdown);
+
+    // Regression guard: runs of three asterisks used to be split in the wrong place.
+    [TestCase("***a***", ExpectedResult = "<b><i>a</i></b>")]
+    [TestCase("***a* b**", ExpectedResult = "<b><i>a</i> b</b>")]
+    [TestCase("***a** b*", ExpectedResult = "<i><b>a</b> b</i>")]
+    [TestCase("**a *b***", ExpectedResult = "<b>a <i>b</i></b>")]
+    [TestCase("*a **b***", ExpectedResult = "<i>a <b>b</b></i>")]
+    [TestCase("***a*** and ***b***", ExpectedResult = "<b><i>a</i></b> and <b><i>b</i></b>")]
+    public static string ConvertsBoldAndItalicThatStartOrEndTogether(string markdown) =>
+        MarkdownLite.ToRichText(markdown);
+
+    [TestCase("**2 * 3**", ExpectedResult = "<b>2 * 3</b>")]
+    [TestCase("**2*3** and *x*", ExpectedResult = "<b>2*3</b> and <i>x</i>")]
+    [TestCase("**a** b **c**", ExpectedResult = "<b>a</b> b <b>c</b>")]
+    public static string BoldKeepsASingleAsteriskAndEndsAtTheNextPair(string markdown) =>
+        MarkdownLite.ToRichText(markdown);
+
     [Test]
     public static void ConvertsInlineCodeToColoredText() =>
         Expect.AreEqual("<color=#8caaee>code</color>", MarkdownLite.ToRichText("`code`"));
