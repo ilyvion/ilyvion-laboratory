@@ -243,13 +243,25 @@ internal sealed class IlyvionsLaboratorySettingsTests
         "ShowAllOldUpdates",
         "HideOldUpdates",
         "UnmarkAllAsSeen",
+        TurnedOffWarningsKey,
     ];
+
+    private const string TurnedOffWarningsKey =
+        "ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings";
+
+    /// <summary>
+    /// The full translation key of <paramref name="key"/>, which leaves out
+    /// <see cref="SettingsKeys"/> if it starts with that.
+    /// </summary>
+    private static string FullKey(string key) =>
+        key.StartsWith("ilyvion.", StringComparison.Ordinal) ? key : SettingsKeys + key;
 
     private static string? _buttonToClick;
     private static readonly HashSet<string> _buttonLabels = [];
+    private static readonly HashSet<string> _inactiveButtonLabels = [];
     private static readonly HashSet<string> _tooltips = [];
 
-    private static void ClickButton(string label, ref bool __result)
+    private static void ClickButton(string label, bool active, ref bool __result)
     {
         if (!_drawingSettings)
         {
@@ -257,6 +269,11 @@ internal sealed class IlyvionsLaboratorySettingsTests
         }
 
         _ = _buttonLabels.Add(label);
+        if (!active)
+        {
+            _ = _inactiveButtonLabels.Add(label);
+            return;
+        }
         if (label == _buttonToClick)
         {
             _buttonToClick = null;
@@ -311,15 +328,16 @@ internal sealed class IlyvionsLaboratorySettingsTests
     }
 
     /// <summary>
-    /// Draws the settings page in a window for a few frames, clicking the button whose translation
-    /// key ends in <paramref name="buttonKey"/>, if any.
+    /// Draws the settings page in a window for a few frames, clicking the button with the
+    /// <see cref="FullKey"/> of <paramref name="buttonKey"/>, if any.
     /// </summary>
     private static IEnumerator DrawSettings(IlyvionsLaboratorySettings settings, string? buttonKey)
     {
         Messages.liveMessages.Clear();
         _buttonLabels.Clear();
+        _inactiveButtonLabels.Clear();
         _tooltips.Clear();
-        _buttonToClick = buttonKey == null ? null : (string)(SettingsKeys + buttonKey).Translate();
+        _buttonToClick = buttonKey == null ? null : (string)FullKey(buttonKey).Translate();
         var repaints = 0;
         var window = new SettingsWindow(rect =>
         {
@@ -407,12 +425,12 @@ internal sealed class IlyvionsLaboratorySettingsTests
 
         foreach (var key in _buttonKeys)
         {
-            Expect.IsTrue(_buttonLabels.Contains((SettingsKeys + key).Translate()), key);
+            Expect.IsTrue(_buttonLabels.Contains(FullKey(key).Translate()), key);
         }
         Expect.AreEqual(_buttonKeys.Length, _buttonLabels.Count, "Buttons drawn");
         foreach (var key in _buttonKeys.Append("ShowModUpdates"))
         {
-            var tipKey = SettingsKeys + key + ".Tip";
+            var tipKey = FullKey(key) + ".Tip";
             Expect.IsTrue(tipKey.CanTranslate(), $"{tipKey} is translated");
             Expect.IsTrue(_tooltips.Contains(tipKey.Translate()), $"{tipKey} is shown");
         }
@@ -461,15 +479,89 @@ internal sealed class IlyvionsLaboratorySettingsTests
         Expect.AreEqual("AUTHOR.MUTED", string.Join(",", _loadedMutedMods));
     }
 
+    private static AcknowledgedVersionMismatch Acknowledged(string targetModId, bool isTooNew) =>
+        new()
+        {
+            RequiringModName = "A | B",
+            TargetModId = targetModId,
+            TargetModName = "Target",
+            Limit = "1.2",
+            ActualVersion = "1.1-beta",
+            IsTooNew = isTooNew,
+        };
+
     [Test]
     public static void AcknowledgedVersionMismatchesAreSavedAndLoaded()
     {
         var (loaded, _, _) = RoundTrip(
-            new IlyvionsLaboratorySettings { AcknowledgedVersionMismatches = ["A|b|min|1.2|1.1"] },
+            new IlyvionsLaboratorySettings
+            {
+                AcknowledgedVersionMismatches =
+                [
+                    Acknowledged("a.old", isTooNew: false),
+                    Acknowledged("a.new", isTooNew: true),
+                ],
+            },
             loadModActive: false
         );
 
-        Expect.AreEqual("A|b|min|1.2|1.1", string.Join(",", loaded.AcknowledgedVersionMismatches));
+        Expect.AreEqual(
+            "A | B,a.old,Target,1.2,1.1-beta,False;A | B,a.new,Target,1.2,1.1-beta,True",
+            string.Join(
+                ";",
+                loaded.AcknowledgedVersionMismatches.Select(m =>
+                    $"{m.RequiringModName},{m.TargetModId},{m.TargetModName},{m.Limit},"
+                    + $"{m.ActualVersion},{m.IsTooNew}"
+                )
+            )
+        );
+    }
+
+    [Test]
+    public static void AcknowledgedVersionMismatchesWithoutAModAreNotLoaded()
+    {
+        var (loaded, _, _) = RoundTrip(
+            new IlyvionsLaboratorySettings
+            {
+                AcknowledgedVersionMismatches =
+                [
+                    new AcknowledgedVersionMismatch(),
+                    Acknowledged("a.old", isTooNew: false),
+                ],
+            },
+            loadModActive: false
+        );
+
+        Expect.AreEqual(
+            "a.old",
+            string.Join(",", loaded.AcknowledgedVersionMismatches.Select(m => m.TargetModId))
+        );
+    }
+
+    [Test]
+    public static IEnumerator TurnedOffWarningsButtonIsOnlyActiveWhenThereAreSome()
+    {
+        using var restorer = PinState();
+        var label = (string)TurnedOffWarningsKey.Translate();
+
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
+        Expect.AreEqual(label, string.Join(",", _inactiveButtonLabels));
+
+        var settings = new IlyvionsLaboratorySettings
+        {
+            AcknowledgedVersionMismatches = [Acknowledged("a.old", isTooNew: false)],
+        };
+        try
+        {
+            yield return DrawSettings(settings, TurnedOffWarningsKey);
+
+            Expect.AreEqual(0, _inactiveButtonLabels.Count, "Inactive buttons");
+            Expect.IsTrue(Find.WindowStack.IsOpen<TurnedOffWarningsWindow>(), "The list is open");
+        }
+        finally
+        {
+            _ = Find.WindowStack.TryRemove(typeof(TurnedOffWarningsWindow), doCloseSound: false);
+        }
     }
 
     [Test]

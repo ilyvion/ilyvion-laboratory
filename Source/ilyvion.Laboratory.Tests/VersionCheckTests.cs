@@ -391,6 +391,84 @@ internal sealed class VersionCheckTests
         return DialogTexts(installed, RequirementOf(HarmonyModId, minor)).Count > 0;
     }
 
+    [Test]
+    public static void AcknowledgingTheSameWarningAgainKeepsOneEntry()
+    {
+        var settings = new IlyvionsLaboratorySettings();
+        settings.Acknowledge([Mismatch("1.1.9", new Version(1, 2, 0))]);
+        settings.Acknowledge([
+            Mismatch("1.1.9", new Version(1, 2, 0)),
+            Mismatch("1.1.9", new Version(1, 2, 0)) with
+            {
+                IsTooNew = true,
+            },
+        ]);
+
+        Expect.AreEqual(
+            "False,True",
+            string.Join(",", settings.AcknowledgedVersionMismatches.Select(m => m.IsTooNew))
+        );
+    }
+
+    [TestCase(false, "Requirement")]
+    [TestCase(true, "MaxVersion")]
+    public static void TurnedOffWarningNamesBothModsAndTheirVersions(bool isTooNew, string key)
+    {
+        using var restorer = new StateRestorer();
+        restorer.SetTranslation(TurnedOffKeys + key, key + ": {0}, {1}, {2}, {3}");
+        var entry = AcknowledgedVersionMismatch.From(
+            Mismatch("1.1.9", new Version(1, 2)) with
+            {
+                IsTooNew = isTooNew,
+            }
+        );
+
+        Expect.AreEqual(
+            $"{key}: {RequiringMod}, {ActiveMod(HarmonyModId).Name}, 1.2, 1.1.9",
+            entry.Description
+        );
+    }
+
+    [Test]
+    public static IEnumerator OneWarningCanBeTurnedBackOn()
+    {
+        var settings = new IlyvionsLaboratorySettings();
+        yield return ClickInTurnedOffWarnings(settings, "TurnBackOn");
+
+        Expect.AreEqual(
+            "1.3",
+            string.Join(",", settings.AcknowledgedVersionMismatches.Select(m => m.Limit))
+        );
+    }
+
+    [Test]
+    public static IEnumerator AllWarningsCanBeTurnedBackOn()
+    {
+        var settings = new IlyvionsLaboratorySettings();
+        yield return ClickInTurnedOffWarnings(settings, "TurnAllBackOn");
+
+        Expect.AreEqual(0, settings.AcknowledgedVersionMismatches.Count);
+    }
+
+    /// <summary>
+    /// Has <paramref name="settings"/> acknowledge warnings about versions 1.2 and 1.3, and clicks
+    /// the first button with a translation key of the window that lists them.
+    /// </summary>
+    private static IEnumerator ClickInTurnedOffWarnings(
+        IlyvionsLaboratorySettings settings,
+        string buttonKey
+    )
+    {
+        settings.Acknowledge([
+            Mismatch("1.1.9", new Version(1, 2)),
+            Mismatch("1.1.9", new Version(1, 3)),
+        ]);
+        yield return ClickButtonIn(
+            new TurnedOffWarningsWindow(settings),
+            (TurnedOffKeys + buttonKey).Translate()
+        );
+    }
+
     [TestCase(true, ExpectedResult = 1)]
     [TestCase(false, ExpectedResult = 0)]
     public static int ClosingTheDialogOnlyAcknowledgesWhenAsked(bool dontWarnAgain)
@@ -469,7 +547,18 @@ internal sealed class VersionCheckTests
             [new ModPages("Some mod", [new ModPageLink(Label, "https://example.com", opened.Add)])],
             _ => { }
         );
-        _buttonToClick = Label;
+        yield return ClickButtonIn(dialog, Label);
+
+        Expect.AreEqual("https://example.com", string.Join(",", opened));
+    }
+
+    /// <summary>
+    /// Opens <paramref name="window"/>, clicks the first button with <paramref name="label"/>, checks
+    /// that the window stays open, and closes it.
+    /// </summary>
+    private static IEnumerator ClickButtonIn(Window window, string label)
+    {
+        _buttonToClick = label;
         using (
             new ScopedMethodHook(
                 AccessTools.Method(
@@ -488,27 +577,26 @@ internal sealed class VersionCheckTests
             )
         )
         {
-            Find.WindowStack.Add(dialog);
+            Find.WindowStack.Add(window);
             try
             {
                 for (var frame = 0; frame < 300 && _buttonToClick != null; frame++)
                 {
                     yield return null;
                 }
-                Expect.IsTrue(Find.WindowStack.IsOpen(dialog), "The dialog is still open");
+                Expect.IsTrue(_buttonToClick == null, "The button was found and clicked");
+                Expect.IsTrue(Find.WindowStack.IsOpen(window), "The window is still open");
             }
             finally
             {
                 _buttonToClick = null;
-                _ = Find.WindowStack.TryRemove(dialog, doCloseSound: false);
+                _ = Find.WindowStack.TryRemove(window, doCloseSound: false);
             }
         }
-
-        Expect.AreEqual("https://example.com", string.Join(",", opened));
     }
 
     /// <summary>What <see cref="DialogTexts"/> has the player's settings acknowledge.</summary>
-    private static List<string> _acknowledged = [];
+    private static List<AcknowledgedVersionMismatch> _acknowledged = [];
 
     private static VersionMismatch Mismatch(string installedVersion, Version requiredVersion) =>
         new(
@@ -530,6 +618,7 @@ internal sealed class VersionCheckTests
         };
 
     private const string DialogKeys = "ilyvion.Laboratory.VersionCheck.Dialog.";
+    private const string TurnedOffKeys = "ilyvion.Laboratory.VersionCheck.TurnedOff.";
     private const string RequiringMod = "Version Check Test Mod";
     private const string HarmonyModId = "brrainz.harmony";
 

@@ -16,5 +16,17 @@
     <ilyvion.Laboratory.VersionCheck.Dialog.WorkshopPage>Workshop page</ilyvion.Laboratory.VersionCheck.Dialog.WorkshopPage>
     <ilyvion.Laboratory.VersionCheck.Dialog.Website>Website</ilyvion.Laboratory.VersionCheck.Dialog.Website>
     <ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain>Don't warn me about these versions again</ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain>
-    <ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain.Tip>You will be warned again if the installed version or the version a mod asks for changes and they still don't match.</ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain.Tip>
+    <ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain.Tip>You will be warned again if the installed version or the version a mod asks for changes and they still don't match. You can turn the warnings back on in ilyvion's Laboratory's mod settings.</ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain.Tip>
+    <ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings>Show version warnings you turned off</ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings>
+    <ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings.Tip>See which warnings about mods with the wrong version you have turned off, and turn them back on.\n\nThis button is inactive while no warnings are turned off.</ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings.Tip>
+    <ilyvion.Laboratory.VersionCheck.TurnedOff.Title>Version warnings you turned off</ilyvion.Laboratory.VersionCheck.TurnedOff.Title>
+    <ilyvion.Laboratory.VersionCheck.TurnedOff.Empty>No version warnings are turned off. If the versions of your mods still don't match, you will be warned the next time the main menu loads.</ilyvion.Laboratory.VersionCheck.TurnedOff.Empty>
+    <!-- {0}: the mod with the requirement, {1}: the mod it requires, {2}: the required version, {3}: the version that was installed when the warning was turned off -->
+    <!-- params: {0}: requiringModName, {1}: targetModName, {2}: requiredVersion, {3}: actualVersion -->
+    <ilyvion.Laboratory.VersionCheck.TurnedOff.Requirement>{0} requires {1} to be at least version {2} (turned off for version {3})</ilyvion.Laboratory.VersionCheck.TurnedOff.Requirement>
+    <!-- {0}: the mod with the limit, {1}: the mod it limits, {2}: the newest supported version, {3}: the version that was installed when the warning was turned off -->
+    <!-- params: {0}: limitingModName, {1}: targetModName, {2}: maxVersion, {3}: actualVersion -->
+    <ilyvion.Laboratory.VersionCheck.TurnedOff.MaxVersion>{0} supports {1} up to version {2} (turned off for version {3})</ilyvion.Laboratory.VersionCheck.TurnedOff.MaxVersion>
+    <ilyvion.Laboratory.VersionCheck.TurnedOff.TurnBackOn>Turn back on</ilyvion.Laboratory.VersionCheck.TurnedOff.TurnBackOn>
+    <ilyvion.Laboratory.VersionCheck.TurnedOff.TurnAllBackOn>Turn all back on</ilyvion.Laboratory.VersionCheck.TurnedOff.TurnAllBackOn>
 </LanguageData>

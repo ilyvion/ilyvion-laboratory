@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The dev mode debug action 'Show mod updates' opens the window with all updates. It reads changelog files again each time it is opened, so mod authors can check how their updates look without restarting the game.
 - UpdateEntry has SourcePackageId, for mods that add updates with UpdateNotifications.RegisterUpdateSource. It keeps a mod muted when its name changes.
 - The warning about mods with the wrong version has buttons that open the Workshop page and website of the affected mods, where they are known.
-- The warning about mods with the wrong version can be turned off for the versions it lists. It returns if one of those versions changes and they still don't match.
+- The warning about mods with the wrong version can be turned off for the versions it lists. It returns if one of those versions changes and they still don't match. This mod's settings have a list of the warnings you turned off, where you can turn them back on.
 - VersionCheckDef has maxVersion, the newest version of the other mod that works. Players with a newer version are warned. A def can have a maximum version, a minimum version or both.
 
 ### Changed

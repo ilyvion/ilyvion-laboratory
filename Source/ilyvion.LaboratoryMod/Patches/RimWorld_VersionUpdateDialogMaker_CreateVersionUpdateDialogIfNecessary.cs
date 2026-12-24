@@ -13,7 +13,7 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
         var settings = IlyvionsLaboratoryMod._mod.Settings;
         var mismatches = VersionMismatch
             .FindAll(DefDatabase<VersionCheckDef>.AllDefs)
-            .Where(m => !settings.AcknowledgedVersionMismatches.Contains(m.AcknowledgementKey))
+            .Where(m => !settings.IsAcknowledged(m))
             .ToList();
         if (mismatches.Count == 0)
         {

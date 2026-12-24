@@ -21,19 +21,6 @@ internal sealed record VersionMismatch(
 )
 {
     /// <summary>
-    /// Identifies this mismatch in the settings. It is different once either version changes.
-    /// </summary>
-    internal string AcknowledgementKey =>
-        string.Join(
-            "|",
-            RequiringModName,
-            TargetMod.PackageIdNonUnique,
-            IsTooNew ? "max" : "min",
-            Limit.ToString(),
-            ActualVersion
-        );
-
-    /// <summary>
     /// The mismatches of <paramref name="defs"/>, with only the strictest limit for each pair of
     /// mods.
     /// </summary>

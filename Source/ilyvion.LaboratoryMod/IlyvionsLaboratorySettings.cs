@@ -1,4 +1,5 @@
 using ilyvion.Laboratory;
+using ilyvion.Laboratory.UI;
 
 namespace ilyvion.LaboratoryMod;
 
@@ -21,10 +22,9 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
     internal bool? ShowModUpdatesOverride;
 
     /// <summary>
-    /// The <see cref="VersionMismatch.AcknowledgementKey"/>s the player doesn't want to be warned
-    /// about again.
+    /// The version mismatches the player doesn't want to be warned about again.
     /// </summary>
-    internal List<string> AcknowledgedVersionMismatches = [];
+    internal List<AcknowledgedVersionMismatch> AcknowledgedVersionMismatches = [];
 
     internal bool ShowModUpdatesModActive = ModsConfig.ActiveModsInLoadOrder.Any(
         IsShowModUpdatesMod
@@ -56,8 +56,16 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
         Scribe_Collections.Look(ref UpdateNotifications.MutedMods, "updateNotificationsMutedMods");
         UpdateNotifications.MutedMods ??= [];
 
-        Scribe_Collections.Look(ref AcknowledgedVersionMismatches, "acknowledgedVersionMismatches");
+        Scribe_Collections.Look(
+            ref AcknowledgedVersionMismatches,
+            "acknowledgedVersionMismatches",
+            LookMode.Deep
+        );
         AcknowledgedVersionMismatches ??= [];
+        if (Scribe.mode == LoadSaveMode.LoadingVars)
+        {
+            _ = AcknowledgedVersionMismatches.RemoveAll(entry => entry is not { IsValid: true });
+        }
 
         // Verse's ParseHelper has no built-in DateTime parser, so Scribe_Values.Look can't
         // round-trip a DateTime directly - scribe its ticks instead.
@@ -93,10 +101,19 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
         UpdateNotifications.ShowModUpdates = ShowModUpdatesOverride ?? DefaultShowModUpdates;
     }
 
-    internal void Acknowledge(IEnumerable<VersionMismatch> mismatches) =>
-        AcknowledgedVersionMismatches = [
-            .. AcknowledgedVersionMismatches.Union(mismatches.Select(m => m.AcknowledgementKey)),
-        ];
+    internal bool IsAcknowledged(VersionMismatch mismatch) =>
+        AcknowledgedVersionMismatches.Any(entry => entry.Matches(mismatch));
+
+    internal void Acknowledge(IEnumerable<VersionMismatch> mismatches)
+    {
+        foreach (var mismatch in mismatches)
+        {
+            if (!IsAcknowledged(mismatch))
+            {
+                AcknowledgedVersionMismatches.Add(AcknowledgedVersionMismatch.From(mismatch));
+            }
+        }
+    }
 
     internal void SetShowModUpdates(bool value)
     {
@@ -192,14 +209,38 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
             Confirm(LanguageData.UpdateNotifications.Settings.UnmarkAllAsSeen.Done);
         }
 
+        listing.GapLine();
+
+        if (
+            ButtonWithTooltip(
+                listing,
+                LanguageData.VersionCheck.Settings.TurnedOffWarnings.Self,
+                LanguageData.VersionCheck.Settings.TurnedOffWarnings.Tip,
+                active: AcknowledgedVersionMismatches.Count > 0
+            )
+        )
+        {
+            Find.WindowStack.Add(new TurnedOffWarningsWindow(this));
+        }
+
         listing.End();
     }
 
-    private static bool ButtonWithTooltip(Listing_Standard listing, string label, string tooltip)
+    private static bool ButtonWithTooltip(
+        Listing_Standard listing,
+        string label,
+        string tooltip,
+        bool active = true
+    )
     {
         var rect = listing.GetRect(30f);
         TooltipHandler.TipRegion(rect, tooltip);
-        var clicked = Widgets.ButtonText(rect, label);
+        bool clicked;
+        // Widgets.ButtonText draws an inactive button like an active one.
+        using (GUIScope.Color(active ? GUI.color : Color.gray))
+        {
+            clicked = Widgets.ButtonText(rect, label, active: active);
+        }
         listing.Gap(listing.verticalSpacing);
         return clicked;
     }
