@@ -174,6 +174,38 @@ internal sealed class TabViewTests
     }
 
     [Test]
+    public static IEnumerator SelectedTabHasItsOwnLabelColorInEveryRow()
+    {
+        var tabs = CreateTabs("A", "B", "C", "D", "E");
+
+        foreach (var tab in tabs)
+        {
+            Tab? current = tab;
+            yield return DrawOnce(rect => TabView.Draw(rect, tabs, ref current, maxTabsPerRow: 2));
+
+            Expect.AreEqual(tabs.Count, _drawnTabs.Count);
+            var selected = _drawnTabs.Single(drawn => drawn.Text == tab.Title + "*");
+            Expect.AreEqual(
+                1,
+                _drawnTabs.Count(drawn => drawn.LabelColor == selected.LabelColor),
+                $"Tabs with the label color of the selected tab {tab.Title}"
+            );
+        }
+    }
+
+    [Test]
+    public static IEnumerator SingleRowKeepsTheDefaultLabelColor()
+    {
+        var tabs = CreateTabs("A", "B", "C");
+        Tab? current = tabs[1];
+
+        yield return DrawOnce(rect => TabView.Draw(rect, tabs, ref current, maxTabsPerRow: 3));
+
+        Expect.AreEqual("A,B*,C", DrawnTabs());
+        Expect.IsTrue(_drawnTabs.All(drawn => drawn.LabelColor == Color.white));
+    }
+
+    [Test]
     public static IEnumerator BackgroundIsOnlyDrawnBehindTheContentsWhenAskedFor()
     {
         var tabs = CreateTabs("A", "B");
@@ -246,7 +278,7 @@ internal sealed class TabViewTests
     private static bool _recording;
     private static int _clickButton = -1;
     private static int _buttons;
-    private static readonly List<(Vector2 Position, string Text)> _drawnTabs = [];
+    private static readonly List<(Vector2 Position, string Text, Color LabelColor)> _drawnTabs = [];
     private static readonly List<Rect> _menuSections = [];
 
     private static List<TestTab> CreateTabs(params string[] titles) =>
@@ -274,7 +306,8 @@ internal sealed class TabViewTests
             _drawnTabs.Add(
                 (
                     GUIUtility.GUIToScreenPoint(rect.position),
-                    __instance.label + (__instance.Selected ? "*" : "")
+                    __instance.label + (__instance.Selected ? "*" : ""),
+                    __instance.labelColor ?? Color.white
                 )
             );
         }

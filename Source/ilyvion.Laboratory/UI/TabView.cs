@@ -14,6 +14,8 @@ public static class TabView
     /// </summary>
     public const float TabRowHeight = 31f;
 
+    private static readonly Color UnselectedLabelColor = new(0.6f, 0.6f, 0.6f);
+
     /// <summary>
     /// Draws the tabs whose <see cref="Tab.Show"/> is <see langword="true"/> at the top of
     /// <paramref name="inRect"/>, and the selected tab's contents in the rest of it. Clicking a tab
@@ -31,8 +33,8 @@ public static class TabView
     /// </param>
     /// <param name="maxTabsPerRow">
     /// The most tabs a row may hold. The visible tabs are spread evenly over as few rows as that
-    /// allows, and fill the width of <paramref name="inRect"/> if there is more than one row. By
-    /// default, all tabs are in a single row.
+    /// allows. If there is more than one row, they fill the width of <paramref name="inRect"/>, and
+    /// the labels of the unselected tabs are dimmed. By default, all tabs are in a single row.
     /// </param>
     /// <param name="drawBackground">
     /// Whether to draw a menu section behind the selected tab's contents.
@@ -123,6 +125,16 @@ public static class TabView
         {
             SelectClicked(TabDrawer.DrawTabs(contentRect, records), ref currentTab);
             return;
+        }
+
+        // Vanilla marks the selected tab only by leaving out its bottom edge, which the next row
+        // covers in every row but the bottom one.
+        foreach (var record in records)
+        {
+            if (!record.Selected)
+            {
+                record.labelColor = UnselectedLabelColor;
+            }
         }
 
         var rowRect = contentRect;
