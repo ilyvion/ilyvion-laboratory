@@ -13,8 +13,9 @@ public static class ScribeFileUtility
     /// <summary>
     /// Writes the file at <paramref name="path"/> with a root node named
     /// <paramref name="rootNodeName"/>, a meta header and whatever <paramref name="look"/> saves.
-    /// The file is finalized even when <paramref name="look"/> throws, and the exception then
-    /// propagates.
+    /// The data is written to a temporary file next to it, which takes its place once it is
+    /// complete. When saving fails, an existing file is left as it was, Scribe is stopped and the
+    /// exception propagates.
     /// </summary>
     public static void Save(string path, string rootNodeName, Action look)
     {
@@ -22,15 +23,53 @@ public static class ScribeFileUtility
         ArgumentNullException.ThrowIfNull(rootNodeName);
         ArgumentNullException.ThrowIfNull(look);
 
+        var tempPath = path + TempExtension;
+        try
+        {
+            WriteFile(tempPath, rootNodeName, look);
+            if (File.Exists(path))
+            {
+                File.Replace(tempPath, path, destinationBackupFileName: null);
+            }
+            else
+            {
+                File.Move(tempPath, path);
+            }
+        }
+        catch
+        {
+            TryDelete(tempPath);
+            throw;
+        }
+    }
+
+    private const string TempExtension = ".tmp";
+
+    private static void WriteFile(string path, string rootNodeName, Action look)
+    {
         Scribe.saver.InitSaving(path, rootNodeName);
         try
         {
             ScribeMetaHeaderUtility.WriteMetaHeader();
             look();
-        }
-        finally
-        {
             Scribe.saver.FinalizeSaving();
+        }
+        catch
+        {
+            Scribe.saver.ForceStop();
+            throw;
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.LogWarning($"Could not delete the temporary file '{path}': {ex}");
         }
     }
 

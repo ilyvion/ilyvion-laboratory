@@ -56,7 +56,90 @@ internal sealed class ScribeFileUtilityTests
     }
 
     [Test]
-    public static void SaveFinalizesAndPropagatesWhenLookThrows()
+    public static void SaveReplacesExistingFile()
+    {
+        var directory = Directory.CreateDirectory(NewTempPath());
+        try
+        {
+            var path = Path.Combine(directory.FullName, "data.xml");
+            ScribeFileUtility.Save(path, "OldRoot", () => { });
+            ScribeFileUtility.Save(path, "NewRoot", () => { });
+
+            var contents = File.ReadAllText(path);
+            Expect.IsTrue(contents.Contains("<NewRoot>", StringComparison.Ordinal));
+            Expect.IsFalse(contents.Contains("OldRoot", StringComparison.Ordinal));
+            Expect.AreEqual(1, directory.GetFiles().Length);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    // A failed save used to replace the existing file with a truncated one.
+    [Test]
+    public static void FailedSaveKeepsExistingFileUnchanged()
+    {
+        var directory = Directory.CreateDirectory(NewTempPath());
+        try
+        {
+            var path = Path.Combine(directory.FullName, "data.xml");
+            ScribeFileUtility.Save(path, "TestRoot", () => { });
+            var before = File.ReadAllText(path);
+
+            SavePartiallyAndThrow(path);
+
+            Expect.AreEqual(before, File.ReadAllText(path));
+            Expect.AreEqual(1, directory.GetFiles().Length);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    // A failed save used to leave a truncated file behind.
+    [Test]
+    public static void FailedSaveLeavesNoFileWhenThereWasNone()
+    {
+        var directory = Directory.CreateDirectory(NewTempPath());
+        try
+        {
+            SavePartiallyAndThrow(Path.Combine(directory.FullName, "data.xml"));
+
+            Expect.AreEqual(0, directory.GetFiles().Length);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static void SavePartiallyAndThrow(string path)
+    {
+        try
+        {
+            ScribeFileUtility.Save(
+                path,
+                "TestRoot",
+                () =>
+                {
+                    var value = 42;
+                    Scribe_Values.Look(ref value, "value");
+                    throw new InvalidOperationException("boom");
+                }
+            );
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        Test.Fail("Save did not propagate the exception.");
+    }
+
+    [Test]
+    public static void SaveStopsScribeAndPropagatesWhenLookThrows()
     {
         var path = NewTempPath();
         try
@@ -76,6 +159,7 @@ internal sealed class ScribeFileUtilityTests
             }
 
             Expect.IsTrue(threw);
+            Expect.AreEqual(LoadSaveMode.Inactive, Scribe.mode);
             // Scribe is idle again, so a following save succeeds.
             ScribeFileUtility.Save(path, "TestRoot", () => { });
             Expect.IsTrue(File.Exists(path));
