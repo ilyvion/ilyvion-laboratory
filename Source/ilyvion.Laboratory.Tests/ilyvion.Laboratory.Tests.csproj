@@ -47,6 +47,9 @@
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.meta" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData+ModMetaDataInternal" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData+ModMetaDataInternal.modVersion" />
+        <Publicize Include="Assembly-CSharp:Verse.ModContentPack.rootDirInt" />
+        <Publicize Include="Assembly-CSharp:Verse.ModContentPack.nameInt" />
+        <Publicize Include="Assembly-CSharp:Verse.ModContentPack.packageIdPlayerFacingInt" />
         <Publicize Include="Assembly-CSharp:Verse.DefDatabase`1.Remove" />
         <Publicize Include="Assembly-CSharp:Verse.TickManager.curTimeSpeed" />
         <Publicize Include="Assembly-CSharp:Verse.Messages.liveMessages" />

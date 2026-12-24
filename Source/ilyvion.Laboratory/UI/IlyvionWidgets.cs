@@ -32,6 +32,13 @@ public static class IlyvionWidgets
         }
 
         var dashCount = Mathf.Floor(rawDashCount);
+        if (dashCount < 1)
+        {
+            // There is no room for a dash and its spacing.
+            Widgets.DrawLine(start, end, color, width);
+            return;
+        }
+
         var dashLength = (lineLength - (dashCount * dashSpacing)) / dashCount;
         var dashSpaceLength = dashLength + dashSpacing;
 

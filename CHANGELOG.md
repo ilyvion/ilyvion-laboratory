@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The details of an update in the update notifications on the main menu start at the top when you select another update, rather than where the previous one was scrolled to.
+- Very short stretches of a target line in a graph are drawn. They were left out before, such as when a target changed quickly in a graph with many entries.
 
 ## [0.33.0] - 2026-12-24
 
