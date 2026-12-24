@@ -76,4 +76,29 @@ internal sealed class UtilsTests
     [TestCase(-500f, ExpectedResult = "-500 s")]
     public static string FormatCountShortensNegativeValues(float value) =>
         Utils.FormatCount(value, "s");
+
+    // These all mean something in a numeric format string; '%' multiplies the value by 100.
+    [TestCase("%", ExpectedResult = "50 %")]
+    [TestCase("‰", ExpectedResult = "50 ‰")]
+    [TestCase("m0#", ExpectedResult = "50 m0#")]
+    [TestCase("a.b,c;d", ExpectedResult = "50 a.b,c;d")]
+    [TestCase("'x' \"y\" \\z", ExpectedResult = "50 'x' \"y\" \\z")]
+    [TestCase("", ExpectedResult = "50 ")]
+    public static string FormatCountShowsSuffixAsWritten(string suffix) =>
+        Utils.FormatCount(50f, suffix);
+
+    [Test]
+    public static void FormatCountShowsUnitSuffixAsWritten()
+    {
+        var result = Utils.FormatCount(1500f, "s", unitSuffixes: ["", "%0"]);
+
+        Expect.AreEqual("1.5 %0s", result);
+    }
+
+    [TestCase(999f, ExpectedResult = "999 s")]
+    [TestCase(1000f, ExpectedResult = "1 ks")]
+    [TestCase(-1000f, ExpectedResult = "-1 ks")]
+    [TestCase(1_000_000f, ExpectedResult = "1 Ms")]
+    public static string FormatCountShortensValuesFromTheThreshold(float value) =>
+        Utils.FormatCount(value, "s");
 }

@@ -49,13 +49,15 @@ public static class Utils
         unitSuffixes ??= ["", "k", "M", "G"];
 
         var i = 0;
-        while (Math.Abs(value) > threshold && i < unitSuffixes.Length - 1)
+        while (Math.Abs(value) >= threshold && i < unitSuffixes.Length - 1)
         {
             value /= threshold;
             i++;
         }
 
+        // The suffixes stay out of the format string, where characters such as '%' have a meaning.
         var decimalDigits = new string('#', i == 0 ? decimals : 1);
-        return value.ToString($"0.{decimalDigits} {unitSuffixes[i]}{suffix}");
+        var number = value.ToString($"0.{decimalDigits}", CultureInfo.CurrentCulture);
+        return $"{number} {unitSuffixes[i]}{suffix}";
     }
 }

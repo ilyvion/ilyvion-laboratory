@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The list of update notifications on the main menu can be scrolled to show every unread update. Only the newest six were shown before.
 - Update notifications show names with underscores in them, such as some_def_name, as written. Parts of them were shown in italics before, without the underscores.
 - A mod's changelog that cannot be read, or that has a date that does not exist, such as 2025-02-30, no longer causes constant errors on the main menu or hides the update notifications of other mods. A version with such a date is left out, and the problem is logged once.
+- FormatCount and GraphRenderer show units such as % as written. A value of 50 with the unit % was shown as 5000 % before, and some other characters in a unit were left out or changed the number.
+- FormatCount and GraphRenderer shorten values from exactly 1000, which is shown as 1 k.
 
 ## [0.32.0] - 2026-12-22
 
