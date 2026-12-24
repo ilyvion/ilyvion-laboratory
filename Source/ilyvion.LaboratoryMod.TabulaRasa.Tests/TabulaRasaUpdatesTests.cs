@@ -360,6 +360,66 @@ internal sealed class TabulaRasaUpdatesTests
         }
     }
 
+    /// <summary>
+    /// Reads the updates of <paramref name="broken"/> and a valid def twice. Checks that only the
+    /// valid one is listed, and returns the messages logged about <paramref name="broken"/>.
+    /// </summary>
+    private static List<string> MessagesWhenLeavingOut(TabulaRasaUpdateDef broken, LogType type)
+    {
+        var valid = MakeDef();
+
+        List<UpdateEntry> entries = [];
+        var messages = LogCapture
+            .Run(() => entries = EntriesOf(reads: 2, broken, valid))
+            .Where(m =>
+                m.Type == type && m.Message.Contains(broken.defName, StringComparison.Ordinal)
+            )
+            .Select(m => m.Message)
+            .ToList();
+
+        Expect.AreEqual(
+            "TabulaRasa:" + valid.defName,
+            string.Join(",", entries.Select(entry => entry.Key)),
+            "Updates listed"
+        );
+        return messages;
+    }
+
+    // The game sets no mod on a def that an XML patch adds.
+    [Test]
+    [WarningsAllowed("doesn't belong to a mod")]
+    public static void AnUpdateWithoutAModIsLeftOutWithOneWarning()
+    {
+        var def = MakeDef();
+        def.modContentPack = null;
+
+        var warnings = MessagesWhenLeavingOut(def, LogType.Warning);
+
+        Expect.AreEqual(1, warnings.Count, "Warnings");
+        var warning = string.Join("\n", warnings);
+        Expect.IsTrue(
+            warning.Contains("doesn't belong to a mod", StringComparison.Ordinal),
+            warning
+        );
+    }
+
+    [Test]
+    [ErrorsAllowed("Could not get the Tabula Rasa update")]
+    public static void AnUpdateThatCannotBeConvertedIsLeftOutWithOneError()
+    {
+        var def = MakeDef();
+        def.contentList = [null];
+
+        var errors = MessagesWhenLeavingOut(def, LogType.Error);
+
+        Expect.AreEqual(1, errors.Count, "Errors");
+        var error = string.Join("\n", errors);
+        Expect.IsTrue(
+            error.Contains($"from {def.modContentPack.Name}", StringComparison.Ordinal),
+            error
+        );
+    }
+
     // Tabula Rasa's own update settings do nothing while its popup is hidden, and nothing used to
     // tell the player so.
     [Test]

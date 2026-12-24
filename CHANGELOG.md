@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - FormatCount and GraphRenderer show values that round up to 1000 with the next unit prefix, such as 1 M for 999999. It was shown as 1000 k before.
 - A warning is logged when an update of a mod that uses Tabula Rasa for its update notifications can't be shown because its date is missing or invalid, with the names of the update and the mod. It was left out without any message before.
 - On RimWorld 1.5 and earlier, WeakTable no longer uses more and more memory as its keys are garbage collected.
+- One Tabula Rasa update that can't be read, or that an XML patch adds, no longer hides the updates of every other mod that uses Tabula Rasa for its update notifications. Only that update is left out, and the reason is logged once.
 
 ## [0.33.0] - 2026-12-24
 
