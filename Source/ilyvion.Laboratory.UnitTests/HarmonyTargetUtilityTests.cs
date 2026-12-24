@@ -1,12 +1,9 @@
 // HarmonyTargetUtilityTests.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
-using DevTools.Testing;
+namespace ilyvion.Laboratory.UnitTests;
 
-namespace ilyvion.Laboratory.Tests;
-
-[TestFixture(TestType.MainMenu)]
-internal sealed class HarmonyTargetUtilityTests
+public sealed class HarmonyTargetUtilityTests
 {
     private static class Outer
     {
@@ -38,46 +35,46 @@ internal sealed class HarmonyTargetUtilityTests
     private static List<string> Names(IEnumerable<MethodInfo> methods) =>
         [.. methods.Select(m => m.Name).OrderBy(n => n, StringComparer.Ordinal)];
 
-    [Test]
+    [Fact]
     public static void FindsMethodsOnTypeAndNestedTypesAtAnyDepth()
     {
         var result = HarmonyTargetUtility.FindMethods(typeof(Outer), "Target");
 
-        Expect.AreEqual(4, result.Count);
+        Assert.Equal(4, result.Count);
         var names = Names(result);
-        Expect.IsTrue(names.Contains("OuterTarget"));
-        Expect.IsTrue(names.Contains("MiddleTarget"));
-        Expect.IsTrue(names.Contains("InnerTarget"));
-        Expect.IsTrue(names.Any(n => n.Contains("CapturingLocalTarget", StringComparison.Ordinal)));
+        Assert.Contains("OuterTarget", names);
+        Assert.Contains("MiddleTarget", names);
+        Assert.Contains("InnerTarget", names);
+        Assert.Contains(names, n => n.Contains("CapturingLocalTarget", StringComparison.Ordinal));
     }
 
-    [Test]
+    [Fact]
     public static void FindsCompilerGeneratedLocalFunction()
     {
         var result = HarmonyTargetUtility.FindMethods(typeof(Outer), "CapturingLocalTarget");
 
-        Expect.AreEqual(1, result.Count);
-        Expect.IsTrue(result[0].DeclaringType != typeof(Outer));
+        _ = Assert.Single(result);
+        Assert.True(result[0].DeclaringType != typeof(Outer));
     }
 
-    [Test]
+    [Fact]
     public static void RequiresEveryNameFragment()
     {
         var result = HarmonyTargetUtility.FindMethods(typeof(Outer), "Inner", "Target");
 
-        Expect.AreEqual(1, result.Count);
-        Expect.AreEqual("InnerTarget", result[0].Name);
+        _ = Assert.Single(result);
+        Assert.Equal("InnerTarget", result[0].Name);
     }
 
-    [Test]
+    [Fact]
     public static void NameFragmentsAreCaseSensitive()
     {
         var result = HarmonyTargetUtility.FindMethods(typeof(Outer), "innertarget");
 
-        Expect.AreEqual(0, result.Count);
+        Assert.Empty(result);
     }
 
-    [Test]
+    [Fact]
     public static void FindsMethodsMatchingPredicate()
     {
         var result = HarmonyTargetUtility.FindMethods(
@@ -85,13 +82,13 @@ internal sealed class HarmonyTargetUtilityTests
             m => m.Name.StartsWith("Inner", StringComparison.Ordinal)
         );
 
-        Expect.AreEqual(2, result.Count);
+        Assert.Equal(2, result.Count);
         var names = Names(result);
-        Expect.AreEqual("InnerOther", names[0]);
-        Expect.AreEqual("InnerTarget", names[1]);
+        Assert.Equal("InnerOther", names[0]);
+        Assert.Equal("InnerTarget", names[1]);
     }
 
-    [Test]
+    [Fact]
     public static void ExpectSingleAcceptsOneMethodWithoutLogging()
     {
         List<string> errors = [];
@@ -102,11 +99,11 @@ internal sealed class HarmonyTargetUtilityTests
             errors.Add
         );
 
-        Expect.IsTrue(result);
-        Expect.AreEqual(0, errors.Count);
+        Assert.True(result);
+        Assert.Empty(errors);
     }
 
-    [Test]
+    [Fact]
     public static void ExpectSingleRejectsNoMethodsAndLogs()
     {
         List<string> errors = [];
@@ -117,15 +114,15 @@ internal sealed class HarmonyTargetUtilityTests
             errors.Add
         );
 
-        Expect.IsFalse(result);
-        Expect.AreEqual(1, errors.Count);
-        Expect.AreEqual(
+        Assert.False(result);
+        _ = Assert.Single(errors);
+        Assert.Equal(
             "Could not patch Outer.Missing, expected exactly one target method but found 0",
             errors[0]
         );
     }
 
-    [Test]
+    [Fact]
     public static void ExpectSingleRejectsSeveralMethodsAndLogsThem()
     {
         List<string> errors = [];
@@ -136,16 +133,14 @@ internal sealed class HarmonyTargetUtilityTests
             errors.Add
         );
 
-        Expect.IsFalse(result);
-        Expect.AreEqual(1, errors.Count);
-        Expect.IsTrue(
-            errors[0]
-                .StartsWith(
-                    "Could not patch Outer.Inner, expected exactly one target method but found 2: ",
-                    StringComparison.Ordinal
-                )
+        Assert.False(result);
+        _ = Assert.Single(errors);
+        Assert.StartsWith(
+            "Could not patch Outer.Inner, expected exactly one target method but found 2: ",
+            errors[0],
+            StringComparison.Ordinal
         );
-        Expect.IsTrue(errors[0].Contains(".InnerTarget", StringComparison.Ordinal));
-        Expect.IsTrue(errors[0].Contains(".InnerOther", StringComparison.Ordinal));
+        Assert.True(errors[0].Contains(".InnerTarget", StringComparison.Ordinal));
+        Assert.True(errors[0].Contains(".InnerOther", StringComparison.Ordinal));
     }
 }

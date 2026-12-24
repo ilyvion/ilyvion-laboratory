@@ -1,12 +1,9 @@
 // LockTests.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
-using DevTools.Testing;
+namespace ilyvion.Laboratory.UnitTests;
 
-namespace ilyvion.Laboratory.Tests;
-
-[TestFixture(TestType.MainMenu)]
-internal sealed class LockTests
+public sealed class LockTests
 {
     private static bool IsFreeOnAnotherThread(Lock @lock)
     {
@@ -24,63 +21,63 @@ internal sealed class LockTests
         return free;
     }
 
-    [Test]
+    [Fact]
     public static void ALockStatementHoldsTheLock()
     {
         var @lock = new Lock();
 
         lock (@lock)
         {
-            Expect.IsTrue(@lock.IsHeldByCurrentThread);
-            Expect.IsFalse(IsFreeOnAnotherThread(@lock));
+            Assert.True(@lock.IsHeldByCurrentThread);
+            Assert.False(IsFreeOnAnotherThread(@lock));
         }
 
-        Expect.IsFalse(@lock.IsHeldByCurrentThread);
-        Expect.IsTrue(IsFreeOnAnotherThread(@lock));
+        Assert.False(@lock.IsHeldByCurrentThread);
+        Assert.True(IsFreeOnAnotherThread(@lock));
     }
 
-    [Test]
+    [Fact]
     public static void EnterAndExitTakeAndReleaseTheLock()
     {
         var @lock = new Lock();
 
         @lock.Enter();
-        Expect.IsTrue(@lock.IsHeldByCurrentThread);
-        Expect.IsFalse(IsFreeOnAnotherThread(@lock));
+        Assert.True(@lock.IsHeldByCurrentThread);
+        Assert.False(IsFreeOnAnotherThread(@lock));
         @lock.Exit();
 
-        Expect.IsFalse(@lock.IsHeldByCurrentThread);
-        Expect.IsTrue(IsFreeOnAnotherThread(@lock));
+        Assert.False(@lock.IsHeldByCurrentThread);
+        Assert.True(IsFreeOnAnotherThread(@lock));
     }
 
-    [Test]
+    [Fact]
     public static void TryEnterTakesAFreeLock()
     {
         var @lock = new Lock();
 
-        Expect.IsTrue(@lock.TryEnter());
-        Expect.IsTrue(@lock.IsHeldByCurrentThread);
+        Assert.True(@lock.TryEnter());
+        Assert.True(@lock.IsHeldByCurrentThread);
         @lock.Exit();
 
-        Expect.IsTrue(@lock.TryEnter(0));
+        Assert.True(@lock.TryEnter(0));
         @lock.Exit();
 
-        Expect.IsTrue(@lock.TryEnter(TimeSpan.Zero));
+        Assert.True(@lock.TryEnter(TimeSpan.Zero));
         @lock.Exit();
     }
 
-    [Test]
+    [Fact]
     public static void AScopeReleasesTheLockWhenDisposed()
     {
         var @lock = new Lock();
 
         using (@lock.EnterScope())
         {
-            Expect.IsTrue(@lock.IsHeldByCurrentThread);
-            Expect.IsFalse(IsFreeOnAnotherThread(@lock));
+            Assert.True(@lock.IsHeldByCurrentThread);
+            Assert.False(IsFreeOnAnotherThread(@lock));
         }
 
-        Expect.IsFalse(@lock.IsHeldByCurrentThread);
-        Expect.IsTrue(IsFreeOnAnotherThread(@lock));
+        Assert.False(@lock.IsHeldByCurrentThread);
+        Assert.True(IsFreeOnAnotherThread(@lock));
     }
 }

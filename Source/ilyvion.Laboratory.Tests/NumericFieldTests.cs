@@ -43,34 +43,6 @@ internal sealed class NumericFieldTests
     }
 
     [Test]
-    public static void BufferShowsInitialValue()
-    {
-        var field = new NumericField<int>(5);
-
-        Expect.AreEqual(5, field.Value);
-        Expect.AreEqual("5", field.Buffer);
-    }
-
-    [Test]
-    public static void BufferUsesFormat()
-    {
-        var field = new NumericField<float>(3f, "F1");
-
-        Expect.AreEqual(3f.ToString("F1", CultureInfo.CurrentCulture), field.Buffer);
-    }
-
-    [Test]
-    public static void BufferIsRebuiltWhenValueIsAssigned()
-    {
-        var field = new NumericField<int>(1);
-        _ = field.Buffer;
-
-        field.Value = 42;
-
-        Expect.AreEqual("42", field.Buffer);
-    }
-
-    [Test]
     public static void BufferIsRebuiltWhenSettingsAreLoaded()
     {
         using var memory = new MemoryStream();

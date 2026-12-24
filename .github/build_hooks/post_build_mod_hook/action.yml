@@ -1,0 +1,8 @@
+# Tests the ilyvion.Laboratory assemblies that were just built for every supported RimWorld version,
+# before build_mod.yml uploads them.
+runs:
+    using: "composite"
+    steps:
+        - name: Run Unit Tests
+          shell: bash
+          run: Source/ilyvion.Laboratory.UnitTests/run.sh --configuration Release --no-dependencies

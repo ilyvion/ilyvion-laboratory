@@ -4,13 +4,11 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using DevTools.Testing;
 using ilyvion.Laboratory.Extensions;
 
-namespace ilyvion.Laboratory.Tests;
+namespace ilyvion.Laboratory.UnitTests;
 
-[TestFixture(TestType.MainMenu)]
-internal sealed class HttpListenerExtensionsTests
+public sealed class HttpListenerExtensionsTests
 {
     private static int FindFreeTcpPort()
     {
@@ -72,44 +70,44 @@ internal sealed class HttpListenerExtensionsTests
             : responseText ?? "";
     }
 
-    [Test]
+    [Fact]
     public static void PathPartsSplitsTheAbsolutePathIntoNonEmptySegments()
     {
         var parts = new Uri("http://localhost:8080//api/items/?query=a/b").PathParts();
 
-        Expect.That(() => parts.SequenceEqual(["api", "items"]));
+        Assert.True(parts.SequenceEqual(["api", "items"]));
     }
 
-    [Test]
+    [Fact]
     public static void PathPartsOfTheRootIsEmpty()
     {
         var parts = new Uri("http://localhost:8080/").PathParts();
 
-        Expect.AreEqual(0, parts.Length);
+        Assert.Empty(parts);
     }
 
-    [Test]
+    [Fact]
     public static void ContentTypeForPathIgnoresTheExtensionsCase()
     {
-        Expect.AreEqual("text/html", HttpListenerExtensions.ContentTypeForPath("index.html"));
-        Expect.AreEqual("image/jpeg", HttpListenerExtensions.ContentTypeForPath("a/B.JPEG"));
-        Expect.AreEqual("image/jpeg", HttpListenerExtensions.ContentTypeForPath("photo.Jpg"));
+        Assert.Equal("text/html", HttpListenerExtensions.ContentTypeForPath("index.html"));
+        Assert.Equal("image/jpeg", HttpListenerExtensions.ContentTypeForPath("a/B.JPEG"));
+        Assert.Equal("image/jpeg", HttpListenerExtensions.ContentTypeForPath("photo.Jpg"));
     }
 
-    [Test]
+    [Fact]
     public static void ContentTypeForPathFallsBackToOctetStream()
     {
-        Expect.AreEqual(
+        Assert.Equal(
             "application/octet-stream",
             HttpListenerExtensions.ContentTypeForPath("archive.zip")
         );
-        Expect.AreEqual(
+        Assert.Equal(
             "application/octet-stream",
             HttpListenerExtensions.ContentTypeForPath("no-extension")
         );
     }
 
-    [Test]
+    [Fact]
     public static void WriteFileSendsTheBodyWithItsContentTypeAndLength()
     {
         const string body = "body { color: red; }";
@@ -119,14 +117,14 @@ internal sealed class HttpListenerExtensionsTests
             context => context.Response.WriteFile("site.css", Encoding.UTF8.GetBytes(body))
         );
 
-        Expect.IsTrue(
+        Assert.True(
             response.Contains("Content-Type: text/css\r\n", StringComparison.Ordinal),
             $"Content-Type header missing from:\n{response}"
         );
-        Expect.IsTrue(
+        Assert.True(
             response.Contains($"Content-Length: {body.Length}\r\n", StringComparison.Ordinal),
             $"Content-Length header missing from:\n{response}"
         );
-        Expect.IsTrue(response.EndsWith($"\r\n\r\n{body}", StringComparison.Ordinal));
+        Assert.EndsWith($"\r\n\r\n{body}", response, StringComparison.Ordinal);
     }
 }

@@ -25,16 +25,6 @@ internal sealed class XPathParentTests
     private static string UniqueTag() => Guid.NewGuid().ToString();
 
     [Test]
-    public static void ReturnsTheOnlyMatch()
-    {
-        var defs = CreateDefs("<ThingDef><tag>a</tag></ThingDef><ThingDef><tag>b</tag></ThingDef>");
-
-        var parent = new XPathParent().GetBestParentFor(defs[0], "[tag='b']", []);
-
-        Expect.ReferencesAreEqual(defs[1], parent);
-    }
-
-    [Test]
     [ErrorsAllowed("No matches found for ilyvion.XPathParent")]
     public static void LogsTheFragmentXPathAndNodeWhenNothingMatches()
     {

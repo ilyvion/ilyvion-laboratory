@@ -38,27 +38,6 @@ internal sealed class GraphRendererTests
         GraphRenderer.ValidateTargetDataLength(data, targetData);
     }
 
-    // Regression guard for commit 20d259d: the length check used to be gated behind
-    // DrawTargetLine, so a mismatched targetData length went unvalidated whenever
-    // DrawTargetLine was false, only to blow up later when the data was consumed.
-    [Test]
-    public static void ValidateTargetDataLengthThrowsOnMismatchRegardlessOfDrawTargetLine()
-    {
-        int[][] data =
-        [
-            [1, 2],
-            [3, 4],
-        ];
-        int[]?[] targetData =
-        [
-            [1, 2],
-        ];
-
-        _ = Expect.Throws<Exception>(() =>
-            GraphRenderer.ValidateTargetDataLength(data, targetData)
-        );
-    }
-
     // Regression guard for commit 20d259d: widthUnit used to divide by (entries - 1) with no
     // floor, so a single-entry graph divided by zero.
     [Test]

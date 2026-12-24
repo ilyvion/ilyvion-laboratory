@@ -1,15 +1,13 @@
 // LruCacheTests.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
-using DevTools.Testing;
 using ilyvion.Laboratory.Collections;
 
-namespace ilyvion.Laboratory.Tests;
+namespace ilyvion.Laboratory.UnitTests;
 
-[TestFixture(TestType.MainMenu)]
-internal sealed class LruCacheTests
+public sealed class LruCacheTests
 {
-    [Test]
+    [Fact]
     public static void SetThenTryGetValueReturnsStoredValue()
     {
         var cache = new LruCache<string, int>(2);
@@ -17,21 +15,21 @@ internal sealed class LruCacheTests
 
         var found = cache.TryGetValue("a", out var value);
 
-        Expect.IsTrue(found);
-        Expect.AreEqual(1, value);
+        Assert.True(found);
+        Assert.Equal(1, value);
     }
 
-    [Test]
+    [Fact]
     public static void TryGetValueOnMissingKeyReturnsFalse()
     {
         var cache = new LruCache<string, int>(2);
 
         var found = cache.TryGetValue("missing", out _);
 
-        Expect.IsFalse(found);
+        Assert.False(found);
     }
 
-    [Test]
+    [Fact]
     public static void SettingBeyondCapacityEvictsLeastRecentlyUsedEntry()
     {
         // The whole point of LruCache over a full-clear cache: only the least-recently-used
@@ -42,13 +40,13 @@ internal sealed class LruCacheTests
 
         cache.Set("c", 3);
 
-        Expect.AreEqual(2, cache.Count);
-        Expect.IsFalse(cache.ContainsKey("a"));
-        Expect.IsTrue(cache.ContainsKey("b"));
-        Expect.IsTrue(cache.ContainsKey("c"));
+        Assert.Equal(2, cache.Count);
+        Assert.False(cache.ContainsKey("a"));
+        Assert.True(cache.ContainsKey("b"));
+        Assert.True(cache.ContainsKey("c"));
     }
 
-    [Test]
+    [Fact]
     public static void ReadingAnEntryProtectsItFromEviction()
     {
         var cache = new LruCache<string, int>(2);
@@ -59,12 +57,12 @@ internal sealed class LruCacheTests
 
         cache.Set("c", 3);
 
-        Expect.IsTrue(cache.ContainsKey("a"));
-        Expect.IsFalse(cache.ContainsKey("b"));
-        Expect.IsTrue(cache.ContainsKey("c"));
+        Assert.True(cache.ContainsKey("a"));
+        Assert.False(cache.ContainsKey("b"));
+        Assert.True(cache.ContainsKey("c"));
     }
 
-    [Test]
+    [Fact]
     public static void SettingAnExistingKeyUpdatesItsValueAndRecency()
     {
         var cache = new LruCache<string, int>(2);
@@ -74,13 +72,13 @@ internal sealed class LruCacheTests
         cache.Set("a", 100);
         cache.Set("c", 3);
 
-        Expect.AreEqual(2, cache.Count);
+        Assert.Equal(2, cache.Count);
         _ = cache.TryGetValue("a", out var value);
-        Expect.AreEqual(100, value);
-        Expect.IsFalse(cache.ContainsKey("b"));
+        Assert.Equal(100, value);
+        Assert.False(cache.ContainsKey("b"));
     }
 
-    [Test]
+    [Fact]
     public static void GetOrAddCallsFactoryOnlyOnFirstAccess()
     {
         var cache = new LruCache<string, int>(2);
@@ -103,12 +101,12 @@ internal sealed class LruCacheTests
             }
         );
 
-        Expect.AreEqual(1, first);
-        Expect.AreEqual(1, second);
-        Expect.AreEqual(1, calls);
+        Assert.Equal(1, first);
+        Assert.Equal(1, second);
+        Assert.Equal(1, calls);
     }
 
-    [Test]
+    [Fact]
     public static void RemoveDeletesEntryAndReturnsWhetherItExisted()
     {
         var cache = new LruCache<string, int>(2);
@@ -117,12 +115,12 @@ internal sealed class LruCacheTests
         var removedExisting = cache.Remove("a");
         var removedMissing = cache.Remove("a");
 
-        Expect.IsTrue(removedExisting);
-        Expect.IsFalse(removedMissing);
-        Expect.IsFalse(cache.ContainsKey("a"));
+        Assert.True(removedExisting);
+        Assert.False(removedMissing);
+        Assert.False(cache.ContainsKey("a"));
     }
 
-    [Test]
+    [Fact]
     public static void ClearRemovesAllEntries()
     {
         var cache = new LruCache<string, int>(2);
@@ -131,10 +129,10 @@ internal sealed class LruCacheTests
 
         cache.Clear();
 
-        Expect.AreEqual(0, cache.Count);
+        Assert.Equal(0, cache.Count);
     }
 
-    [Test]
+    [Fact]
     public static void NonPositiveCapacityThrows() =>
-        Expect.Throws<Exception>(() => _ = new LruCache<string, int>(0));
+        Assert.ThrowsAny<Exception>(() => _ = new LruCache<string, int>(0));
 }

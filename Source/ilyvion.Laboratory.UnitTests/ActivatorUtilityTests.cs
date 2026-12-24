@@ -1,12 +1,9 @@
 // ActivatorUtilityTests.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
-using DevTools.Testing;
+namespace ilyvion.Laboratory.UnitTests;
 
-namespace ilyvion.Laboratory.Tests;
-
-[TestFixture(TestType.MainMenu)]
-internal sealed class ActivatorUtilityTests
+public sealed class ActivatorUtilityTests
 {
     private class Sample(string value)
     {
@@ -18,39 +15,39 @@ internal sealed class ActivatorUtilityTests
 
     private sealed class DerivedSample : Sample;
 
-    [Test]
+    [Fact]
     public static void CreateInstanceUsesTheParameterlessConstructorWithoutArguments()
     {
         var instance = ActivatorUtility.CreateInstance<Sample>(typeof(Sample));
 
-        Expect.AreEqual("default", instance.Value);
+        Assert.Equal("default", instance.Value);
     }
 
-    [Test]
+    [Fact]
     public static void CreateInstancePassesArgumentsToTheConstructor()
     {
         var instance = ActivatorUtility.CreateInstance<Sample>(typeof(Sample), "given");
 
-        Expect.AreEqual("given", instance.Value);
+        Assert.Equal("given", instance.Value);
     }
 
-    [Test]
+    [Fact]
     public static void CreateInstanceCreatesTheGivenTypeCastToTheRequestedType()
     {
         var instance = ActivatorUtility.CreateInstance<Sample>(typeof(DerivedSample));
 
-        Expect.IsTrue(instance.GetType() == typeof(DerivedSample));
+        Assert.True(instance.GetType() == typeof(DerivedSample));
     }
 
-    [Test]
+    [Fact]
     public static void CreateInstanceThrowsOnNullType() =>
-        _ = Expect.Throws<InvalidOperationException>(() =>
+        _ = Assert.ThrowsAny<InvalidOperationException>(() =>
             ActivatorUtility.CreateInstance<Sample>(null)
         );
 
-    [Test]
+    [Fact]
     public static void CreateInstanceThrowsOnNullableValueType() =>
-        _ = Expect.Throws<InvalidOperationException>(() =>
+        _ = Assert.ThrowsAny<InvalidOperationException>(() =>
             ActivatorUtility.CreateInstance<int?>(typeof(int?))
         );
 }

@@ -1,4 +1,5 @@
 /Source/*/obj
+/Source/*.UnitTests/bin
 
 /**/Assemblies
 /*/BridgeTools/

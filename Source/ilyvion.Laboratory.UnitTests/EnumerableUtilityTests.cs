@@ -1,43 +1,40 @@
 // EnumerableUtilityTests.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
-using DevTools.Testing;
+namespace ilyvion.Laboratory.UnitTests;
 
-namespace ilyvion.Laboratory.Tests;
-
-[TestFixture(TestType.MainMenu)]
-internal sealed class EnumerableUtilityTests
+public sealed class EnumerableUtilityTests
 {
-    [Test]
+    [Fact]
     public static void LazyOrderBySortsAscending()
     {
         int[] source = [5, 3, 4, 1, 2];
 
         var result = source.LazyOrderBy(x => x).ToArray();
 
-        Expect.AreEqual(5, result.Length);
-        Expect.AreEqual(1, result[0]);
-        Expect.AreEqual(2, result[1]);
-        Expect.AreEqual(3, result[2]);
-        Expect.AreEqual(4, result[3]);
-        Expect.AreEqual(5, result[4]);
+        Assert.Equal(5, result.Length);
+        Assert.Equal(1, result[0]);
+        Assert.Equal(2, result[1]);
+        Assert.Equal(3, result[2]);
+        Assert.Equal(4, result[3]);
+        Assert.Equal(5, result[4]);
     }
 
-    [Test]
+    [Fact]
     public static void LazyOrderByDescendingSortsDescending()
     {
         int[] source = [5, 3, 4, 1, 2];
 
         var result = source.LazyOrderByDescending(x => x).ToArray();
 
-        Expect.AreEqual(5, result[0]);
-        Expect.AreEqual(4, result[1]);
-        Expect.AreEqual(3, result[2]);
-        Expect.AreEqual(2, result[3]);
-        Expect.AreEqual(1, result[4]);
+        Assert.Equal(5, result[0]);
+        Assert.Equal(4, result[1]);
+        Assert.Equal(3, result[2]);
+        Assert.Equal(2, result[3]);
+        Assert.Equal(1, result[4]);
     }
 
-    [Test]
+    [Fact]
     public static void LazyOrderBySortsLargeSequenceExercisingQuicksortBranch()
     {
         // The iterative quicksort in OrderedEnumerable falls back to insertion sort for
@@ -47,14 +44,14 @@ internal sealed class EnumerableUtilityTests
 
         var result = source.LazyOrderBy(x => x).ToArray();
 
-        Expect.AreEqual(100, result.Length);
+        Assert.Equal(100, result.Length);
         for (var i = 0; i < result.Length; i++)
         {
-            Expect.AreEqual(i, result[i]);
+            Assert.Equal(i, result[i]);
         }
     }
 
-    [Test]
+    [Fact]
     public static void LazyOrderByIsStableForEqualKeys()
     {
         (int Key, int OriginalIndex)[] source = [(1, 0), (2, 1), (1, 2), (2, 3), (1, 4)];
@@ -65,17 +62,17 @@ internal sealed class EnumerableUtilityTests
         var onesInOrder = result.Where(x => x.Key == 1).Select(x => x.OriginalIndex).ToArray();
         var twosInOrder = result.Where(x => x.Key == 2).Select(x => x.OriginalIndex).ToArray();
 
-        Expect.AreEqual(3, onesInOrder.Length);
-        Expect.AreEqual(0, onesInOrder[0]);
-        Expect.AreEqual(2, onesInOrder[1]);
-        Expect.AreEqual(4, onesInOrder[2]);
+        Assert.Equal(3, onesInOrder.Length);
+        Assert.Equal(0, onesInOrder[0]);
+        Assert.Equal(2, onesInOrder[1]);
+        Assert.Equal(4, onesInOrder[2]);
 
-        Expect.AreEqual(2, twosInOrder.Length);
-        Expect.AreEqual(1, twosInOrder[0]);
-        Expect.AreEqual(3, twosInOrder[1]);
+        Assert.Equal(2, twosInOrder.Length);
+        Assert.Equal(1, twosInOrder[0]);
+        Assert.Equal(3, twosInOrder[1]);
     }
 
-    [Test]
+    [Fact]
     public static void LazyOrderByThenBySortsByChainedKeys()
     {
         (int Primary, int Secondary)[] source = [(1, 2), (0, 1), (1, 1), (0, 2)];
@@ -85,30 +82,30 @@ internal sealed class EnumerableUtilityTests
             .CreateOrderedEnumerable(x => x.Secondary, null, false)
             .ToArray();
 
-        Expect.AreEqual((0, 1), result[0]);
-        Expect.AreEqual((0, 2), result[1]);
-        Expect.AreEqual((1, 1), result[2]);
-        Expect.AreEqual((1, 2), result[3]);
+        Assert.Equal((0, 1), result[0]);
+        Assert.Equal((0, 2), result[1]);
+        Assert.Equal((1, 1), result[2]);
+        Assert.Equal((1, 2), result[3]);
     }
 
-    [Test]
+    [Fact]
     public static void LazyOrderByReturnsEmptyForEmptySource()
     {
         var source = Array.Empty<int>();
 
         var result = source.LazyOrderBy(x => x).ToArray();
 
-        Expect.IsEmpty(result);
+        Assert.Empty(result);
     }
 
-    [Test]
+    [Fact]
     public static void LazyOrderByReturnsSingleElementForSingletonSource()
     {
         int[] source = [42];
 
         var result = source.LazyOrderBy(x => x).ToArray();
 
-        Expect.AreEqual(1, result.Length);
-        Expect.AreEqual(42, result[0]);
+        _ = Assert.Single(result);
+        Assert.Equal(42, result[0]);
     }
 }

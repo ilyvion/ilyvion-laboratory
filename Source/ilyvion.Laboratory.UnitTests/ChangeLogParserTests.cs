@@ -1,12 +1,9 @@
 // ChangeLogParserTests.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
-using DevTools.Testing;
+namespace ilyvion.Laboratory.UnitTests;
 
-namespace ilyvion.Laboratory.Tests;
-
-[TestFixture(TestType.MainMenu)]
-internal sealed class ChangeLogParserTests
+public sealed class ChangeLogParserTests
 {
     private const string SampleChangeLog = """
         # Changelog
@@ -43,7 +40,7 @@ internal sealed class ChangeLogParserTests
             > This release requires an update to ilyvion's Laboratory!
         """;
 
-    [Test]
+    [Fact]
     public static void ParseSkipsSectionsWithoutADate()
     {
         var entries = ChangeLogParser.Parse(
@@ -56,10 +53,10 @@ internal sealed class ChangeLogParserTests
             false
         );
 
-        Expect.IsFalse(entries.Select(entry => entry.Key).ToList().Contains("Test:Unreleased"));
+        Assert.DoesNotContain("Test:Unreleased", entries.Select(entry => entry.Key));
     }
 
-    [Test]
+    [Fact]
     public static void ParseSkipsOnlyTheSectionsWithADateThatDoesNotExist()
     {
         List<UpdateEntry>? entries = null;
@@ -89,13 +86,13 @@ internal sealed class ChangeLogParserTests
         }
         catch (FormatException) { }
 
-        Expect.IsNotNull(entries, "Parsing succeeds");
-        Expect.AreEqual(1, entries!.Count);
-        Expect.AreEqual("Test:1.0.0", entries[0].Key);
-        Expect.AreEqual("- Valid.", entries[0].ContentList[0].text);
+        Assert.NotNull(entries);
+        _ = Assert.Single(entries!);
+        Assert.Equal("Test:1.0.0", entries[0].Key);
+        Assert.Equal("- Valid.", entries[0].ContentList[0].text);
     }
 
-    [Test]
+    [Fact]
     public static void ParseGroupsBulletsUnderTheirSubsectionHeader()
     {
         var entries = ChangeLogParser.Parse(
@@ -110,15 +107,15 @@ internal sealed class ChangeLogParserTests
 
         var entry = entries.Single(entry => entry.Key == "Test:1.1.0");
 
-        Expect.AreEqual(new DateTime(2024, 3, 14), entry.Date);
-        Expect.AreEqual(2, entry.ContentList.Count);
-        Expect.AreEqual("Added", entry.ContentList[0].header);
-        Expect.AreEqual("- First added thing.\n- Second added thing.", entry.ContentList[0].text);
-        Expect.AreEqual("Fixed", entry.ContentList[1].header);
-        Expect.AreEqual("- A bug.", entry.ContentList[1].text);
+        Assert.Equal(new DateTime(2024, 3, 14), entry.Date);
+        Assert.Equal(2, entry.ContentList.Count);
+        Assert.Equal("Added", entry.ContentList[0].header);
+        Assert.Equal("- First added thing.\n- Second added thing.", entry.ContentList[0].text);
+        Assert.Equal("Fixed", entry.ContentList[1].header);
+        Assert.Equal("- A bug.", entry.ContentList[1].text);
     }
 
-    [Test]
+    [Fact]
     public static void ParseAcceptsAVersionHeaderWithNoDashBeforeTheDate()
     {
         var entries = ChangeLogParser.Parse(
@@ -133,13 +130,13 @@ internal sealed class ChangeLogParserTests
 
         var entry = entries.Single(entry => entry.Key == "Test:1.0.0");
 
-        Expect.AreEqual(new DateTime(2023, 1, 1), entry.Date);
-        Expect.AreEqual(1, entry.ContentList.Count);
-        Expect.IsNull(entry.ContentList[0].header);
-        Expect.AreEqual("- Initial release, no subsections.", entry.ContentList[0].text);
+        Assert.Equal(new DateTime(2023, 1, 1), entry.Date);
+        _ = Assert.Single(entry.ContentList);
+        Assert.Null(entry.ContentList[0].header);
+        Assert.Equal("- Initial release, no subsections.", entry.ContentList[0].text);
     }
 
-    [Test]
+    [Fact]
     public static void ParseFoldsIndentedLinesFollowingABulletIntoThatBulletsText()
     {
         var entries = ChangeLogParser.Parse(
@@ -154,14 +151,14 @@ internal sealed class ChangeLogParserTests
 
         var entry = entries.Single(entry => entry.Key == "Test:0.5.0");
 
-        Expect.AreEqual(1, entry.ContentList.Count);
-        Expect.AreEqual(
+        _ = Assert.Single(entry.ContentList);
+        Assert.Equal(
             "- ilyvion's Laboratory: v0.13\n> [!IMPORTANT]\n> This release requires an update to ilyvion's Laboratory!",
             entry.ContentList[0].text
         );
     }
 
-    [Test]
+    [Fact]
     public static void ParseCarriesTheSameSourceFieldsOntoEveryEntry()
     {
         var entries = ChangeLogParser.Parse(
@@ -174,13 +171,13 @@ internal sealed class ChangeLogParserTests
             true
         );
 
-        Expect.IsNotEmpty(entries);
+        Assert.NotEmpty(entries);
         foreach (var entry in entries)
         {
-            Expect.AreEqual("Test mod", entry.SourceModName);
-            Expect.AreEqual("Banner.png", entry.Banner);
-            Expect.AreEqual("https://example.com", entry.LinkUrl);
-            Expect.IsTrue(entry.Important);
+            Assert.Equal("Test mod", entry.SourceModName);
+            Assert.Equal("Banner.png", entry.Banner);
+            Assert.Equal("https://example.com", entry.LinkUrl);
+            Assert.True(entry.Important);
         }
     }
 }

@@ -59,7 +59,11 @@ internal readonly record struct GraphScale(float Bottom, float Top, float Interv
             tickInterval,
             wholeNumbers
                 ? 1
-                : Mathf.Clamp(Mathf.CeilToInt(-Mathf.Log10(tickInterval)) + 1, 1, MaxDecimals)
+                : (int)
+                    Math.Max(
+                        Math.Min(Math.Ceiling(-(float)Math.Log10(tickInterval)) + 1, MaxDecimals),
+                        1
+                    )
         );
     }
 

@@ -72,8 +72,14 @@ internal static class InjectedFieldShim
     internal static void ProcessRunningMods()
     {
         var laboratoryName = typeof(InjectedFieldShim).Assembly.GetName().Name;
-        var types = LoadedModManager
-            .RunningMods.SelectMany(mod => mod.assemblies.loadedAssemblies)
+        // Not a lambda: Mono loads the types of all of a class's cached lambdas at once, so one with a
+        // game type would keep the unit tests, which run without the game, from using Process.
+        List<Assembly> loadedAssemblies = [];
+        foreach (var mod in LoadedModManager.RunningMods)
+        {
+            loadedAssemblies.AddRange(mod.assemblies.loadedAssemblies);
+        }
+        var types = loadedAssemblies
             .Distinct()
             .Where(assembly =>
                 assembly.GetReferencedAssemblies().Any(name => name.Name == laboratoryName)

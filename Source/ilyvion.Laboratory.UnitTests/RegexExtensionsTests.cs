@@ -2,34 +2,32 @@
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
 using System.Text.RegularExpressions;
-using DevTools.Testing;
 
-namespace ilyvion.Laboratory.Tests;
+namespace ilyvion.Laboratory.UnitTests;
 
-[TestFixture(TestType.MainMenu)]
-internal sealed class RegexExtensionsTests
+public sealed class RegexExtensionsTests
 {
-    [Test]
+    [Fact]
     public static void InstanceCountReturnsTheNumberOfMatches()
     {
         var regex = new Regex("a+");
 
-        Expect.AreEqual(3, regex.Count("a baa caaa"));
-        Expect.AreEqual(0, regex.Count("xyz"));
+        Assert.Equal(3, regex.Count("a baa caaa"));
+        Assert.Equal(0, regex.Count("xyz"));
     }
 
-    [Test]
+    [Fact]
     public static void StaticCountReturnsTheNumberOfMatches()
     {
-        Expect.AreEqual(2, Regex.Count("pawn, Pawn, PAWN, pawn", "pawn"));
-        Expect.AreEqual(0, Regex.Count("", "pawn"));
+        Assert.Equal(2, Regex.Count("pawn, Pawn, PAWN, pawn", "pawn"));
+        Assert.Equal(0, Regex.Count("", "pawn"));
     }
 
-    [Test]
+    [Fact]
     public static void StaticCountAppliesTheOptions()
     {
-        Expect.AreEqual(4, Regex.Count("pawn, Pawn, PAWN, pawn", "pawn", RegexOptions.IgnoreCase));
-        Expect.AreEqual(
+        Assert.Equal(4, Regex.Count("pawn, Pawn, PAWN, pawn", "pawn", RegexOptions.IgnoreCase));
+        Assert.Equal(
             4,
             Regex.Count(
                 "pawn, Pawn, PAWN, pawn",

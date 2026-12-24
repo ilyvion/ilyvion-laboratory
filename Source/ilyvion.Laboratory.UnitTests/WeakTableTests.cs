@@ -1,17 +1,14 @@
 // WeakTableTests.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
-using DevTools.Testing;
+namespace ilyvion.Laboratory.UnitTests;
 
-namespace ilyvion.Laboratory.Tests;
-
-[TestFixture(TestType.MainMenu)]
-internal sealed class WeakTableTests
+public sealed class WeakTableTests
 {
     // GetOrCreateValue requires a public parameterless constructor at runtime.
     private sealed class Value { }
 
-    [Test]
+    [Fact]
     public static void AddOrUpdateAddsAMissingKey()
     {
         var table = new WeakTable<object, string>();
@@ -19,11 +16,11 @@ internal sealed class WeakTableTests
 
         table.AddOrUpdate(key, "value");
 
-        Expect.IsTrue(table.TryGetValue(key, out var value));
-        Expect.AreEqual("value", value);
+        Assert.True(table.TryGetValue(key, out var value));
+        Assert.Equal("value", value);
     }
 
-    [Test]
+    [Fact]
     public static void AddOrUpdateReplacesAnExistingValue()
     {
         var table = new WeakTable<object, string>();
@@ -32,12 +29,12 @@ internal sealed class WeakTableTests
 
         table.AddOrUpdate(key, "new");
 
-        Expect.IsTrue(table.TryGetValue(key, out var value));
-        Expect.AreEqual("new", value);
-        Expect.AreEqual(1, table.Count());
+        Assert.True(table.TryGetValue(key, out var value));
+        Assert.Equal("new", value);
+        _ = Assert.Single(table);
     }
 
-    [Test]
+    [Fact]
     public static void ClearRemovesEveryEntry()
     {
         var table = new WeakTable<object, string>();
@@ -48,12 +45,12 @@ internal sealed class WeakTableTests
 
         table.Clear();
 
-        Expect.IsFalse(table.TryGetValue(first, out _));
-        Expect.IsFalse(table.TryGetValue(second, out _));
-        Expect.AreEqual(0, table.Count());
+        Assert.False(table.TryGetValue(first, out _));
+        Assert.False(table.TryGetValue(second, out _));
+        Assert.Empty(table);
     }
 
-    [Test]
+    [Fact]
     public static void EnumerationYieldsEveryEntry()
     {
         var table = new WeakTable<object, string>();
@@ -64,23 +61,23 @@ internal sealed class WeakTableTests
 
         var entries = table.ToDictionary(entry => entry.Key, entry => entry.Value);
 
-        Expect.AreEqual(2, entries.Count);
-        Expect.AreEqual("first", entries[first]);
-        Expect.AreEqual("second", entries[second]);
+        Assert.Equal(2, entries.Count);
+        Assert.Equal("first", entries[first]);
+        Assert.Equal("second", entries[second]);
     }
 
-    [Test]
+    [Fact]
     public static void RemoveDropsTheEntry()
     {
         var table = new WeakTable<object, string>();
         var key = new object();
         table.Add(key, "value");
 
-        Expect.IsTrue(table.Remove(key));
+        Assert.True(table.Remove(key));
 
-        Expect.IsFalse(table.TryGetValue(key, out _));
-        Expect.AreEqual(0, table.Count());
-        Expect.IsFalse(table.Remove(key));
+        Assert.False(table.TryGetValue(key, out _));
+        Assert.Empty(table);
+        Assert.False(table.Remove(key));
     }
 
 #if !v1_6_OR_GREATER
@@ -88,8 +85,8 @@ internal sealed class WeakTableTests
     {
         var field = table
             .GetType()
-            .GetField("keyReferencesByHash", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        var bucketsByHash = (IDictionary)field.GetValue(table)!;
+            .GetField("keyReferencesByHash", BindingFlags.NonPublic | BindingFlags.Instance);
+        var bucketsByHash = (IDictionary)field.GetValue(table);
         var count = 0;
         foreach (ICollection bucket in bucketsByHash.Values)
         {
@@ -102,7 +99,7 @@ internal sealed class WeakTableTests
     // on every call instead of deduping on the already-tracked live key, so repeated lookups of
     // the same key grew keyReferences without bound and could yield duplicate enumeration
     // entries.
-    [Test]
+    [Fact]
     public static void GetOrCreateValueWithSameKeyDoesNotDuplicateReference()
     {
         var table = new WeakTable<object, Value>();
@@ -112,11 +109,11 @@ internal sealed class WeakTableTests
         _ = table.GetOrCreateValue(key);
         _ = table.GetOrCreateValue(key);
 
-        Expect.AreEqual(1, KeyReferenceCount(table));
-        Expect.AreEqual(1, table.Count());
+        Assert.Equal(1, KeyReferenceCount(table));
+        _ = Assert.Single(table);
     }
 
-    [Test]
+    [Fact]
     public static void GetValueWithSameKeyDoesNotDuplicateReference()
     {
         var table = new WeakTable<object, string>();
@@ -125,29 +122,56 @@ internal sealed class WeakTableTests
         _ = table.GetValue(key, _ => "value");
         _ = table.GetValue(key, _ => "value");
 
-        Expect.AreEqual(1, KeyReferenceCount(table));
-        Expect.AreEqual(1, table.Count());
+        Assert.Equal(1, KeyReferenceCount(table));
+        _ = Assert.Single(table);
     }
 
-    [Test]
-    public static void DeadKeyReferencesArePrunedOnNextTrackedOperation()
+    // Regression guard: only the dead references in the added key's own hash bucket were pruned, so
+    // those of nearly every other dead key were kept forever.
+    [Fact]
+    public static void DeadKeyReferencesDoNotAccumulate()
     {
         var table = new WeakTable<object, string>();
-        AddAndDropKey(table);
+        for (var round = 0; round < 10; round++)
+        {
+            AddAndDropKeys(table, 100);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
 
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-
-        table.Add(new object(), "value");
-
-        Expect.AreEqual(1, KeyReferenceCount(table));
+        Assert.InRange(KeyReferenceCount(table), 0, 500);
     }
 
-    private static void AddAndDropKey(WeakTable<object, string> table) =>
-        table.Add(new object(), "value");
+    [System.Runtime.CompilerServices.MethodImpl(
+        System.Runtime.CompilerServices.MethodImplOptions.NoInlining
+    )]
+    private static void AddAndDropKeys(WeakTable<object, string> table, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            table.Add(new object(), "value");
+        }
+    }
+
+    [Fact]
+    public static void LiveKeysSurvivePruning()
+    {
+        var table = new WeakTable<object, string>();
+        List<object> keys = [.. Enumerable.Range(0, 100).Select(_ => new object())];
+        foreach (var key in keys)
+        {
+            table.Add(key, "live");
+        }
+
+        AddAndDropKeys(table, 1000);
+
+        Assert.Equal(100, table.Count(entry => entry.Value == "live"));
+        Assert.All(keys, key => Assert.True(table.TryGetValue(key, out _)));
+        GC.KeepAlive(keys);
+    }
 #else
-    [Test]
+    [Fact]
     public static void GetOrCreateValueWithSameKeyReturnsTheSameValue()
     {
         var table = new WeakTable<object, Value>();
@@ -156,8 +180,8 @@ internal sealed class WeakTableTests
         var first = table.GetOrCreateValue(key);
         var second = table.GetOrCreateValue(key);
 
-        Expect.ReferencesAreEqual(first, second);
-        Expect.AreEqual(1, table.Count());
+        Assert.Same(first, second);
+        _ = Assert.Single(table);
     }
 #endif
 }

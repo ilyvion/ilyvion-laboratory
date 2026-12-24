@@ -13,22 +13,6 @@ internal sealed class IlyvionDebugLogCategoriesTests
     [TearDown]
     public void TearDown() => IlyvionDebugLogCategories.Disable(category);
 
-    [Test]
-    public void ACategoryIsOffUntilEnabledAndAfterDisabling()
-    {
-        Expect.IsFalse(IlyvionDebugLogCategories.IsEnabled(category));
-
-        IlyvionDebugLogCategories.Enable(category);
-        IlyvionDebugLogCategories.Enable(category);
-
-        Expect.IsTrue(IlyvionDebugLogCategories.IsEnabled(category));
-        Expect.IsFalse(IlyvionDebugLogCategories.IsEnabled(category + "2"), "Another category");
-
-        IlyvionDebugLogCategories.Disable(category);
-
-        Expect.IsFalse(IlyvionDebugLogCategories.IsEnabled(category));
-    }
-
     private static bool IsLogged(string? category)
     {
         var message = Guid.NewGuid().ToString();

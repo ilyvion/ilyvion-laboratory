@@ -1,12 +1,9 @@
 // ThrowHelperExtensionsTests.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
-using DevTools.Testing;
+namespace ilyvion.Laboratory.UnitTests;
 
-namespace ilyvion.Laboratory.Tests;
-
-[TestFixture(TestType.MainMenu)]
-internal sealed class ThrowHelperExtensionsTests
+public sealed class ThrowHelperExtensionsTests
 {
     private static TException? Catch<TException>(Action action)
         where TException : Exception
@@ -22,7 +19,7 @@ internal sealed class ThrowHelperExtensionsTests
         return null;
     }
 
-    [Test]
+    [Fact]
     public static void ThrowIfNullThrowsWithArgumentNameOnNull()
     {
         object? argument = null;
@@ -31,11 +28,11 @@ internal sealed class ThrowHelperExtensionsTests
             ArgumentNullException.ThrowIfNull(argument)
         );
 
-        Expect.IsTrue(caught?.GetType() == typeof(ArgumentNullException));
-        Expect.AreEqual(nameof(argument), caught?.ParamName);
+        Assert.True(caught?.GetType() == typeof(ArgumentNullException));
+        Assert.Equal(nameof(argument), caught?.ParamName);
     }
 
-    [Test]
+    [Fact]
     public static void ThrowIfNullDoesNotThrowOnNonNull()
     {
         var argument = new object();
@@ -44,10 +41,10 @@ internal sealed class ThrowHelperExtensionsTests
             ArgumentNullException.ThrowIfNull(argument)
         );
 
-        Expect.IsTrue(caught == null);
+        Assert.True(caught == null);
     }
 
-    [Test]
+    [Fact]
     public static void ThrowIfNegativeThrowsWithArgumentNameAndValueOnNegative()
     {
         var count = -1;
@@ -56,76 +53,76 @@ internal sealed class ThrowHelperExtensionsTests
             ArgumentOutOfRangeException.ThrowIfNegative(count)
         );
 
-        Expect.IsTrue(caught?.GetType() == typeof(ArgumentOutOfRangeException));
-        Expect.AreEqual(nameof(count), caught?.ParamName);
-        Expect.IsTrue(Equals(caught?.ActualValue, -1));
+        Assert.True(caught?.GetType() == typeof(ArgumentOutOfRangeException));
+        Assert.Equal(nameof(count), caught?.ParamName);
+        Assert.True(Equals(caught?.ActualValue, -1));
     }
 
-    [Test]
+    [Fact]
     public static void SignHelpersAcceptAndRejectTheExpectedValues()
     {
-        Expect.IsTrue(
+        Assert.True(
             Catch<ArgumentOutOfRangeException>(() => ArgumentOutOfRangeException.ThrowIfNegative(0))
                 == null
         );
-        Expect.IsTrue(
+        Assert.True(
             Catch<ArgumentOutOfRangeException>(() => ArgumentOutOfRangeException.ThrowIfZero(0))
                 != null
         );
-        Expect.IsTrue(
+        Assert.True(
             Catch<ArgumentOutOfRangeException>(() => ArgumentOutOfRangeException.ThrowIfZero(-1f))
                 == null
         );
-        Expect.IsTrue(
+        Assert.True(
             Catch<ArgumentOutOfRangeException>(() =>
                 ArgumentOutOfRangeException.ThrowIfNegativeOrZero(0L)
             ) != null
         );
-        Expect.IsTrue(
+        Assert.True(
             Catch<ArgumentOutOfRangeException>(() =>
                 ArgumentOutOfRangeException.ThrowIfNegativeOrZero(0.5)
             ) == null
         );
     }
 
-    [Test]
+    [Fact]
     public static void ComparisonHelpersAcceptAndRejectTheExpectedValues()
     {
-        Expect.IsTrue(
+        Assert.True(
             Catch<ArgumentOutOfRangeException>(() => ArgumentOutOfRangeException.ThrowIfEqual(1, 1))
                 != null
         );
-        Expect.IsTrue(
+        Assert.True(
             Catch<ArgumentOutOfRangeException>(() =>
                 ArgumentOutOfRangeException.ThrowIfNotEqual(1, 1)
             ) == null
         );
-        Expect.IsTrue(
+        Assert.True(
             Catch<ArgumentOutOfRangeException>(() =>
                 ArgumentOutOfRangeException.ThrowIfGreaterThan(2, 1)
             ) != null
         );
-        Expect.IsTrue(
+        Assert.True(
             Catch<ArgumentOutOfRangeException>(() =>
                 ArgumentOutOfRangeException.ThrowIfGreaterThan(1, 1)
             ) == null
         );
-        Expect.IsTrue(
+        Assert.True(
             Catch<ArgumentOutOfRangeException>(() =>
                 ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(1, 1)
             ) != null
         );
-        Expect.IsTrue(
+        Assert.True(
             Catch<ArgumentOutOfRangeException>(() =>
                 ArgumentOutOfRangeException.ThrowIfLessThan(0, 1)
             ) != null
         );
-        Expect.IsTrue(
+        Assert.True(
             Catch<ArgumentOutOfRangeException>(() =>
                 ArgumentOutOfRangeException.ThrowIfLessThan(1, 1)
             ) == null
         );
-        Expect.IsTrue(
+        Assert.True(
             Catch<ArgumentOutOfRangeException>(() =>
                 ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(1, 1)
             ) != null

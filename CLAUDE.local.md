@@ -26,3 +26,18 @@ Building `ilyvion.Laboratory.csproj` compares its public API with the last relea
 Every `public` or `protected` type and member must have its own `[SinceVersion(major, minor, build)]` attribute giving the version that adds it, including enum members and the members of a type that is itself new. The build fails with `LAB0003` on one without it (`MissingSinceVersionAnalyzer` in `../rimworld-utils/LaboratoryVersionAnalyzer`); the version itself isn't checked. Use `[method: SinceVersion(...)]` on a type for its primary constructor, and `[property: SinceVersion(...)]` on a record's parameters. Overrides don't need it.
 
 The version is always the released version with its second number raised by one and the third set to 0: when the released version is 0.32.x, use `[SinceVersion(0, 33, 0)]`. The released version is `<VersionPrefix>` in `Directory.Build.props`.
+
+## Unit tests that run without the game
+
+`Source/ilyvion.Laboratory.UnitTests` (xunit) holds the tests of code that needs neither RimWorld nor Unity. CI runs them for every supported version in every build, through `.github/build_hooks/post_build_mod_hook`. Put a new test there if it can run without the game, and in `ilyvion.Laboratory.Tests` (DevTools) otherwise. Run them with:
+
+```
+OBJ_DIR=obj/agent Source/ilyvion.Laboratory.UnitTests/run.sh [--filter LruCacheTests] [<version>...]
+```
+
+- It runs every supported version by default. 1.7 runs on .NET; earlier versions run on Mono in a container, which needs podman or docker.
+- Mono's class library is close to that of Unity's fork, but not the same, so a pass on 1.3–1.6 doesn't prove that every API used exists in the game.
+- A failure to load `Assembly-CSharp`, `UnityEngine` or `UnityStubs` means the code under test uses a game type. On Mono, a lambda that uses a game type also breaks the other lambdas of its class.
+- xunit doesn't construct the test class for a `static` test, so a class with setup in its constructor needs instance tests.
+- Mono can inline a method into a test compiled before the method is patched, so apply Harmony patches in a class fixture.
+- The tests run one at a time, because some replace static state.

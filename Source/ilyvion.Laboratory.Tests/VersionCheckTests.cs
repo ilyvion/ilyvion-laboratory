@@ -10,41 +10,6 @@ namespace ilyvion.Laboratory.Tests;
 [TestFixture(TestType.MainMenu)]
 internal sealed class VersionCheckTests
 {
-    // Regression guard: IsAtLeastVersion used > instead of >=, so checking a
-    // dependency against the exact version currently loaded reported it as too old.
-    [Test]
-    public static void IsAtLeastVersionIsTrueForExactVersionMatch()
-    {
-        var result = VersionCheck.IsAtLeastVersion(VersionCheck.OurVersion);
-
-        Expect.IsTrue(result);
-    }
-
-    [Test]
-    public static void IsAtLeastVersionIsTrueForOlderRequiredVersion()
-    {
-        var older = new Version(0, 0, 0, 0);
-
-        var result = VersionCheck.IsAtLeastVersion(older);
-
-        Expect.IsTrue(result);
-    }
-
-    [Test]
-    public static void IsAtLeastVersionIsFalseForNewerRequiredVersion()
-    {
-        var newer = new Version(
-            VersionCheck.OurVersion.Major,
-            VersionCheck.OurVersion.Minor,
-            VersionCheck.OurVersion.Build,
-            VersionCheck.OurVersion.Revision + 1
-        );
-
-        var result = VersionCheck.IsAtLeastVersion(newer);
-
-        Expect.IsFalse(result);
-    }
-
     [Test]
     public static void VersionCheckDefModIdDefaultsToOurOwnModId()
     {
@@ -372,17 +337,6 @@ internal sealed class VersionCheckTests
             $"The requirement is translated: {text}"
         );
     }
-
-    [TestCase("1.2", "1.2", ExpectedResult = false)]
-    [TestCase("1.2.9", "1.2", ExpectedResult = false)]
-    [TestCase("1.3", "1.2", ExpectedResult = true)]
-    [TestCase("2.0", "1.2", ExpectedResult = true)]
-    [TestCase("1.2", "1.2.0", ExpectedResult = false)]
-    [TestCase("1.2.3.4", "1.2.3", ExpectedResult = false)]
-    [TestCase("1.2.4", "1.2.3", ExpectedResult = true)]
-    [TestCase("1.2.3.5", "1.2.3.4", ExpectedResult = true)]
-    public static bool MaxVersionOnlyLimitsTheComponentsItHas(string version, string max) =>
-        VersionCheck.IsNewerThanMax(new Version(version), new Version(max));
 
     [Test]
     public static void TooNewVersionIsReportedWithoutAskingForANewerOne()

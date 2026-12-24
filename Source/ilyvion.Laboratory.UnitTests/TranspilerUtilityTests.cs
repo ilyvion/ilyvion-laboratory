@@ -2,12 +2,10 @@
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
 using System.Reflection.Emit;
-using DevTools.Testing;
 
-namespace ilyvion.Laboratory.Tests;
+namespace ilyvion.Laboratory.UnitTests;
 
-[TestFixture(TestType.MainMenu)]
-internal sealed class TranspilerUtilityTests
+public sealed class TranspilerUtilityTests
 {
     private static void Target() { }
 
@@ -17,7 +15,7 @@ internal sealed class TranspilerUtilityTests
             BindingFlags.NonPublic | BindingFlags.Static
         ) ?? throw new MissingMethodException(nameof(TranspilerUtilityTests), nameof(Target));
 
-    [Test]
+    [Fact]
     public static void InjectsDirectlyBeforeLastMatchWithExtrasBeforeCall()
     {
         var nop1 = new CodeInstruction(OpCodes.Nop);
@@ -34,16 +32,16 @@ internal sealed class TranspilerUtilityTests
             )
             .ToList();
 
-        Expect.AreEqual(6, result.Count);
-        Expect.AreEqual(OpCodes.Ldc_I4_1, result[1].opcode);
-        Expect.AreEqual(OpCodes.Ldarg_0, result[2].opcode);
-        Expect.AreEqual(OpCodes.Call, result[3].opcode);
-        Expect.AreEqual(TargetMethod, (MethodInfo)result[3].operand);
-        Expect.AreEqual(OpCodes.Ldc_I4_1, result[4].opcode);
-        Expect.AreEqual(OpCodes.Ret, result[5].opcode);
+        Assert.Equal(6, result.Count);
+        Assert.Equal(OpCodes.Ldc_I4_1, result[1].opcode);
+        Assert.Equal(OpCodes.Ldarg_0, result[2].opcode);
+        Assert.Equal(OpCodes.Call, result[3].opcode);
+        Assert.Equal(TargetMethod, (MethodInfo)result[3].operand);
+        Assert.Equal(OpCodes.Ldc_I4_1, result[4].opcode);
+        Assert.Equal(OpCodes.Ret, result[5].opcode);
     }
 
-    [Test]
+    [Fact]
     public static void InjectsOnlyCallWithoutExtras()
     {
         var result = TranspilerUtility
@@ -54,13 +52,13 @@ internal sealed class TranspilerUtilityTests
             )
             .ToList();
 
-        Expect.AreEqual(3, result.Count);
-        Expect.AreEqual(OpCodes.Call, result[0].opcode);
-        Expect.AreEqual(OpCodes.Ldc_I4_1, result[1].opcode);
-        Expect.AreEqual(OpCodes.Ret, result[2].opcode);
+        Assert.Equal(3, result.Count);
+        Assert.Equal(OpCodes.Call, result[0].opcode);
+        Assert.Equal(OpCodes.Ldc_I4_1, result[1].opcode);
+        Assert.Equal(OpCodes.Ret, result[2].opcode);
     }
 
-    [Test]
+    [Fact]
     public static void NoMatchThrowsWithInstructions()
     {
         var instructions = new[]
@@ -80,11 +78,11 @@ internal sealed class TranspilerUtilityTests
             caught = e;
         }
 
-        Expect.IsNotNull(caught);
-        Expect.AreEqual(2, caught!.Instructions.Count());
+        Assert.NotNull(caught);
+        Assert.Equal(2, caught!.Instructions.Count());
     }
 
-    [Test]
+    [Fact]
     public static void NotEndingInRetThrows()
     {
         InjectCallBeforeReturnException? caught = null;
@@ -103,10 +101,10 @@ internal sealed class TranspilerUtilityTests
             caught = e;
         }
 
-        Expect.IsNotNull(caught);
+        Assert.NotNull(caught);
     }
 
-    [Test]
+    [Fact]
     public static void WidenShortBranchesMapsAllShortOpcodesAndKeepsOperands()
     {
         (OpCode Short, OpCode Long)[] pairs =
@@ -135,14 +133,14 @@ internal sealed class TranspilerUtilityTests
 
         for (var i = 0; i < pairs.Length; i++)
         {
-            Expect.AreEqual(pairs[i].Long, result[i].opcode);
-            Expect.AreEqual(label, (Label)result[i].operand);
+            Assert.Equal(pairs[i].Long, result[i].opcode);
+            Assert.Equal(label, (Label)result[i].operand);
         }
-        Expect.AreEqual(OpCodes.Nop, result[pairs.Length].opcode);
-        Expect.AreEqual(OpCodes.Br, result[pairs.Length + 1].opcode);
+        Assert.Equal(OpCodes.Nop, result[pairs.Length].opcode);
+        Assert.Equal(OpCodes.Br, result[pairs.Length + 1].opcode);
     }
 
-    [Test]
+    [Fact]
     public static void PatchOrOriginalReturnsTranspiledInstructionsOnMatch()
     {
         var logged = new List<string>();
@@ -164,13 +162,13 @@ internal sealed class TranspilerUtilityTests
             )
             .ToList();
 
-        Expect.AreEqual(0, logged.Count);
-        Expect.AreEqual(4, result.Count);
-        Expect.AreEqual(OpCodes.Ldarg_0, result[1].opcode);
-        Expect.AreEqual(OpCodes.Ldc_I4_1, result[2].opcode);
+        Assert.Empty(logged);
+        Assert.Equal(4, result.Count);
+        Assert.Equal(OpCodes.Ldarg_0, result[1].opcode);
+        Assert.Equal(OpCodes.Ldc_I4_1, result[2].opcode);
     }
 
-    [Test]
+    [Fact]
     public static void PatchOrOriginalLogsAndReturnsUnmodifiedOriginalOnMismatch()
     {
         var logged = new List<string>();
@@ -189,17 +187,17 @@ internal sealed class TranspilerUtilityTests
             )
             .ToList();
 
-        Expect.AreEqual(1, logged.Count);
-        Expect.AreEqual(
+        _ = Assert.Single(logged);
+        Assert.Equal(
             "Could not reverse patch Target, IL does not match expectations: [pop] not found.",
             logged[0]
         );
-        Expect.AreEqual(2, result.Count);
-        Expect.AreEqual(OpCodes.Ldc_I4_1, result[0].opcode);
-        Expect.AreEqual(OpCodes.Ret, result[1].opcode);
+        Assert.Equal(2, result.Count);
+        Assert.Equal(OpCodes.Ldc_I4_1, result[0].opcode);
+        Assert.Equal(OpCodes.Ret, result[1].opcode);
     }
 
-    [Test]
+    [Fact]
     public static void PatchOrOriginalLogsDirectlyThrownMismatch()
     {
         var logged = new List<string>();
@@ -213,13 +211,13 @@ internal sealed class TranspilerUtilityTests
             )
             .ToList();
 
-        Expect.AreEqual(
+        Assert.Equal(
             "Could not patch Target, IL does not match expectations: expected ldarg.0; was ret.",
             logged[0]
         );
     }
 
-    [Test]
+    [Fact]
     public static void ExpectBackwardsFindsEarlierInstruction()
     {
         var codeMatcher = new CodeMatcher([
@@ -230,10 +228,10 @@ internal sealed class TranspilerUtilityTests
 
         _ = codeMatcher.ExpectBackwards(i => i.opcode == OpCodes.Ldarg_0, "ldarg.0");
 
-        Expect.AreEqual(0, codeMatcher.Pos);
+        Assert.Equal(0, codeMatcher.Pos);
     }
 
-    [Test]
+    [Fact]
     public static void ExpectBackwardsThrowsWhenNotFound()
     {
         var codeMatcher = new CodeMatcher([new CodeInstruction(OpCodes.Ret)]).End();
@@ -247,8 +245,8 @@ internal sealed class TranspilerUtilityTests
             caught = e;
         }
 
-        Expect.IsNotNull(caught);
-        Expect.AreEqual("ldarg.0 not found.", caught!.Detail);
+        Assert.NotNull(caught);
+        Assert.Equal("ldarg.0 not found.", caught!.Detail);
     }
 
     private static CodeMatcher MatcherWithTwoSequences() =>
@@ -281,45 +279,43 @@ internal sealed class TranspilerUtilityTests
             caught = e;
         }
 
-        Expect.IsNotNull(caught);
-        Expect.AreEqual(detail, caught!.Detail);
+        Assert.NotNull(caught);
+        Assert.Equal(detail, caught.Detail);
     }
 
-    [Test]
+    [Fact]
     public static void ExpectMatchForwardMovesToStartOrEndOfNextSequence()
     {
         var start = MatcherWithTwoSequences();
         var end = MatcherWithTwoSequences();
 
-        Expect.IsTrue(
+        Assert.True(
             ReferenceEquals(start, start.ExpectMatchStartForward("sequence", SequenceMatches()))
         );
-        Expect.IsTrue(
-            ReferenceEquals(end, end.ExpectMatchEndForward("sequence", SequenceMatches()))
-        );
+        Assert.True(ReferenceEquals(end, end.ExpectMatchEndForward("sequence", SequenceMatches())));
 
-        Expect.AreEqual(1, start.Pos);
-        Expect.AreEqual(2, end.Pos);
+        Assert.Equal(1, start.Pos);
+        Assert.Equal(2, end.Pos);
     }
 
-    [Test]
+    [Fact]
     public static void ExpectMatchBackwardsMovesToStartOrEndOfPreviousSequence()
     {
         var start = MatcherWithTwoSequences().End();
         var end = MatcherWithTwoSequences().End();
 
-        Expect.IsTrue(
+        Assert.True(
             ReferenceEquals(start, start.ExpectMatchStartBackwards("sequence", SequenceMatches()))
         );
-        Expect.IsTrue(
+        Assert.True(
             ReferenceEquals(end, end.ExpectMatchEndBackwards("sequence", SequenceMatches()))
         );
 
-        Expect.AreEqual(4, start.Pos);
-        Expect.AreEqual(5, end.Pos);
+        Assert.Equal(4, start.Pos);
+        Assert.Equal(5, end.Pos);
     }
 
-    [Test]
+    [Fact]
     public static void ExpectMatchThrowsWhenSequenceNotFound()
     {
         ExpectMismatch(
@@ -350,13 +346,13 @@ internal sealed class TranspilerUtilityTests
         );
     }
 
-    [Test]
+    [Fact]
     public static void ExpectReturnsMatcherWhenValidAndThrowsWhenOutOfBounds()
     {
         var codeMatcher = MatcherWithTwoSequences().Start();
 
-        Expect.IsTrue(ReferenceEquals(codeMatcher, codeMatcher.Expect("first instruction")));
-        Expect.AreEqual(0, codeMatcher.Pos);
+        Assert.True(ReferenceEquals(codeMatcher, codeMatcher.Expect("first instruction")));
+        Assert.Equal(0, codeMatcher.Pos);
 
         ExpectMismatch(
             "next instruction not found.",
@@ -368,7 +364,7 @@ internal sealed class TranspilerUtilityTests
         );
     }
 
-    [Test]
+    [Fact]
     public static void PatchOrOriginalLogsAndReturnsOriginalOnSequenceMismatch()
     {
         var logged = new List<string>();
@@ -391,13 +387,13 @@ internal sealed class TranspilerUtilityTests
             )
             .ToList();
 
-        Expect.AreEqual(1, logged.Count);
-        Expect.AreEqual(
+        _ = Assert.Single(logged);
+        Assert.Equal(
             "Could not patch Target, IL does not match expectations: [pop] not found.",
             logged[0]
         );
-        Expect.AreEqual(2, result.Count);
-        Expect.AreEqual(OpCodes.Ldc_I4_1, result[0].opcode);
+        Assert.Equal(2, result.Count);
+        Assert.Equal(OpCodes.Ldc_I4_1, result[0].opcode);
     }
 
     private sealed class IteratorOwner
@@ -418,7 +414,7 @@ internal sealed class TranspilerUtilityTests
         }
     }
 
-    [Test]
+    [Fact]
     public static void IteratorThisFieldFindsFieldHoldingThis()
     {
         var owner = new IteratorOwner();
@@ -428,21 +424,21 @@ internal sealed class TranspilerUtilityTests
             AccessTools.Method(typeof(IteratorOwner), nameof(IteratorOwner.Iterate))
         );
 
-        Expect.IsNotNull(field);
-        Expect.IsTrue(ReferenceEquals(owner, field!.GetValue(iterator)));
+        Assert.NotNull(field);
+        Assert.True(ReferenceEquals(owner, field!.GetValue(iterator)));
     }
 
-    [Test]
+    [Fact]
     public static void IteratorThisFieldReturnsNullForNonIterator()
     {
         var field = TranspilerUtility.IteratorThisField(
             AccessTools.Method(typeof(IteratorOwner), nameof(IteratorOwner.NotAnIterator))
         );
 
-        Expect.IsNull(field);
+        Assert.Null(field);
     }
 
-    [Test]
+    [Fact]
     public static void IteratorThisFieldThrowsForStaticMethod()
     {
         ArgumentException? caught = null;
@@ -457,7 +453,7 @@ internal sealed class TranspilerUtilityTests
             caught = e;
         }
 
-        Expect.IsNotNull(caught);
-        Expect.AreEqual("iteratorMethod", caught!.ParamName);
+        Assert.NotNull(caught);
+        Assert.Equal("iteratorMethod", caught!.ParamName);
     }
 }
