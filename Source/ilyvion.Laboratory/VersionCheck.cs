@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace ilyvion.Laboratory;
 
+[SinceVersion(0, 5, 0)]
 public static class VersionCheck
 {
     /// <summary>
@@ -31,8 +32,10 @@ public static class VersionCheck
         return comparable > maxVersion;
     }
 
+    [SinceVersion(0, 5, 0)]
     public static bool IsAtLeastVersion(Version requiredVersion) => OurVersion >= requiredVersion;
 
+    [SinceVersion(0, 5, 0)]
     public static Version OurVersion =>
         Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0);
 

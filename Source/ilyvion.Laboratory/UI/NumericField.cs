@@ -26,6 +26,7 @@ public sealed class NumericField<T>
     /// <see cref="IFormattable.ToString(string?, IFormatProvider?)"/>.
     /// </param>
     /// <param name="focusOnFirstDraw">Whether to focus the field the first time it is drawn.</param>
+    [SinceVersion(0, 27, 0)]
     public NumericField(
         T initialValue = default,
         string? format = null,
@@ -43,9 +44,11 @@ public sealed class NumericField<T>
     /// The current value, returned by reference so it can be passed to
     /// <see cref="Scribe_Values.Look{T}(ref T, string, T, bool)"/>.
     /// </summary>
+    [SinceVersion(0, 27, 0)]
     public ref T Value => ref _value;
 
     /// <summary>The text shown in the field.</summary>
+    [SinceVersion(0, 27, 0)]
     public string Buffer
     {
         get
@@ -59,6 +62,7 @@ public sealed class NumericField<T>
     /// <param name="rect">The rectangle to draw the field within.</param>
     /// <param name="min">The minimum allowed value.</param>
     /// <param name="max">The maximum allowed value.</param>
+    [SinceVersion(0, 27, 0)]
     public void Draw(Rect rect, float min = 0f, float max = 1E+09f)
     {
         SyncBuffer();
@@ -81,6 +85,7 @@ public sealed class NumericField<T>
     /// <param name="label">The label.</param>
     /// <param name="min">The minimum allowed value.</param>
     /// <param name="max">The maximum allowed value.</param>
+    [SinceVersion(0, 27, 0)]
     public void DrawLabeled(Rect rect, string label, float min = 0f, float max = 1E+09f)
     {
         using (GUIScope.TextAnchor(TextAnchor.MiddleRight))
@@ -94,6 +99,7 @@ public sealed class NumericField<T>
     /// <param name="listing">The listing to draw the field in.</param>
     /// <param name="min">The minimum allowed value.</param>
     /// <param name="max">The maximum allowed value.</param>
+    [SinceVersion(0, 27, 0)]
     public void Draw(Listing_Standard listing, float min = 0f, float max = 1E+09f)
     {
         ArgumentNullException.ThrowIfNull(listing);
@@ -107,6 +113,7 @@ public sealed class NumericField<T>
     /// <param name="label">The label.</param>
     /// <param name="min">The minimum allowed value.</param>
     /// <param name="max">The maximum allowed value.</param>
+    [SinceVersion(0, 27, 0)]
     public void DrawLabeled(
         Listing_Standard listing,
         string label,

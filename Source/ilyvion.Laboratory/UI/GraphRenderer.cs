@@ -8,6 +8,8 @@ using LudeonTK;
 
 namespace ilyvion.Laboratory.UI;
 
+[SinceVersion(0, 3, 0)]
+[method: SinceVersion(0, 3, 0)]
 [HotSwappable]
 public class GraphRenderer(GraphSeries[] series)
 {
@@ -27,15 +29,23 @@ public class GraphRenderer(GraphSeries[] series)
 
     private static readonly int[] _xLabelStepFactors = [1, 2, 5];
 
+    [SinceVersion(0, 3, 0)]
     public Color BackgroundColour { get; set; } = new(0f, 0f, 0f, .2f);
 
+    [SinceVersion(0, 3, 0)]
     public string NoDataLabel { get; set; } = LanguageData.Graph.NoData;
+
+    [SinceVersion(0, 3, 0)]
     public string LegendLabel { get; set; } = LanguageData.Graph.Legend;
 
+    [SinceVersion(0, 3, 0)]
     public bool Interactive { get; set; } = true;
 
 #pragma warning disable CA1819
+    [SinceVersion(0, 3, 0)]
     public GraphSeries[] Series { get; set; } = series;
+
+    [SinceVersion(0, 3, 0)]
     public bool[] ShownSeries { get; set; } = [.. series.Select(_ => true)];
 #pragma warning restore CA1819
 
@@ -43,15 +53,22 @@ public class GraphRenderer(GraphSeries[] series)
     /// How many points should fit on the graph. If this is null,
     /// the size of the data parameter is used to decide instead.
     /// </summary>
+    [SinceVersion(0, 3, 0)]
     public int? MaxEntries { get; set; }
 
+    [SinceVersion(0, 3, 0)]
     public bool DrawInlineLegend { get; set; } = true;
+
+    [SinceVersion(0, 3, 0)]
     public float LegendLineLength { get; set; } = 30f;
 
+    [SinceVersion(0, 3, 0)]
     public bool DrawTargetLine { get; set; } = true;
 
+    [SinceVersion(0, 3, 0)]
     public int Breaks { get; set; } = 4;
 
+    [SinceVersion(0, 3, 0)]
     public string YAxisUnitLabel { get; set; } = string.Empty;
 
     /// <summary>
@@ -69,11 +86,13 @@ public class GraphRenderer(GraphSeries[] series)
     [SinceVersion(0, 33, 0)]
     public Func<int, string>? XAxisLabelFormatter { get; set; }
 
+    [SinceVersion(0, 3, 0)]
     public Texture2D MouseOverIndicatorTexture { get; set; } = Resources.GraphDot;
 
     private float yAxisLabelsMaxWidth;
 
     // Without the priority, a call with only number literals would be ambiguous.
+    [SinceVersion(0, 3, 0)]
     [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]
     public void DrawGraph(in Rect rect, in int[][] data, in int[]?[]? targetData) =>
         DrawGraph(rect, data, targetData, wholeNumbers: true);
@@ -781,13 +800,21 @@ public class GraphRenderer(GraphSeries[] series)
     }
 }
 
+[SinceVersion(0, 3, 0)]
 public class GraphSeries
 {
+    [SinceVersion(0, 3, 0)]
     public bool Hidden { get; set; }
+
+    [SinceVersion(0, 3, 0)]
     public string Label { get; set; } = string.Empty;
+
+    [SinceVersion(0, 3, 0)]
     public string UnitLabel { get; set; } = string.Empty;
 
     private Color _color = Color.white;
+
+    [SinceVersion(0, 3, 0)]
     public Color Color
     {
         get => _color;
@@ -799,6 +826,8 @@ public class GraphSeries
     }
 
     private Color? _mutedColor;
+
+    [SinceVersion(0, 3, 0)]
     public Color MutedColor
     {
         get
@@ -809,18 +838,23 @@ public class GraphSeries
     }
 }
 
+[SinceVersion(0, 3, 0)]
 [Serializable]
 public class GraphException : Exception
 {
+    [SinceVersion(0, 3, 0)]
     public GraphException() { }
 
+    [SinceVersion(0, 3, 0)]
     public GraphException(string message)
         : base(message) { }
 
+    [SinceVersion(0, 3, 0)]
     public GraphException(string message, Exception inner)
         : base(message, inner) { }
 
 #if !v1_7_OR_GREATER
+    [SinceVersion(0, 3, 0)]
     protected GraphException(
         System.Runtime.Serialization.SerializationInfo info,
         System.Runtime.Serialization.StreamingContext context

@@ -10,30 +10,37 @@ namespace ilyvion.Laboratory;
 public sealed class Lock
 {
     /// <summary>Waits until the lock is free, then takes it.</summary>
+    [SinceVersion(0, 25, 0)]
     public void Enter() => Monitor.Enter(this);
 
     /// <summary>Takes the lock if it is free.</summary>
     /// <returns>Whether the lock was taken.</returns>
+    [SinceVersion(0, 25, 0)]
     public bool TryEnter() => Monitor.TryEnter(this);
 
     /// <summary>Takes the lock, waiting at most <paramref name="millisecondsTimeout"/> for it.</summary>
     /// <param name="millisecondsTimeout">How long to wait, or <see cref="Timeout.Infinite"/>.</param>
     /// <returns>Whether the lock was taken.</returns>
+    [SinceVersion(0, 25, 0)]
     public bool TryEnter(int millisecondsTimeout) => Monitor.TryEnter(this, millisecondsTimeout);
 
     /// <summary>Takes the lock, waiting at most <paramref name="timeout"/> for it.</summary>
     /// <param name="timeout">How long to wait.</param>
     /// <returns>Whether the lock was taken.</returns>
+    [SinceVersion(0, 25, 0)]
     public bool TryEnter(TimeSpan timeout) => Monitor.TryEnter(this, timeout);
 
     /// <summary>Releases the lock, which the current thread holds.</summary>
+    [SinceVersion(0, 25, 0)]
     public void Exit() => Monitor.Exit(this);
 
     /// <summary>Whether the current thread holds the lock.</summary>
+    [SinceVersion(0, 25, 0)]
     public bool IsHeldByCurrentThread => Monitor.IsEntered(this);
 
     /// <summary>Takes the lock and returns a scope that releases it when disposed.</summary>
     /// <returns>The scope holding the lock.</returns>
+    [SinceVersion(0, 25, 0)]
     public Scope EnterScope()
     {
         Enter();
@@ -42,6 +49,7 @@ public sealed class Lock
 
     /// <summary>Holds a <see cref="Lock"/> taken by <see cref="EnterScope"/>.</summary>
 #pragma warning disable CA1034 // Mirrors System.Threading.Lock.Scope.
+    [SinceVersion(0, 25, 0)]
     public readonly ref struct Scope
 #pragma warning restore CA1034
     {
@@ -53,6 +61,7 @@ public sealed class Lock
         }
 
         /// <summary>Releases the lock.</summary>
+        [SinceVersion(0, 25, 0)]
         public void Dispose() => _owner.Exit();
     }
 }

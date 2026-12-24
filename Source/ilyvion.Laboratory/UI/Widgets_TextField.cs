@@ -9,6 +9,7 @@ namespace ilyvion.Laboratory.UI;
 /// behavior instead of leaving the field focused (and still capturing keyboard input) until
 /// something else is clicked.
 /// </summary>
+[SinceVersion(0, 24, 0)]
 public static class Widgets_TextField
 {
     /// <param name="rect">The rectangle to draw the field in.</param>
@@ -17,6 +18,7 @@ public static class Widgets_TextField
     /// A stable, unique name for this field's control, used to track and release its focus.
     /// </param>
     /// <param name="maxLength">Optional maximum input length.</param>
+    [SinceVersion(0, 24, 0)]
     public static string TextField(
         Rect rect,
         string text,

@@ -6,6 +6,7 @@ using ilyvion.Laboratory.UI;
 
 namespace ilyvion.Laboratory.Extensions;
 
+[SinceVersion(0, 3, 0)]
 [HotSwappable]
 public static class StringExtensions
 {
@@ -14,10 +15,13 @@ public static class StringExtensions
         (bool fits, Vector2 textSize)
     > _fitsCache = new(100);
 
+    [SinceVersion(0, 3, 0)]
     public static string Bold(this TaggedString text) => text.Resolve().Bold();
 
+    [SinceVersion(0, 3, 0)]
     public static string Bold(this string text) => $"<b>{text}</b>";
 
+    [SinceVersion(0, 3, 0)]
     public static bool Fits(this string text, float width, out Vector2 textSize)
     {
         var customFontKey = CustomFontManager.featureEnabled
@@ -40,9 +44,12 @@ public static class StringExtensions
         return value.fits;
     }
 
+    [SinceVersion(0, 3, 0)]
     public static string Italic(this TaggedString text) => text.Resolve().Italic();
 
+    [SinceVersion(0, 3, 0)]
     public static string Italic(this string text) => $"<i>{text}</i>";
 
+    [SinceVersion(0, 3, 0)]
     public static bool CanParseAsInt(this string text) => int.TryParse(text, out var _);
 }

@@ -18,6 +18,7 @@ public static class SHA256Extensions
         /// </summary>
         /// <param name="source">The data to hash.</param>
         /// <returns>The hash of the data.</returns>
+        [SinceVersion(0, 25, 0)]
         public static byte[] HashData(byte[] source)
         {
             ArgumentNullException.ThrowIfNull(source);

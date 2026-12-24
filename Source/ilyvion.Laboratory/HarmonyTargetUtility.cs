@@ -15,6 +15,7 @@ public static class HarmonyTargetUtility
     /// types include compiler-generated ones, such as the classes holding lambdas, local
     /// functions and iterators.
     /// </summary>
+    [SinceVersion(0, 27, 0)]
     public static List<MethodInfo> FindMethods(Type type, params string[] nameFragments)
     {
         ArgumentNullException.ThrowIfNull(nameFragments);
@@ -38,6 +39,7 @@ public static class HarmonyTargetUtility
     /// compiler-generated ones, such as the classes holding lambdas, local functions and
     /// iterators.
     /// </summary>
+    [SinceVersion(0, 27, 0)]
     public static List<MethodInfo> FindMethods(Type type, Func<MethodInfo, bool> predicate)
     {
         ArgumentNullException.ThrowIfNull(type);
@@ -70,6 +72,7 @@ public static class HarmonyTargetUtility
     /// What is being patched, including the verb, e.g. <c>patch Mineable.TrySpawnYield</c>.
     /// </param>
     /// <param name="logError">Where to log the error, e.g. the mod's <c>LogError</c>.</param>
+    [SinceVersion(0, 27, 0)]
     public static bool ExpectSingle(
         IEnumerable<MethodBase> methods,
         string target,

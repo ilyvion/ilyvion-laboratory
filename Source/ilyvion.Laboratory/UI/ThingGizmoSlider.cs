@@ -17,6 +17,7 @@ public abstract class ThingGizmoSlider : Gizmo_Slider
 
     /// <summary>Initializes a new instance controlling <paramref name="owner"/>.</summary>
     /// <param name="owner">The thing the gizmo belongs to.</param>
+    [SinceVersion(0, 27, 0)]
     protected ThingGizmoSlider(Thing owner)
     {
         ArgumentNullException.ThrowIfNull(owner);

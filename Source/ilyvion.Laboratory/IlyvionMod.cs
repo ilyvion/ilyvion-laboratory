@@ -7,8 +7,11 @@
 
 namespace ilyvion.Laboratory;
 
+[SinceVersion(0, 2, 0)]
+[method: SinceVersion(0, 2, 0)]
 public abstract class IlyvionMod(ModContentPack content) : Mod(content)
 {
+    [SinceVersion(0, 2, 0)]
     protected virtual bool HasSettings => false;
 
     public override string SettingsCategory() => HasSettings ? Content.Name : "";
@@ -37,12 +40,14 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         where T : ModSettings, new() =>
         LongEventHandler.ExecuteWhenFinished(() => GetSettings<T>());
 
+    [SinceVersion(0, 2, 0)]
     public virtual void LogMessage(string msg) => Log.Message($"[{Content.Name}] {msg}");
 
     // A lambda capturing a parameter allocates its closure on entry to the method declaring it, so
     // the capture is kept out of the methods that check whether logging is on.
     private static Func<string> ProducerOf(string msg) => () => msg;
 
+    [SinceVersion(0, 2, 0)]
     public virtual void LogDevMessage(string msg)
     {
         if (Prefs.DevMode)
@@ -91,6 +96,7 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         }
     }
 
+    [SinceVersion(0, 3, 0)]
     [Conditional("DEBUG")]
     public virtual void LogDebug(string message) => LogDevMessage(message);
 
@@ -98,12 +104,16 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     [SinceVersion(0, 20, 0)]
     public virtual void LogDebug(Func<string> produceMsg) => LogDevMessage(produceMsg);
 
+    [SinceVersion(0, 2, 0)]
     public virtual void LogWarning(string msg) => Log.Warning($"[{Content.Name}] {msg}");
 
+    [SinceVersion(0, 2, 0)]
     public virtual void LogError(string msg) => Log.Error($"[{Content.Name}] {msg}");
 
+    [SinceVersion(0, 2, 0)]
     public virtual void LogException(string msg, Exception e) => LogError($"{msg}\n{e}");
 
+    [SinceVersion(0, 18, 0)]
     public virtual void LogMessageOnce(string msg, ref bool hasLogged)
     {
         if (!hasLogged)
@@ -113,6 +123,7 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         }
     }
 
+    [SinceVersion(0, 18, 0)]
     public virtual void LogDevMessageOnce(string msg, ref bool hasLogged)
     {
         if (!hasLogged)
@@ -132,6 +143,7 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         }
     }
 
+    [SinceVersion(0, 18, 0)]
     [Conditional("DEBUG")]
     public virtual void LogDebugOnce(string message, ref bool hasLogged)
     {
@@ -142,6 +154,7 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         }
     }
 
+    [SinceVersion(0, 18, 0)]
     public virtual void LogWarningOnce(string msg, ref bool hasLogged)
     {
         if (!hasLogged)
@@ -151,6 +164,7 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         }
     }
 
+    [SinceVersion(0, 18, 0)]
     public virtual void LogErrorOnce(string msg, ref bool hasLogged)
     {
         if (!hasLogged)
@@ -160,6 +174,7 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         }
     }
 
+    [SinceVersion(0, 18, 0)]
     public virtual void LogExceptionOnce(string msg, Exception e, ref bool hasLogged)
     {
         if (!hasLogged)

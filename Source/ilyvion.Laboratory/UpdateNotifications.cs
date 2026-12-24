@@ -73,6 +73,7 @@ public static class UpdateNotifications
     /// are shown.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+    [SinceVersion(0, 23, 0)]
     public static void RegisterUpdateSource(Func<IEnumerable<UpdateEntry>> source)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -83,6 +84,7 @@ public static class UpdateNotifications
     /// <summary>
     /// The unread updates that the popup shows, newest first.
     /// </summary>
+    [SinceVersion(0, 23, 0)]
     public static List<UpdateEntry> AllUpdates =>
         AllUpdatesCached ??= FilterToShown(AllEntries, MarkedAsSeen, CutoffDate, MutedMods);
 
@@ -138,6 +140,7 @@ public static class UpdateNotifications
     internal static bool IsUnread(UpdateEntry entry) =>
         IsSinceCutoff(entry) && !MarkedAsSeen.Contains(entry.Key);
 
+    [SinceVersion(0, 23, 0)]
     public static void DoUpdateListing()
     {
         if (

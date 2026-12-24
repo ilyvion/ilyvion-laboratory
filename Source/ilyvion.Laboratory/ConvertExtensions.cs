@@ -17,6 +17,7 @@ public static class ConvertExtensions
         /// </summary>
         /// <param name="inArray">An array of 8-bit unsigned integers.</param>
         /// <returns>The string representation in hex of the elements in <paramref name="inArray"/>.</returns>
+        [SinceVersion(0, 25, 0)]
         public static string ToHexString(byte[] inArray)
         {
             ArgumentNullException.ThrowIfNull(inArray);
@@ -32,6 +33,7 @@ public static class ConvertExtensions
         /// <param name="offset">An offset in <paramref name="inArray"/>.</param>
         /// <param name="length">The number of elements of <paramref name="inArray"/> to convert.</param>
         /// <returns>The string representation in hex of <paramref name="length"/> elements of <paramref name="inArray"/>, starting at <paramref name="offset"/>.</returns>
+        [SinceVersion(0, 25, 0)]
         public static string ToHexString(byte[] inArray, int offset, int length)
         {
             ArgumentNullException.ThrowIfNull(inArray);

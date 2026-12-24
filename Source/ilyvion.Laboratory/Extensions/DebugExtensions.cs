@@ -1,13 +1,16 @@
 namespace ilyvion.Laboratory.Extensions;
 
+[SinceVersion(0, 4, 0)]
 public static class DebugExtensions
 {
+    [SinceVersion(0, 4, 0)]
     public static T Dump<T>(this T dump)
     {
         Logger.LogDevMessage($"DUMP: {dump?.ToString() ?? "<null>"}");
         return dump;
     }
 
+    [SinceVersion(0, 4, 0)]
     public static T Dump<T, TDumped>(this T dump, Func<T, TDumped> dumper)
     {
         ArgumentNullException.ThrowIfNull(dumper);

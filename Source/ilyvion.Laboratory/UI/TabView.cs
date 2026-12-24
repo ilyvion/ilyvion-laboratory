@@ -12,6 +12,7 @@ public static class TabView
     /// <summary>
     /// The height of each row of tabs at the top of the rect given to <see cref="Draw"/>.
     /// </summary>
+    [SinceVersion(0, 33, 0)]
     public const float TabRowHeight = 31f;
 
     private static readonly Color UnselectedLabelColor = new(0.6f, 0.6f, 0.6f);
@@ -45,6 +46,7 @@ public static class TabView
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="maxTabsPerRow"/> is less than 1.
     /// </exception>
+    [SinceVersion(0, 33, 0)]
     public static void Draw(
         Rect inRect,
         IReadOnlyList<Tab> tabs,

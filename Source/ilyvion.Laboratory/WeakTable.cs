@@ -38,6 +38,7 @@ public sealed class WeakTable<TKey, TValue> : IEnumerable<KeyValuePair<TKey, TVa
     /// <param name="key">The key.</param>
     /// <param name="value">The value.</param>
     /// <exception cref="ArgumentException">The key is already in the table.</exception>
+    [SinceVersion(0, 27, 0)]
     public void Add(TKey key, TValue value)
     {
         innerConditionalWeakTable.Add(key, value);
@@ -49,6 +50,7 @@ public sealed class WeakTable<TKey, TValue> : IEnumerable<KeyValuePair<TKey, TVa
     /// <summary>Adds an entry, or replaces the value if the key is already in the table.</summary>
     /// <param name="key">The key.</param>
     /// <param name="value">The value.</param>
+    [SinceVersion(0, 27, 0)]
     public void AddOrUpdate(TKey key, TValue value)
     {
 #if v1_6_OR_GREATER
@@ -106,6 +108,7 @@ public sealed class WeakTable<TKey, TValue> : IEnumerable<KeyValuePair<TKey, TVa
 #endif
 
     /// <summary>Removes every entry.</summary>
+    [SinceVersion(0, 27, 0)]
     public void Clear()
     {
 #if v1_6_OR_GREATER
@@ -131,6 +134,7 @@ public sealed class WeakTable<TKey, TValue> : IEnumerable<KeyValuePair<TKey, TVa
     /// </summary>
     /// <param name="key">The key.</param>
     /// <returns>The value for <paramref name="key"/>.</returns>
+    [SinceVersion(0, 27, 0)]
     public TValue GetOrCreateValue(TKey key)
     {
 #if !v1_6_OR_GREATER
@@ -146,6 +150,7 @@ public sealed class WeakTable<TKey, TValue> : IEnumerable<KeyValuePair<TKey, TVa
     /// <param name="key">The key.</param>
     /// <param name="createValueCallback">Makes the value for a key that isn't in the table.</param>
     /// <returns>The value for <paramref name="key"/>.</returns>
+    [SinceVersion(0, 27, 0)]
     public TValue GetValue(
         TKey key,
         System.Runtime.CompilerServices.ConditionalWeakTable<
@@ -163,6 +168,7 @@ public sealed class WeakTable<TKey, TValue> : IEnumerable<KeyValuePair<TKey, TVa
     /// <summary>Removes the entry for <paramref name="key"/>.</summary>
     /// <param name="key">The key.</param>
     /// <returns>Whether the key was in the table.</returns>
+    [SinceVersion(0, 27, 0)]
     public bool Remove(TKey key)
     {
 #if !v1_6_OR_GREATER
@@ -183,15 +189,18 @@ public sealed class WeakTable<TKey, TValue> : IEnumerable<KeyValuePair<TKey, TVa
     /// <param name="key">The key.</param>
     /// <param name="value">The value, if the key is in the table.</param>
     /// <returns>Whether the key is in the table.</returns>
+    [SinceVersion(0, 27, 0)]
     public bool TryGetValue(TKey key, [NotNullWhen(true)] out TValue? value) =>
         innerConditionalWeakTable.TryGetValue(key, out value);
 
     /// <summary>Enumerates the entries whose keys are still alive.</summary>
     /// <returns>An enumerator over the entries.</returns>
 #if v1_6_OR_GREATER
+    [SinceVersion(0, 27, 0)]
     public IEnumerator<KeyValuePair<TKey, TValue>> GetEnumerator() =>
         ((IEnumerable<KeyValuePair<TKey, TValue>>)innerConditionalWeakTable).GetEnumerator();
 #else
+    [SinceVersion(0, 27, 0)]
     public IEnumerator<KeyValuePair<TKey, TValue>> GetEnumerator()
     {
         foreach (var bucket in keyReferencesByHash.Values)

@@ -17,6 +17,7 @@ public static class ScribeFileUtility
     /// complete. When saving fails, an existing file is left as it was, Scribe is stopped and the
     /// exception propagates.
     /// </summary>
+    [SinceVersion(0, 27, 0)]
     public static void Save(string path, string rootNodeName, Action look)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -84,6 +85,7 @@ public static class ScribeFileUtility
     /// whatever <paramref name="look"/> loads. When reading fails, Scribe is stopped with
     /// <see cref="Scribe.ForceStop"/> and the exception propagates.
     /// </summary>
+    [SinceVersion(0, 27, 0)]
     public static void Load(string path, Action look)
     {
         ArgumentNullException.ThrowIfNull(path);

@@ -6,6 +6,7 @@
 
 namespace ilyvion.Laboratory.UI;
 
+[SinceVersion(0, 2, 0)]
 public static class GUIScope
 {
     private record struct WidgetGroupScope : IDisposable
@@ -233,8 +234,10 @@ public static class GUIScope
         }
     }
 
+    [SinceVersion(0, 2, 0)]
     public static IDisposable WidgetGroup(in Rect rect) => new WidgetGroupScope(rect);
 
+    [SinceVersion(0, 2, 0)]
     public static ScrollViewScope ScrollView(
         Rect outRect,
         ScrollViewStatus scrollViewStatus,
@@ -246,14 +249,19 @@ public static class GUIScope
             showScrollbars
         );
 
+    [SinceVersion(0, 2, 0)]
     public static IDisposable TextAnchor(TextAnchor textAnchor) => new TextAnchorScope(textAnchor);
 
+    [SinceVersion(0, 2, 0)]
     public static IDisposable WordWrap(bool wordWrap) => new WordWrapScope(wordWrap);
 
+    [SinceVersion(0, 2, 0)]
     public static IDisposable Color(Color color) => new ColorScope(color);
 
+    [SinceVersion(0, 2, 0)]
     public static IDisposable Font(GameFont gameFont) => new FontScope(gameFont);
 
+    [SinceVersion(0, 2, 0)]
     public static IDisposable FontSize(int fontSize) => new FontSizeScope(fontSize);
 
     [SinceVersion(0, 21, 0)]
@@ -267,6 +275,7 @@ public static class GUIScope
     [SinceVersion(0, 33, 0)]
     public static IDisposable CustomFont(string key) => new CustomFontScope(key);
 
+    [SinceVersion(0, 3, 0)]
     public static IDisposable Multiple(
         int? fontSize = null,
         GameFont? gameFont = null,
@@ -276,6 +285,7 @@ public static class GUIScope
     ) => new MultiScope(fontSize, gameFont, color, wordWrap, textAnchor);
 }
 
+[SinceVersion(0, 2, 0)]
 public class ScrollViewStatus
 {
     internal Vector2 Position;
@@ -283,6 +293,7 @@ public class ScrollViewStatus
     internal bool Disposed;
 }
 
+[SinceVersion(0, 2, 0)]
 public readonly record struct ScrollViewScope : IDisposable
 {
     private readonly ScrollViewStatus _scrollViewStatus;
@@ -292,10 +303,13 @@ public readonly record struct ScrollViewScope : IDisposable
 #pragma warning disable IDE0032 // Use auto property
     private readonly Rect _viewRect;
 #pragma warning restore IDE0032 // Use auto property
+    [SinceVersion(0, 2, 0)]
     public Rect ViewRect => _viewRect;
 
+    [SinceVersion(0, 2, 0)]
     public ref float Height => ref _scrollViewStatus.Height;
 
+    [SinceVersion(0, 2, 0)]
     public ScrollViewScope(Rect outRect, ScrollViewStatus scrollViewStatus, bool showScrollbars)
     {
         _scrollViewStatus =
@@ -312,6 +326,7 @@ public readonly record struct ScrollViewScope : IDisposable
         Widgets.BeginScrollView(outRect, ref _scrollViewStatus.Position, _viewRect, showScrollbars);
     }
 
+    [SinceVersion(0, 2, 0)]
     public void Dispose()
     {
         if (TryMarkDisposed(_scrollViewStatus))
@@ -343,6 +358,7 @@ public readonly record struct ScrollViewScope : IDisposable
         return true;
     }
 
+    [SinceVersion(0, 2, 0)]
     public bool CanCull(float entryHeight, float entryY) =>
         IsOutsideViewport(_scrollViewStatus.Position.y, _outRectHeight, entryHeight, entryY);
 

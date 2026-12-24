@@ -1,7 +1,9 @@
 namespace ilyvion.Laboratory.Extensions;
 
+[SinceVersion(0, 3, 0)]
 public static class EnumerableExtensions
 {
+    [SinceVersion(0, 3, 0)]
     public static IEnumerable<(T, T)> ChunkToTuple<T>(this IEnumerable<T> items)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -22,6 +24,7 @@ public static class EnumerableExtensions
         }
     }
 
+    [SinceVersion(0, 3, 0)]
     public static (int, int) SumTuple(this IEnumerable<(int, int)> source)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -36,6 +39,7 @@ public static class EnumerableExtensions
         return (num1, num2);
     }
 
+    [SinceVersion(0, 5, 0)]
     public static (int min, int max) MinAndMax(this IEnumerable<int> source)
     {
         var (min, max) = source.Aggregate(

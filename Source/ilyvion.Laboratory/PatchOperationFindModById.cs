@@ -2,6 +2,7 @@ using System.Xml;
 
 namespace ilyvion.Laboratory;
 
+[SinceVersion(0, 7, 0)]
 public class PatchOperationFindModById : PatchOperation
 {
 #pragma warning disable CS0649, CS8618 // Set by reflection

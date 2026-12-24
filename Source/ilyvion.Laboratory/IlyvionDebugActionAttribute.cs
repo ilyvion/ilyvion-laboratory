@@ -6,11 +6,13 @@ namespace ilyvion.Laboratory;
 
 #pragma warning disable CA1019,CA1813
 
+[SinceVersion(0, 3, 0)]
 [AttributeUsage(AttributeTargets.Method)]
 public class IlyvionDebugActionAttribute : DebugActionAttribute
 {
     internal const string IlyvionLaboratoryCategory = "ilyvion's Laboratory";
 
+    [SinceVersion(0, 15, 0)]
     public IlyvionDebugActionAttribute(
         string? category = null,
         string? name = null,

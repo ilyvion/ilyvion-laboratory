@@ -13,12 +13,14 @@ public class UpdateDef : Def
     /// the default) or generated from a Keep-a-Changelog-formatted file
     /// (<see cref="UpdateMode.ChangeLog"/>).
     /// </summary>
+    [SinceVersion(0, 23, 0)]
     public UpdateMode mode = UpdateMode.Regular;
 
     /// <summary>
     /// Only used in <see cref="UpdateMode.ChangeLog"/> mode. Path to the changelog file, relative
     /// to the mod's root directory. Defaults to <c>CHANGELOG.md</c> if unset.
     /// </summary>
+    [SinceVersion(0, 23, 0)]
     public string? changeLogPath;
 
     /// <summary>
@@ -27,27 +29,33 @@ public class UpdateDef : Def
     /// or unparseable date is a config error and the def is excluded from the update-notifications
     /// popup entirely.
     /// </summary>
+    [SinceVersion(0, 23, 0)]
     public string? date;
 
     /// <summary>
     /// Banner image shown at the top of the update's details, should be 500x40.
     /// </summary>
+    [SinceVersion(0, 23, 0)]
     public string? banner;
 
+    [SinceVersion(0, 23, 0)]
     public List<UpdateContentItem> contentList = [];
 
     /// <summary>
     /// Link opened when clicking on the update. Shorthand for adding a <see cref="UpdateLink"/>
     /// with no label/icon to <see cref="links"/>.
     /// </summary>
+    [SinceVersion(0, 23, 0)]
     public string? linkUrl;
 
+    [SinceVersion(0, 23, 0)]
     public List<UpdateLink>? links;
 
     /// <summary>
     /// If true, makes the update stand out in the list. Only use for VITAL information, like a
     /// new dependency or major update.
     /// </summary>
+    [SinceVersion(0, 23, 0)]
     public bool important;
 
     /// <summary>
@@ -112,22 +120,38 @@ public class UpdateDef : Def
     }
 }
 
+[SinceVersion(0, 23, 0)]
 public enum UpdateMode
 {
+    [SinceVersion(0, 23, 0)]
     Regular,
+
+    [SinceVersion(0, 23, 0)]
     ChangeLog,
 }
 
+[SinceVersion(0, 23, 0)]
 public class UpdateContentItem
 {
+    [SinceVersion(0, 23, 0)]
     public string? header;
+
+    [SinceVersion(0, 23, 0)]
     public string? image;
+
+    [SinceVersion(0, 23, 0)]
     public string? text;
 }
 
+[SinceVersion(0, 23, 0)]
 public class UpdateLink
 {
+    [SinceVersion(0, 23, 0)]
     public string? linkLabel;
+
+    [SinceVersion(0, 23, 0)]
     public string? linkUrl;
+
+    [SinceVersion(0, 23, 0)]
     public string? linkTex;
 }

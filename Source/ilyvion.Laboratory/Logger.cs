@@ -14,10 +14,13 @@ public static class IlyvionDebugLogCategories
 {
     private static readonly HashSet<string> enabledCategories = [];
 
+    [SinceVersion(0, 23, 0)]
     public static void Enable(string category) => enabledCategories.Add(category);
 
+    [SinceVersion(0, 23, 0)]
     public static void Disable(string category) => enabledCategories.Remove(category);
 
+    [SinceVersion(0, 23, 0)]
     public static bool IsEnabled(string category) => enabledCategories.Contains(category);
 }
 

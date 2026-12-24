@@ -1,11 +1,14 @@
 namespace ilyvion.Laboratory;
 
+[SinceVersion(0, 2, 0)]
 public class CustomFontManager
 {
     internal static bool featureEnabled;
 
+    [SinceVersion(0, 2, 0)]
     public static void EnableFeature() => featureEnabled = true;
 
+    [SinceVersion(0, 2, 0)]
     public static CustomFontManager Instance
     {
         get
@@ -29,6 +32,7 @@ public class CustomFontManager
     private readonly Dictionary<string, GUIStyle> customTextAreaStyles = [];
     private readonly Dictionary<string, GUIStyle> customTextAreaReadOnlyStyles = [];
 
+    [SinceVersion(0, 2, 0)]
     [Obsolete(
         "Fonts used through any instance other than CustomFontManager.Instance have no effect. "
             + "Use CustomFontManager.Instance instead. Will be removed in 0.38.0."
@@ -41,6 +45,7 @@ public class CustomFontManager
         this.loggedUnregisteredKeys = loggedUnregisteredKeys;
     }
 
+    [SinceVersion(0, 2, 0)]
     public string? CurrentFontKey { get; private set; }
 
     internal Font? CurrentFont
@@ -278,6 +283,7 @@ public class CustomFontManager
             "CustomFontManager is not active. Make sure you call CustomFontManager.EnableFeature() in your mod's constructor to enable it."
         );
 
+    [SinceVersion(0, 2, 0)]
     public void AddFont(string key, int size, params string[] fonts)
     {
         if (!featureEnabled)
@@ -298,6 +304,7 @@ public class CustomFontManager
     /// the game's own font. Use <see cref="UI.GUIScope.CustomFont"/> to go back to the previous
     /// font automatically.
     /// </summary>
+    [SinceVersion(0, 2, 0)]
     public void UseFont(string key)
     {
         if (!featureEnabled)
@@ -317,6 +324,7 @@ public class CustomFontManager
         SetCurrentFontKey(key);
     }
 
+    [SinceVersion(0, 2, 0)]
     public void ClearFont()
     {
         if (!featureEnabled)

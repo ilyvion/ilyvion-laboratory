@@ -16,6 +16,7 @@ public static class ActivatorUtility
     /// <exception cref="InvalidOperationException">
     /// <paramref name="type"/> is null, or no instance was created.
     /// </exception>
+    [SinceVersion(0, 26, 0)]
     public static T CreateInstance<T>(Type? type, params object?[] args) =>
         (T)(
             Activator.CreateInstance(

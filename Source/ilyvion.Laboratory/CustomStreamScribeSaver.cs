@@ -1,5 +1,6 @@
 namespace ilyvion.Laboratory;
 
+[SinceVersion(0, 2, 0)]
 public static class CustomStreamScribeSaver
 {
     internal static Action<ScribeSaver, Stream, string, bool>? initSavingWithCustomStream;
@@ -12,6 +13,7 @@ public static class CustomStreamScribeSaver
     /// The companion mod is not active or has not been loaded yet, or the game's code does not have
     /// the expected form, so it could not be adapted.
     /// </exception>
+    [SinceVersion(0, 2, 0)]
     public static void InitSaving(
         Stream saveStream,
         string documentElementName,

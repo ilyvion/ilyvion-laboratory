@@ -20,6 +20,7 @@ public static class CodeMatcherExtensions
     /// followed by <c> not found.</c>
     /// </param>
     /// <exception cref="TranspilerMismatchException">No instruction matches.</exception>
+    [SinceVersion(0, 27, 0)]
     public static CodeMatcher ExpectForward(
         this CodeMatcher codeMatcher,
         Func<CodeInstruction, bool> predicate,
@@ -35,6 +36,7 @@ public static class CodeMatcherExtensions
     /// Searches backwards for an instruction matching <paramref name="predicate"/>.
     /// </summary>
     /// <inheritdoc cref="ExpectForward"/>
+    [SinceVersion(0, 27, 0)]
     public static CodeMatcher ExpectBackwards(
         this CodeMatcher codeMatcher,
         Func<CodeInstruction, bool> predicate,

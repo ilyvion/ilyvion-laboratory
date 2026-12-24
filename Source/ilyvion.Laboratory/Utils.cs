@@ -2,6 +2,7 @@ namespace ilyvion.Laboratory;
 
 #pragma warning disable CA1724
 
+[SinceVersion(0, 3, 0)]
 public static class Utils
 {
     internal static InvalidOperationException MissingInitialization(string problematicType) =>
@@ -15,6 +16,7 @@ public static class Utils
     /// </summary>
     /// <param name="value">input</param>
     /// <param name="precision">number of digits to preserve past the magnitude, should be equal to or greater than zero.</param>
+    [SinceVersion(0, 3, 0)]
     public static int CeilToPrecision(float value, int precision = 1)
     {
         if (value >= int.MaxValue)
@@ -27,6 +29,7 @@ public static class Utils
         return (int)Math.Min((long)Mathf.CeilToInt((value + 1) / unit) * unit, int.MaxValue);
     }
 
+    [SinceVersion(0, 3, 0)]
     public static string FormatCount(
         float value,
         string suffix,

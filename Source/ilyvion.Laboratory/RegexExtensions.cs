@@ -19,6 +19,7 @@ public static class RegexExtensions
         /// </summary>
         /// <param name="input">The string to search for a match.</param>
         /// <returns>The number of matches.</returns>
+        [SinceVersion(0, 25, 0)]
         public int Count(string input)
         {
             ArgumentNullException.ThrowIfNull(regex);
@@ -32,6 +33,7 @@ public static class RegexExtensions
         /// <param name="input">The string to search for a match.</param>
         /// <param name="pattern">The regular expression pattern to match.</param>
         /// <returns>The number of matches.</returns>
+        [SinceVersion(0, 25, 0)]
         public static int Count(string input, string pattern) =>
             Regex.Matches(input, pattern).Count;
 
@@ -43,6 +45,7 @@ public static class RegexExtensions
         /// <param name="pattern">The regular expression pattern to match.</param>
         /// <param name="options">A bitwise combination of the enumeration values that specify options for matching.</param>
         /// <returns>The number of matches.</returns>
+        [SinceVersion(0, 25, 0)]
         public static int Count(string input, string pattern, RegexOptions options) =>
             Regex.Matches(input, pattern, options).Count;
 
@@ -56,6 +59,7 @@ public static class RegexExtensions
         /// <param name="options">A bitwise combination of the enumeration values that specify options for matching.</param>
         /// <param name="matchTimeout">A time-out interval, or <see cref="Regex.InfiniteMatchTimeout"/> to indicate that the method should not time out.</param>
         /// <returns>The number of matches.</returns>
+        [SinceVersion(0, 25, 0)]
         public static int Count(
             string input,
             string pattern,

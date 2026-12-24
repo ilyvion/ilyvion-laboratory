@@ -74,6 +74,8 @@ internal static class CacheDefaults
 /// A keyed collection of <see cref="CachedValue{T}"/>s. A stale entry stays in the collection until
 /// it is removed with <see cref="Remove"/> or <see cref="Clear"/>.
 /// </summary>
+[SinceVersion(0, 5, 0)]
+[method: SinceVersion(0, 5, 0)]
 public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.UpdateInterval)
     where TKey : notnull
 {
@@ -84,6 +86,7 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
     [SinceVersion(0, 33, 0)]
     public int Count => _cacheEntries.Count;
 
+    [SinceVersion(0, 5, 0)]
     public TValue? this[TKey index]
     {
         get
@@ -101,6 +104,7 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
         }
     }
 
+    [SinceVersion(0, 5, 0)]
     public void Add(TKey key, Func<TValue> updater)
     {
         ArgumentNullException.ThrowIfNull(updater);
@@ -109,6 +113,7 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
         _cacheEntries.Add(key, cacheEntry);
     }
 
+    [SinceVersion(0, 5, 0)]
     public bool TryGetValue(TKey key, [NotNullWhen(true)] out TValue? value)
     {
         if (_cacheEntries.TryGetValue(key, out var cacheEntry))
@@ -120,6 +125,7 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
         return false;
     }
 
+    [SinceVersion(0, 5, 0)]
     public void Update(TKey key, TValue value)
     {
         if (_cacheEntries.TryGetValue(key, out var cachedValue))
@@ -134,6 +140,7 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
         }
     }
 
+    [SinceVersion(0, 5, 0)]
     public void Invalidate(TKey key)
     {
         if (_cacheEntries.TryGetValue(key, out var cachedValue))
@@ -190,6 +197,7 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
 /// A value that stays fresh for a number of ticks after it was last updated. A value from another
 /// game is always stale, so an instance can be kept across games.
 /// </summary>
+[SinceVersion(0, 5, 0)]
 public class CachedValue<T>
 {
     private readonly int _updateInterval;
@@ -200,6 +208,7 @@ public class CachedValue<T>
     // The game _lastUpdateTick belongs to.
     private int _gameId;
 
+    [SinceVersion(0, 5, 0)]
     [Obsolete(
         "Whether the initial value starts out fresh or stale is easy to get wrong. Use the "
             + "overload that takes an 'updated' argument, or the one that takes an updater. "
@@ -227,6 +236,7 @@ public class CachedValue<T>
         _gameId = CacheClock.GetCurrentGameId();
     }
 
+    [SinceVersion(0, 5, 0)]
     public CachedValue(Func<T>? updater, int updateInterval = CacheDefaults.UpdateInterval)
     {
         _updateInterval = updateInterval;
@@ -234,6 +244,7 @@ public class CachedValue<T>
         _lastUpdateTick = null;
     }
 
+    [SinceVersion(0, 5, 0)]
     public T Value =>
         TryGetValue(out var value) && value != null
             ? value
@@ -241,6 +252,7 @@ public class CachedValue<T>
                 "get_Value() on a CachedValue that is out of date, and has no updater."
             );
 
+    [SinceVersion(0, 5, 0)]
     public bool TryGetValue([NotNullWhen(true)] out T? value)
     {
         if (
@@ -264,6 +276,7 @@ public class CachedValue<T>
         return false;
     }
 
+    [SinceVersion(0, 5, 0)]
     public T Update(T value)
     {
         _cached = value;
@@ -272,6 +285,7 @@ public class CachedValue<T>
         return _cached;
     }
 
+    [SinceVersion(0, 5, 0)]
     public T Update() =>
         _updater != null
             ? Update(_updater())
@@ -279,6 +293,7 @@ public class CachedValue<T>
                 $"Calling {nameof(Update)}() on a {nameof(CachedValue<>)} without an updater"
             );
 
+    [SinceVersion(0, 5, 0)]
     public void Invalidate() => _lastUpdateTick = null;
 }
 
@@ -297,6 +312,8 @@ public class CachedValue<T>
 /// set.
 /// </para>
 /// </remarks>
+[SinceVersion(0, 13, 0)]
+[method: SinceVersion(0, 13, 0)]
 public class MultiTickCachedValue<T>(
     T initial,
     Func<AnyBoxed<T?>, IEnumerable<IResumeCondition>> updaterCoroutine,
@@ -322,6 +339,7 @@ public class MultiTickCachedValue<T>(
     [SinceVersion(0, 33, 0)]
     public bool UpdateWhileGamePaused { get; set; }
 
+    [SinceVersion(0, 13, 0)]
     [Obsolete(
         "Use the parameterless DoUpdateIfNeeded() or ForceUpdate() instead. "
             + "Will be removed in 0.38.0."
@@ -423,6 +441,7 @@ public class MultiTickCachedValue<T>(
     /// <summary>
     /// The value from the latest update that succeeded, or the initial value if none has.
     /// </summary>
+    [SinceVersion(0, 13, 0)]
     public T Value { get; private set; } = initial;
 
     /// <summary>

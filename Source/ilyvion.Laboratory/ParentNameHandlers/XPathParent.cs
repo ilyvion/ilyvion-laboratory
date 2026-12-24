@@ -2,8 +2,10 @@ using System.Xml;
 
 namespace ilyvion.Laboratory.ParentNameHandlers;
 
+[SinceVersion(0, 16, 0)]
 public class XPathParent : ICustomParentNameHandler
 {
+    [SinceVersion(0, 16, 0)]
     public XmlNode? GetBestParentFor(
         XmlNode node,
         string parentNameData,

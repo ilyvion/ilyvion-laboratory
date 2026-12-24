@@ -14,6 +14,7 @@ public static class ArgumentOutOfRangeExceptionExtensions
         /// <summary>Throws if <paramref name="value"/> is zero.</summary>
         /// <param name="value">The argument to validate as non-zero.</param>
         /// <param name="paramName">The name of the parameter with which <paramref name="value"/> corresponds.</param>
+        [SinceVersion(0, 25, 0)]
         public static void ThrowIfZero<T>(
             T value,
             [CallerArgumentExpression(nameof(value))] string? paramName = null
@@ -29,6 +30,7 @@ public static class ArgumentOutOfRangeExceptionExtensions
         /// <summary>Throws if <paramref name="value"/> is negative.</summary>
         /// <param name="value">The argument to validate as non-negative.</param>
         /// <param name="paramName">The name of the parameter with which <paramref name="value"/> corresponds.</param>
+        [SinceVersion(0, 25, 0)]
         public static void ThrowIfNegative<T>(
             T value,
             [CallerArgumentExpression(nameof(value))] string? paramName = null
@@ -44,6 +46,7 @@ public static class ArgumentOutOfRangeExceptionExtensions
         /// <summary>Throws if <paramref name="value"/> is negative or zero.</summary>
         /// <param name="value">The argument to validate as non-zero or non-negative.</param>
         /// <param name="paramName">The name of the parameter with which <paramref name="value"/> corresponds.</param>
+        [SinceVersion(0, 25, 0)]
         public static void ThrowIfNegativeOrZero<T>(
             T value,
             [CallerArgumentExpression(nameof(value))] string? paramName = null
@@ -64,6 +67,7 @@ public static class ArgumentOutOfRangeExceptionExtensions
         /// <param name="value">The argument to validate as not equal to <paramref name="other"/>.</param>
         /// <param name="other">The value to compare with <paramref name="value"/>.</param>
         /// <param name="paramName">The name of the parameter with which <paramref name="value"/> corresponds.</param>
+        [SinceVersion(0, 25, 0)]
         public static void ThrowIfEqual<T>(
             T value,
             T other,
@@ -80,6 +84,7 @@ public static class ArgumentOutOfRangeExceptionExtensions
         /// <param name="value">The argument to validate as equal to <paramref name="other"/>.</param>
         /// <param name="other">The value to compare with <paramref name="value"/>.</param>
         /// <param name="paramName">The name of the parameter with which <paramref name="value"/> corresponds.</param>
+        [SinceVersion(0, 25, 0)]
         public static void ThrowIfNotEqual<T>(
             T value,
             T other,
@@ -96,6 +101,7 @@ public static class ArgumentOutOfRangeExceptionExtensions
         /// <param name="value">The argument to validate as less than or equal to <paramref name="other"/>.</param>
         /// <param name="other">The value to compare with <paramref name="value"/>.</param>
         /// <param name="paramName">The name of the parameter with which <paramref name="value"/> corresponds.</param>
+        [SinceVersion(0, 25, 0)]
         public static void ThrowIfGreaterThan<T>(
             T value,
             T other,
@@ -117,6 +123,7 @@ public static class ArgumentOutOfRangeExceptionExtensions
         /// <param name="value">The argument to validate as less than <paramref name="other"/>.</param>
         /// <param name="other">The value to compare with <paramref name="value"/>.</param>
         /// <param name="paramName">The name of the parameter with which <paramref name="value"/> corresponds.</param>
+        [SinceVersion(0, 25, 0)]
         public static void ThrowIfGreaterThanOrEqual<T>(
             T value,
             T other,
@@ -134,6 +141,7 @@ public static class ArgumentOutOfRangeExceptionExtensions
         /// <param name="value">The argument to validate as greater than or equal to <paramref name="other"/>.</param>
         /// <param name="other">The value to compare with <paramref name="value"/>.</param>
         /// <param name="paramName">The name of the parameter with which <paramref name="value"/> corresponds.</param>
+        [SinceVersion(0, 25, 0)]
         public static void ThrowIfLessThan<T>(
             T value,
             T other,
@@ -155,6 +163,7 @@ public static class ArgumentOutOfRangeExceptionExtensions
         /// <param name="value">The argument to validate as greater than <paramref name="other"/>.</param>
         /// <param name="other">The value to compare with <paramref name="value"/>.</param>
         /// <param name="paramName">The name of the parameter with which <paramref name="value"/> corresponds.</param>
+        [SinceVersion(0, 25, 0)]
         public static void ThrowIfLessThanOrEqual<T>(
             T value,
             T other,

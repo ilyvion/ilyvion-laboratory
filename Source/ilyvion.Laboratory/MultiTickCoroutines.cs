@@ -27,6 +27,8 @@ namespace ilyvion.Laboratory.Coroutines;
 /// </para>
 /// </remarks>
 #pragma warning disable CS9113 // Parameter is unread.
+[SinceVersion(0, 6, 0)]
+[method: SinceVersion(0, 6, 0)]
 public class MultiTickCoroutineManager(Game _) : GameComponent
 #pragma warning restore CS9113 // Parameter is unread.
 {
@@ -370,6 +372,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     /// that a window waits for, which players often open while the game is paused, use
     /// <see cref="StartCoroutine(IEnumerable{IResumeCondition}, bool, Action, Action{Exception}, string)"/>.
     /// </remarks>
+    [SinceVersion(0, 6, 0)]
     public static CoroutineHandle StartCoroutine(
         IEnumerable<IResumeCondition> coroutine,
         Action? coroutineFinishedCallback = null,
@@ -515,6 +518,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     /// </summary>
     private const int MaxImmediateCompletionIterations = 100_000;
 
+    [SinceVersion(0, 6, 0)]
     [Obsolete(
         "This overload gives no way to tell whether the coroutine failed. Use the overload that "
             + "takes an 'out List<Exception>? exceptions' argument. Will be removed in 0.38.0."
@@ -673,8 +677,10 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     }
 }
 
+[SinceVersion(0, 6, 0)]
 public static class MultiTickCoroutineManagerExtensions
 {
+    [SinceVersion(0, 6, 0)]
     [Obsolete(
         "This overload gives no way to tell whether the coroutine failed. Use the overload that "
             + "takes an 'out List<Exception>? exceptions' argument. Will be removed in 0.38.0."
@@ -690,6 +696,7 @@ public static class MultiTickCoroutineManagerExtensions
     ) => MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(coroutine, out exceptions);
 }
 
+[SinceVersion(0, 6, 0)]
 public class CoroutineHandle
 {
     private IEnumerator<IResumeCondition>? _coroutine;
@@ -702,12 +709,14 @@ public class CoroutineHandle
     // Whether the coroutine's MoveNext() is in progress.
     private bool _isRunning;
 
+    [SinceVersion(0, 6, 0)]
     public bool IsStarted { get; private set; }
 
     /// <summary>
     /// Whether the coroutine will not be resumed any more, because it finished, failed or was
     /// cancelled.
     /// </summary>
+    [SinceVersion(0, 6, 0)]
     [MemberNotNullWhen(false, nameof(_coroutine))]
     public bool IsCompleted => _coroutine == null;
 
@@ -771,7 +780,10 @@ public class CoroutineHandle
     [SinceVersion(0, 33, 0)]
     public bool RunsWhileGamePaused { get; }
 
+    [SinceVersion(0, 6, 0)]
     public bool HasException => Exception != null;
+
+    [SinceVersion(0, 6, 0)]
     public Exception? Exception { get; private set; }
 
     internal CoroutineHandle(
@@ -1014,6 +1026,7 @@ public class CoroutineHandle
     /// <see cref="Exception"/> is not set.
     /// </para>
     /// </remarks>
+    [SinceVersion(0, 9, 0)]
     public void Cancel()
     {
         List<Exception>? exceptions = null;
@@ -1083,6 +1096,7 @@ public class CoroutineHandle
 /// The method on this interface is checked by the coroutine manager each tick to decide whether or
 /// not a coroutine should be resumed.
 /// </summary>
+[SinceVersion(0, 6, 0)]
 public interface IResumeCondition
 {
     /// <summary>
@@ -1090,6 +1104,7 @@ public interface IResumeCondition
     /// this tick.
     /// </summary>
     /// <returns>true if the coroutine should be resumed</returns>
+    [SinceVersion(0, 6, 0)]
     bool ShouldResume();
 }
 
@@ -1106,10 +1121,13 @@ internal interface ICoroutineResumeCondition : IResumeCondition
 /// Because this type is so simple, it cannot be directly constructed and you are expected to return
 /// its Singleton property value to use it.
 /// </summary>
+[SinceVersion(0, 6, 0)]
 public class ResumeImmediately : IResumeCondition
 {
+    [SinceVersion(0, 6, 0)]
     public static ResumeImmediately Singleton { get; } = new();
 
+    [SinceVersion(0, 6, 0)]
     public bool ShouldResume() => true;
 
     private ResumeImmediately() { }
@@ -1118,10 +1136,13 @@ public class ResumeImmediately : IResumeCondition
 /// <summary>
 /// Resumes after a set number of ticks have elapsed.
 /// </summary>
+[SinceVersion(0, 6, 0)]
+[method: SinceVersion(0, 6, 0)]
 public class ResumeAfterTicks(int ticksToWait) : IResumeCondition
 {
     private int _ticksLeft = ticksToWait;
 
+    [SinceVersion(0, 6, 0)]
     public bool ShouldResume() => _ticksLeft-- <= 0;
 }
 
@@ -1130,17 +1151,22 @@ public class ResumeAfterTicks(int ticksToWait) : IResumeCondition
 /// running, failed or been cancelled. Check <see cref="CoroutineHandle.Exception"/> and
 /// <see cref="CoroutineHandle.IsCancelled"/> to tell which.
 /// </summary>
+[SinceVersion(0, 6, 0)]
+[method: SinceVersion(0, 6, 0)]
 public class ResumeWhenOtherCoroutineIsCompleted(CoroutineHandle handle) : ICoroutineResumeCondition
 {
     private readonly CoroutineHandle _handle = handle;
 
     CoroutineHandle ICoroutineResumeCondition.AwaitedCoroutine => _handle;
 
+    [SinceVersion(0, 6, 0)]
     public bool ShouldResume() => _handle.IsCompleted;
 }
 
+[SinceVersion(0, 6, 0)]
 public static class ResumeWhenOtherCoroutineIsCompletedExtensions
 {
+    [SinceVersion(0, 6, 0)]
     public static ResumeWhenOtherCoroutineIsCompleted ResumeWhenOtherCoroutineIsCompleted(
         this IEnumerable<IResumeCondition> coroutine,
         Action? coroutineFinishedCallback = null,
@@ -1156,6 +1182,7 @@ public static class ResumeWhenOtherCoroutineIsCompletedExtensions
             )
             .ResumeWhenOtherCoroutineIsCompleted();
 
+    [SinceVersion(0, 6, 0)]
     public static ResumeWhenOtherCoroutineIsCompleted ResumeWhenOtherCoroutineIsCompleted(
         this CoroutineHandle coroutineHandle
     ) => new(coroutineHandle);
@@ -1167,6 +1194,7 @@ public static class ResumeWhenOtherCoroutineIsCompletedExtensions
 /// of resuming; if it was cancelled, the returning coroutine fails with an
 /// <see cref="OperationCanceledException"/>.
 /// </summary>
+[method: SinceVersion(0, 31, 0)]
 [SinceVersion(0, 31, 0)]
 public class ResumeWhenOtherCoroutineSucceeds(CoroutineHandle handle) : ICoroutineResumeCondition
 {
@@ -1174,6 +1202,7 @@ public class ResumeWhenOtherCoroutineSucceeds(CoroutineHandle handle) : ICorouti
 
     CoroutineHandle ICoroutineResumeCondition.AwaitedCoroutine => _handle;
 
+    [SinceVersion(0, 31, 0)]
     public bool ShouldResume()
     {
         if (!_handle.IsCompleted)
@@ -1192,6 +1221,7 @@ public class ResumeWhenOtherCoroutineSucceeds(CoroutineHandle handle) : ICorouti
     }
 }
 
+[SinceVersion(0, 31, 0)]
 public static class ResumeWhenOtherCoroutineSucceedsExtensions
 {
     /// <summary>
@@ -1221,11 +1251,14 @@ public static class ResumeWhenOtherCoroutineSucceedsExtensions
     ) => new(coroutineHandle);
 }
 
+[SinceVersion(0, 6, 0)]
+[method: SinceVersion(0, 6, 0)]
 public class ResumeWhenTrue(Func<bool> predicate) : IResumeCondition
 {
     private readonly Func<bool> _predicate = predicate;
 
     internal MethodInfo PredicateMethod => _predicate.Method;
 
+    [SinceVersion(0, 6, 0)]
     public bool ShouldResume() => _predicate();
 }

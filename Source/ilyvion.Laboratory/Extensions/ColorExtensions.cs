@@ -1,7 +1,9 @@
 namespace ilyvion.Laboratory.Extensions;
 
+[SinceVersion(0, 4, 0)]
 public static class ColorExtensions
 {
+    [SinceVersion(0, 4, 0)]
     public static Color Muted(this Color color, float factor = 2f)
     {
         Color.RGBToHSV(color, out var H, out var S, out var V);

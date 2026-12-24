@@ -23,6 +23,7 @@ public static class ScribeMissingUtility
     /// Called once after loading with the saved names of the defs that were left out, if there are
     /// any. A saved null is left out too, but isn't among the names.
     /// </param>
+    [SinceVersion(0, 33, 0)]
     public static void LookLoadedDefs<T>(
         ref HashSet<T> defs,
         string label,
@@ -51,6 +52,7 @@ public static class ScribeMissingUtility
     /// Called once after loading with the saved names of the defs that were left out, if there are
     /// any. A saved null is left out too, but isn't among the names.
     /// </param>
+    [SinceVersion(0, 33, 0)]
     public static void LookLoadedDefs<T>(
         ref List<T> defs,
         string label,
@@ -109,6 +111,7 @@ public static class ScribeMissingUtility
     /// Called once after loading with the saved names of the defs whose entries were left out, if
     /// there are any. The entry of a saved null is left out too, but isn't among the names.
     /// </param>
+    [SinceVersion(0, 33, 0)]
     public static void LookValuesByDef<TDef, TValue>(
         ref Dictionary<TDef, TValue> values,
         string label,
@@ -177,6 +180,7 @@ public static class ScribeMissingUtility
     /// While loading, the saved name of the def if it isn't loaded; null otherwise, or if no def
     /// was saved.
     /// </returns>
+    [SinceVersion(0, 33, 0)]
     public static string? LookDefOrMissingName<T>(ref T? def, string label)
         where T : Def, new()
     {
@@ -208,6 +212,7 @@ public static class ScribeMissingUtility
     /// <param name="onRemoved">
     /// Called once with the saved class name of each removed entry, if there are any.
     /// </param>
+    [SinceVersion(0, 33, 0)]
     public static void RemoveEntriesOfUnknownClass<T>(
         string label,
         Action<IReadOnlyList<string>>? onRemoved = null
@@ -255,6 +260,7 @@ public static class ScribeMissingUtility
     /// Called once with the saved def name of each removed entry, if there are any. The name of a
     /// saved null is "null".
     /// </param>
+    [SinceVersion(0, 33, 0)]
     public static void RemoveEntriesOfMissingDef<TDef>(
         string label,
         string defLabel = "def",
@@ -296,6 +302,7 @@ public static class ScribeMissingUtility
     /// </summary>
     /// <typeparam name="T">The type of the def.</typeparam>
     /// <param name="node">The node whose text is the def's name.</param>
+    [SinceVersion(0, 33, 0)]
     public static bool IsMissingDef<T>(XmlNode node)
         where T : Def
     {
@@ -321,6 +328,7 @@ public static class ScribeMissingUtility
     /// <returns>
     /// True if the def isn't loaded; false if it is, or if there is no such child element.
     /// </returns>
+    [SinceVersion(0, 33, 0)]
     public static bool HasMissingDef<T>(XmlNode node, string label = "def")
         where T : Def
     {
@@ -336,6 +344,7 @@ public static class ScribeMissingUtility
     /// </summary>
     /// <typeparam name="T">The type the object is loaded as.</typeparam>
     /// <param name="node">The node the object is saved in.</param>
+    [SinceVersion(0, 33, 0)]
     public static bool IsOfUnknownClass<T>(XmlElement node)
     {
         ArgumentNullException.ThrowIfNull(node);

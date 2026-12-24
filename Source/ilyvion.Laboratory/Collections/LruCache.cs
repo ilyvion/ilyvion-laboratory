@@ -16,6 +16,7 @@ public sealed class LruCache<TKey, TValue>
     /// Initializes a new instance of the <see cref="LruCache{TKey, TValue}"/> class.
     /// </summary>
     /// <param name="capacity">Maximum number of entries the cache holds. Must be positive.</param>
+    [SinceVersion(0, 23, 0)]
     public LruCache(int capacity)
         : this(capacity, EqualityComparer<TKey>.Default) { }
 
@@ -24,6 +25,7 @@ public sealed class LruCache<TKey, TValue>
     /// </summary>
     /// <param name="capacity">Maximum number of entries the cache holds. Must be positive.</param>
     /// <param name="comparer">The equality comparer used to compare keys.</param>
+    [SinceVersion(0, 23, 0)]
     public LruCache(int capacity, IEqualityComparer<TKey> comparer)
     {
         if (capacity < 1)
@@ -43,11 +45,13 @@ public sealed class LruCache<TKey, TValue>
     /// Maximum number of entries the cache holds before it starts evicting the
     /// least-recently-used entry.
     /// </summary>
+    [SinceVersion(0, 23, 0)]
     public int Capacity { get; }
 
     /// <summary>
     /// Current number of entries in the cache.
     /// </summary>
+    [SinceVersion(0, 23, 0)]
     public int Count => _map.Count;
 
     /// <summary>
@@ -57,6 +61,7 @@ public sealed class LruCache<TKey, TValue>
     /// <param name="key">The key to look up.</param>
     /// <param name="value">The associated value, if found.</param>
     /// <returns><see langword="true"/> if <paramref name="key"/> was found; otherwise <see langword="false"/>.</returns>
+    [SinceVersion(0, 23, 0)]
     public bool TryGetValue(TKey key, out TValue value)
     {
         if (_map.TryGetValue(key, out var node))
@@ -76,6 +81,7 @@ public sealed class LruCache<TKey, TValue>
     /// recency.
     /// </summary>
     /// <param name="key">The key to look up.</param>
+    [SinceVersion(0, 23, 0)]
     public bool ContainsKey(TKey key) => _map.ContainsKey(key);
 
     /// <summary>
@@ -85,6 +91,7 @@ public sealed class LruCache<TKey, TValue>
     /// </summary>
     /// <param name="key">The key to add or update.</param>
     /// <param name="value">The value to associate with <paramref name="key"/>.</param>
+    [SinceVersion(0, 23, 0)]
     public void Set(TKey key, TValue value)
     {
         if (_map.TryGetValue(key, out var existing))
@@ -113,6 +120,7 @@ public sealed class LruCache<TKey, TValue>
     /// </summary>
     /// <param name="key">The key to look up.</param>
     /// <param name="valueFactory">Produces the value to store when <paramref name="key"/> isn't already present.</param>
+    [SinceVersion(0, 23, 0)]
     public TValue GetOrAdd(TKey key, Func<TKey, TValue> valueFactory)
     {
         ArgumentNullException.ThrowIfNull(valueFactory);
@@ -132,6 +140,7 @@ public sealed class LruCache<TKey, TValue>
     /// </summary>
     /// <param name="key">The key to remove.</param>
     /// <returns><see langword="true"/> if <paramref name="key"/> was present and removed; otherwise <see langword="false"/>.</returns>
+    [SinceVersion(0, 23, 0)]
     public bool Remove(TKey key)
     {
         if (_map.TryGetValue(key, out var node))
@@ -147,6 +156,7 @@ public sealed class LruCache<TKey, TValue>
     /// <summary>
     /// Removes all entries from the cache.
     /// </summary>
+    [SinceVersion(0, 23, 0)]
     public void Clear()
     {
         _map.Clear();

@@ -12,16 +12,17 @@ namespace ilyvion.Laboratory;
 /// (e.g. <c>"TabulaRasa:" + defName</c>) so the two namespaces can't collide.
 /// </remarks>
 #pragma warning disable CA1054, CA1056 // Uri parameters/properties should not be strings - LinkUrl mirrors UpdateDef's own string field and is only ever passed to Application.OpenURL(string)
+[method: SinceVersion(0, 23, 0)]
 [SinceVersion(0, 23, 0)]
 public sealed record UpdateEntry(
-    string Key,
-    string SourceModName,
-    DateTime Date,
-    string? Banner,
-    List<UpdateContentItem> ContentList,
-    List<UpdateLink>? Links,
-    string? LinkUrl,
-    bool Important
+    [property: SinceVersion(0, 23, 0)] string Key,
+    [property: SinceVersion(0, 23, 0)] string SourceModName,
+    [property: SinceVersion(0, 23, 0)] DateTime Date,
+    [property: SinceVersion(0, 23, 0)] string? Banner,
+    [property: SinceVersion(0, 23, 0)] List<UpdateContentItem> ContentList,
+    [property: SinceVersion(0, 23, 0)] List<UpdateLink>? Links,
+    [property: SinceVersion(0, 23, 0)] string? LinkUrl,
+    [property: SinceVersion(0, 23, 0)] bool Important
 )
 {
     /// <summary>

@@ -20,6 +20,7 @@ public static class StringBuilderAppendExtensions
     /// <param name="handler">The interpolated string, which writes itself to <paramref name="builder"/>.</param>
     /// <returns><paramref name="builder"/>.</returns>
 #pragma warning disable IDE0060 // The compiler passes provider to the handler, which does the appending.
+    [SinceVersion(0, 25, 0)]
     public static StringBuilder Append(
         this StringBuilder builder,
         IFormatProvider? provider,
@@ -36,6 +37,7 @@ public static class StringBuilderAppendExtensions
     /// <param name="provider">The culture-specific formatting information to use.</param>
     /// <param name="handler">The interpolated string, which writes itself to <paramref name="builder"/>.</param>
     /// <returns><paramref name="builder"/>.</returns>
+    [SinceVersion(0, 25, 0)]
     public static StringBuilder AppendLine(
         this StringBuilder builder,
         IFormatProvider? provider,
@@ -58,6 +60,7 @@ public static class StringBuilderAppendExtensions
 /// <param name="formattedCount">The number of interpolation holes in the interpolated string.</param>
 /// <param name="builder">The builder to append to.</param>
 /// <param name="provider">The culture-specific formatting information to use.</param>
+[method: SinceVersion(0, 25, 0)]
 [InterpolatedStringHandler]
 [SinceVersion(0, 25, 0)]
 #pragma warning disable CA1815 // Only constructed by the compiler for an interpolated string.
@@ -78,20 +81,24 @@ public readonly struct StringBuilderAppendInterpolatedStringHandler(
 
     /// <summary>Appends a constant part of the interpolated string.</summary>
     /// <param name="value">The constant text.</param>
+    [SinceVersion(0, 25, 0)]
     public void AppendLiteral(string value) => _builder.Append(value);
 
     /// <summary>Appends a value.</summary>
     /// <param name="value">The value to append.</param>
+    [SinceVersion(0, 25, 0)]
     public void AppendFormatted<T>(T value) => AppendFormatted(value, 0, null);
 
     /// <summary>Appends a value with a format string.</summary>
     /// <param name="value">The value to append.</param>
     /// <param name="format">The format string.</param>
+    [SinceVersion(0, 25, 0)]
     public void AppendFormatted<T>(T value, string? format) => AppendFormatted(value, 0, format);
 
     /// <summary>Appends a value padded to <paramref name="alignment"/>.</summary>
     /// <param name="value">The value to append.</param>
     /// <param name="alignment">The minimum width; negative left-aligns the value.</param>
+    [SinceVersion(0, 25, 0)]
     public void AppendFormatted<T>(T value, int alignment) =>
         AppendFormatted(value, alignment, null);
 
@@ -99,6 +106,7 @@ public readonly struct StringBuilderAppendInterpolatedStringHandler(
     /// <param name="value">The value to append.</param>
     /// <param name="alignment">The minimum width; negative left-aligns the value.</param>
     /// <param name="format">The format string.</param>
+    [SinceVersion(0, 25, 0)]
     public void AppendFormatted<T>(T value, int alignment, string? format)
     {
         var text =

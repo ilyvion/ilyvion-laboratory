@@ -1,8 +1,12 @@
 namespace ilyvion.Laboratory;
 
+[SinceVersion(0, 8, 0)]
 public class VersionCheckDef : Def
 {
+    [SinceVersion(0, 8, 0)]
     public int majorVersion = -1;
+
+    [SinceVersion(0, 8, 0)]
     public int minorVersion = -1;
 
     /// <summary>
@@ -28,6 +32,7 @@ public class VersionCheckDef : Def
     [SinceVersion(0, 34, 0)]
     public string? maxVersion;
 
+    [SinceVersion(0, 8, 0)]
     public string? modName;
 
     /// <summary>

@@ -4,6 +4,7 @@ namespace ilyvion.Laboratory;
 /// <summary>
 /// Provides helper methods for working with <see cref="IEnumerable{T}"/>.
 /// </summary>
+[SinceVersion(0, 14, 0)]
 public static class EnumerableUtility
 {
     /// <summary>
@@ -15,6 +16,7 @@ public static class EnumerableUtility
     /// <returns>True if the count is as specified.</returns>
     /// <remarks>This method will often be faster than calling Enumerable.Count() and testing that value
     /// when the count may be much larger than the count being tested.</remarks>
+    [SinceVersion(0, 14, 0)]
     public static bool CountIsExactly<T>(this IEnumerable<T> source, int count)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -50,6 +52,7 @@ public static class EnumerableUtility
     /// <param name="source">The source sequence.</param>
     /// <returns>The source sequence, or an empty sequence if <paramref name="source"/> is <c>null</c>.</returns>
     /// <remarks>See <a href="http://code.logos.com/blog/2008/03/emptyifnull.html">EmptyIfNull</a>.</remarks>
+    [SinceVersion(0, 14, 0)]
     public static IEnumerable<T> EmptyIfNull<T>(this IEnumerable<T> source) => source ?? [];
 
     /// <summary>
@@ -60,6 +63,7 @@ public static class EnumerableUtility
     /// <returns>An <see cref="IEnumerable{TSource}"/> whose elements are sorted according to a key.</returns>
     /// <remarks>This method only sorts as much of <paramref name="source"/> as is required to yield the
     /// elements that are requested from the return value.</remarks>
+    [SinceVersion(0, 14, 0)]
     public static IOrderedEnumerable<TSource> LazyOrderBy<TSource, TKey>(
         this IEnumerable<TSource> source,
         Func<TSource, TKey> keySelector
@@ -74,6 +78,7 @@ public static class EnumerableUtility
     /// <returns>An <see cref="IEnumerable{TSource}"/> whose elements are sorted according to a key.</returns>
     /// <remarks>This method only sorts as much of <paramref name="source"/> as is required to yield the
     /// elements that are requested from the return value.</remarks>
+    [SinceVersion(0, 14, 0)]
     public static IOrderedEnumerable<TSource> LazyOrderBy<TSource, TKey>(
         this IEnumerable<TSource> source,
         Func<TSource, TKey> keySelector,
@@ -88,6 +93,7 @@ public static class EnumerableUtility
     /// <returns>An <see cref="IEnumerable{TSource}"/> whose elements are sorted according to a key.</returns>
     /// <remarks>This method only sorts as much of <paramref name="source"/> as is required to yield the
     /// elements that are requested from the return value.</remarks>
+    [SinceVersion(0, 14, 0)]
     public static IOrderedEnumerable<TSource> LazyOrderByDescending<TSource, TKey>(
         this IEnumerable<TSource> source,
         Func<TSource, TKey> keySelector
@@ -102,6 +108,7 @@ public static class EnumerableUtility
     /// <returns>An <see cref="IEnumerable{TSource}"/> whose elements are sorted according to a key.</returns>
     /// <remarks>This method only sorts as much of <paramref name="source"/> as is required to yield the
     /// elements that are requested from the return value.</remarks>
+    [SinceVersion(0, 14, 0)]
     public static IOrderedEnumerable<TSource> LazyOrderByDescending<TSource, TKey>(
         this IEnumerable<TSource> source,
         Func<TSource, TKey> keySelector,
@@ -132,6 +139,7 @@ public static class EnumerableUtility
     /// <param name="source">A sequence of <see cref="Nullable{Decimal}"/> values to calculate the sum of.</param>
     /// <returns>The sum of the values in the sequence.</returns>
     /// <remarks>This method returns zero if <paramref name="source"/> contains no elements.</remarks>
+    [SinceVersion(0, 14, 0)]
     public static decimal? NullableSum(this IEnumerable<decimal?> source) =>
         source.Aggregate((decimal?)0, (sum, value) => sum + value);
 
@@ -141,6 +149,7 @@ public static class EnumerableUtility
     /// <param name="source">A sequence of <see cref="Nullable{Double}"/> values to calculate the sum of.</param>
     /// <returns>The sum of the values in the sequence.</returns>
     /// <remarks>This method returns zero if <paramref name="source"/> contains no elements.</remarks>
+    [SinceVersion(0, 14, 0)]
     public static double? NullableSum(this IEnumerable<double?> source) =>
         source.Aggregate((double?)0, (sum, value) => sum + value);
 
@@ -150,6 +159,7 @@ public static class EnumerableUtility
     /// <param name="source">A sequence of <see cref="Nullable{Int32}"/> values to calculate the sum of.</param>
     /// <returns>The sum of the values in the sequence.</returns>
     /// <remarks>This method returns zero if <paramref name="source"/> contains no elements.</remarks>
+    [SinceVersion(0, 14, 0)]
     public static int? NullableSum(this IEnumerable<int?> source) =>
         source.Aggregate(
             (int?)0,
@@ -165,6 +175,7 @@ public static class EnumerableUtility
     /// <param name="source">A sequence of <see cref="Nullable{Int64}"/> values to calculate the sum of.</param>
     /// <returns>The sum of the values in the sequence.</returns>
     /// <remarks>This method returns zero if <paramref name="source"/> contains no elements.</remarks>
+    [SinceVersion(0, 14, 0)]
     public static long? NullableSum(this IEnumerable<long?> source) =>
         source.Aggregate(
             (long?)0,
@@ -180,6 +191,7 @@ public static class EnumerableUtility
     /// <param name="source">A sequence of <see cref="Nullable{Single}"/> values to calculate the sum of.</param>
     /// <returns>The sum of the values in the sequence.</returns>
     /// <remarks>This method returns zero if <paramref name="source"/> contains no elements.</remarks>
+    [SinceVersion(0, 14, 0)]
     public static float? NullableSum(this IEnumerable<float?> source) =>
         source.Aggregate((float?)0, (sum, value) => sum + value);
 
@@ -189,6 +201,7 @@ public static class EnumerableUtility
     /// <param name="source">An <see cref="IEnumerable{T}"/> to filter.</param>
     /// <returns>An <see cref="IEnumerable{T}"/> that contains elements from the input sequence that are not null.</returns>
     /// <remarks>See <a href="http://code.logos.com/blog/2010/04/wherenotnull_extension_method.html">WhereNotNull Extension Method</a>.</remarks>
+    [SinceVersion(0, 14, 0)]
     public static IEnumerable<T> WhereNotNull<T>(this IEnumerable<T> source)
         where T : class => source.Where(x => x != null);
 
@@ -198,6 +211,7 @@ public static class EnumerableUtility
     /// <param name="source">An <see cref="IEnumerable{T}"/> to filter.</param>
     /// <returns>An <see cref="IEnumerable{T}"/> that contains elements from the input sequence that are not null.</returns>
     /// <remarks>See <a href="http://code.logos.com/blog/2010/04/wherenotnull_extension_method.html">WhereNotNull Extension Method</a>.</remarks>
+    [SinceVersion(0, 14, 0)]
     public static IEnumerable<T> WhereNotNull<T>(this IEnumerable<T?> source)
         where T : struct =>
         source == null ? throw new ArgumentNullException(nameof(source)) : WhereNotNullImpl(source);

@@ -2,8 +2,10 @@ using System.Reflection.Emit;
 
 namespace ilyvion.Laboratory;
 
+[SinceVersion(0, 16, 0)]
 public static class CodeInstructionsExtensions
 {
+    [SinceVersion(0, 16, 0)]
     public static bool CallMatches(
         this CodeInstruction code,
         Predicate<MethodInfo> methodPredicate

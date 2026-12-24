@@ -6,18 +6,29 @@
 
 namespace ilyvion.Laboratory.UI;
 
+[SinceVersion(0, 10, 0)]
 public abstract class Tab
 {
+    [SinceVersion(0, 10, 0)]
     public virtual string Title => GetType().Name;
+
+    [SinceVersion(0, 10, 0)]
     public virtual bool Show => true;
+
+    [SinceVersion(0, 10, 0)]
     public abstract void DoTabContents(Rect inRect);
 }
 
+[SinceVersion(0, 10, 0)]
 public class TabRecord : Verse.TabRecord
 {
+    [SinceVersion(0, 10, 0)]
     public Tab Tab { get; }
+
+    [SinceVersion(0, 10, 0)]
     public AccessTools.FieldRef<Tab> CurrentTab { get; }
 
+    [SinceVersion(0, 10, 0)]
     public TabRecord(Tab tab, AccessTools.FieldRef<Tab> currentTab)
         : base(ValidateTabTitle(tab), null, null)
     {

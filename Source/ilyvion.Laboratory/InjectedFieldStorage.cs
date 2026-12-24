@@ -22,6 +22,7 @@ public static class InjectedFieldStorage
     /// <param name="slot">The field's slot.</param>
     /// <param name="target">The instance whose field to get.</param>
     /// <returns>A reference to the value.</returns>
+    [SinceVersion(0, 29, 0)]
     public static ref TField Ref<TTarget, TField>(int slot, TTarget target)
         where TTarget : class => ref Slots<TTarget, TField>.All[slot].Ref(target);
 
@@ -31,6 +32,7 @@ public static class InjectedFieldStorage
     /// <param name="slot">The field's slot.</param>
     /// <param name="target">The instance whose field to get.</param>
     /// <returns>The value.</returns>
+    [SinceVersion(0, 29, 0)]
     public static TField Get<TTarget, TField>(int slot, TTarget target)
         where TTarget : class => Slots<TTarget, TField>.All[slot].Ref(target);
 
@@ -40,6 +42,7 @@ public static class InjectedFieldStorage
     /// <param name="slot">The field's slot.</param>
     /// <param name="target">The instance whose field to set.</param>
     /// <param name="value">The new value.</param>
+    [SinceVersion(0, 29, 0)]
     public static void Set<TTarget, TField>(int slot, TTarget target, TField value)
         where TTarget : class => Slots<TTarget, TField>.All[slot].Ref(target) = value;
 

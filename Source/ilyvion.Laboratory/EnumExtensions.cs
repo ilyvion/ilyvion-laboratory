@@ -18,6 +18,7 @@ public static class EnumExtensions
         /// </summary>
         /// <typeparam name="TEnum">The type of the enumeration.</typeparam>
         /// <returns>An array that contains the values of the constants in <typeparamref name="TEnum"/>.</returns>
+        [SinceVersion(0, 26, 0)]
         public static TEnum[] GetValues<TEnum>()
             where TEnum : struct, Enum => (TEnum[])Enum.GetValues(typeof(TEnum));
 
@@ -26,6 +27,7 @@ public static class EnumExtensions
         /// </summary>
         /// <typeparam name="TEnum">The type of the enumeration.</typeparam>
         /// <returns>A string array of the names of the constants in <typeparamref name="TEnum"/>.</returns>
+        [SinceVersion(0, 26, 0)]
         public static string[] GetNames<TEnum>()
             where TEnum : struct, Enum => Enum.GetNames(typeof(TEnum));
 
@@ -36,6 +38,7 @@ public static class EnumExtensions
         /// <typeparam name="TEnum">The type of the enumeration.</typeparam>
         /// <param name="value">The value of a particular enumerated constant.</param>
         /// <returns>The name of the enumerated constant whose value is <paramref name="value"/>, or <see langword="null"/> if there is no such constant.</returns>
+        [SinceVersion(0, 26, 0)]
         public static string? GetName<TEnum>(TEnum value)
             where TEnum : struct, Enum => Enum.GetName(typeof(TEnum), value);
 
@@ -46,6 +49,7 @@ public static class EnumExtensions
         /// <typeparam name="TEnum">The type of the enumeration.</typeparam>
         /// <param name="value">The value of a constant in <typeparamref name="TEnum"/>.</param>
         /// <returns><see langword="true"/> if a constant in <typeparamref name="TEnum"/> has a value equal to <paramref name="value"/>; otherwise, <see langword="false"/>.</returns>
+        [SinceVersion(0, 26, 0)]
         public static bool IsDefined<TEnum>(TEnum value)
             where TEnum : struct, Enum => Enum.IsDefined(typeof(TEnum), value);
 
@@ -57,6 +61,7 @@ public static class EnumExtensions
         /// <typeparam name="TEnum">The type of the enumeration.</typeparam>
         /// <param name="value">A string containing the name or value to convert.</param>
         /// <returns>A <typeparamref name="TEnum"/> whose value is represented by <paramref name="value"/>.</returns>
+        [SinceVersion(0, 26, 0)]
         public static TEnum Parse<TEnum>(string value)
             where TEnum : struct, Enum => (TEnum)Enum.Parse(typeof(TEnum), value);
 
@@ -69,6 +74,7 @@ public static class EnumExtensions
         /// <param name="value">A string containing the name or value to convert.</param>
         /// <param name="ignoreCase"><see langword="true"/> to ignore case; <see langword="false"/> to regard case.</param>
         /// <returns>A <typeparamref name="TEnum"/> whose value is represented by <paramref name="value"/>.</returns>
+        [SinceVersion(0, 26, 0)]
         public static TEnum Parse<TEnum>(string value, bool ignoreCase)
             where TEnum : struct, Enum => (TEnum)Enum.Parse(typeof(TEnum), value, ignoreCase);
 #endif

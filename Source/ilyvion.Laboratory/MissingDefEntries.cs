@@ -22,6 +22,7 @@ public sealed class MissingDefEntries
     private readonly List<(string DefName, XmlElement? Value)> _entries = [];
 
     /// <summary>The saved names of the defs that aren't loaded.</summary>
+    [SinceVersion(0, 33, 0)]
     public IEnumerable<string> DefNames => _entries.Select(entry => entry.DefName);
 
     /// <summary>
@@ -29,6 +30,7 @@ public sealed class MissingDefEntries
     /// copied from the one <paramref name="other"/> belongs to.
     /// </summary>
     /// <param name="other">The entries to copy.</param>
+    [SinceVersion(0, 33, 0)]
     public void CopyFrom(MissingDefEntries other)
     {
         ArgumentNullException.ThrowIfNull(other);
@@ -52,6 +54,7 @@ public sealed class MissingDefEntries
     /// Called once after loading with the saved names of the defs that were left out, if there are
     /// any. A saved null is dropped, and isn't among the names.
     /// </param>
+    [SinceVersion(0, 33, 0)]
     public void Look<T>(
         ref HashSet<T> defs,
         string label,
@@ -98,6 +101,7 @@ public sealed class MissingDefEntries
     /// Called once after loading with the saved names of the defs whose entries were left out, if
     /// there are any. The entry of a saved null is dropped, and isn't among the names.
     /// </param>
+    [SinceVersion(0, 33, 0)]
     public void Look<TDef, TValue>(
         ref Dictionary<TDef, TValue> values,
         string label,

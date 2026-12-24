@@ -19,6 +19,7 @@ public static class ArgumentNullExceptionExtensions
         /// </summary>
         /// <param name="argument">The reference type argument to validate as non-null.</param>
         /// <param name="paramName">The name of the parameter with which <paramref name="argument"/> corresponds.</param>
+        [SinceVersion(0, 25, 0)]
         public static void ThrowIfNull(
             [NotNull, ValidatedNotNull] object? argument,
             [CallerArgumentExpression(nameof(argument))] string? paramName = null

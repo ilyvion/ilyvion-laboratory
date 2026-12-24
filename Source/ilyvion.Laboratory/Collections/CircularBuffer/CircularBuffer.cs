@@ -14,6 +14,7 @@ namespace ilyvion.Laboratory.Collections;
 // this implementation is inspired by
 // http://www.boost.org/doc/libs/1_53_0/libs/circular_buffer/doc/circular_buffer.html
 // because I liked their interface.
+[SinceVersion(0, 3, 0)]
 public sealed class CircularBuffer<T> : IEnumerable<T>
 {
     private readonly T?[] _buffer;
@@ -35,6 +36,7 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// <param name='capacity'>
     /// Buffer capacity. Must be positive.
     /// </param>
+    [SinceVersion(0, 3, 0)]
     public CircularBuffer(int capacity)
         : this(capacity, []) { }
 
@@ -50,6 +52,7 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// Suggestion: use Skip(x).Take(y).ToArray() to build this argument from
     /// any enumerable.
     /// </param>
+    [SinceVersion(0, 3, 0)]
     public CircularBuffer(int capacity, T[] items)
     {
         if (capacity < 1)
@@ -78,6 +81,7 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// Maximum capacity of the buffer. Elements pushed into the buffer after
     /// maximum capacity is reached (IsFull = true), will remove an element.
     /// </summary>
+    [SinceVersion(0, 3, 0)]
     public int Capacity => _buffer.Length;
 
     /// <summary>
@@ -86,22 +90,26 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// cause elements to be removed from the other end
     /// of the buffer.
     /// </summary>
+    [SinceVersion(0, 3, 0)]
     public bool IsFull => Size == Capacity;
 
     /// <summary>
     /// True if has no elements.
     /// </summary>
+    [SinceVersion(0, 3, 0)]
     public bool IsEmpty => Size == 0;
 
     /// <summary>
     /// Current buffer size (the number of elements that the buffer has).
     /// </summary>
+    [SinceVersion(0, 3, 0)]
     public int Size { get; private set; }
 
     /// <summary>
     /// Element at the front of the buffer - this[0].
     /// </summary>
     /// <returns>The value of the element of type T at the front of the buffer.</returns>
+    [SinceVersion(0, 3, 0)]
     public T Front()
     {
         ThrowIfEmpty();
@@ -112,6 +120,7 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// Element at the back of the buffer - this[Size - 1].
     /// </summary>
     /// <returns>The value of the element of type T at the back of the buffer.</returns>
+    [SinceVersion(0, 3, 0)]
     public T Back()
     {
         ThrowIfEmpty();
@@ -125,6 +134,7 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// </summary>
     /// <param name="index">Index of element to access.</param>
     /// <exception cref="IndexOutOfRangeException">Thrown when index is outside of [; Size[ interval.</exception>
+    [SinceVersion(0, 3, 0)]
     public T this[int index]
     {
         get
@@ -171,6 +181,7 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// popped to allow for this new element to fit.
     /// </summary>
     /// <param name="item">Item to push to the back of the buffer</param>
+    [SinceVersion(0, 3, 0)]
     public void PushBack(T item)
     {
         if (IsFull)
@@ -195,6 +206,7 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// popped to allow for this new element to fit.
     /// </summary>
     /// <param name="item">Item to push to the front of the buffer</param>
+    [SinceVersion(0, 3, 0)]
     public void PushFront(T item)
     {
         if (IsFull)
@@ -215,6 +227,7 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// Removes the element at the back of the buffer. Decreasing the
     /// Buffer size by 1.
     /// </summary>
+    [SinceVersion(0, 3, 0)]
     public void PopBack()
     {
         ThrowIfEmpty("Cannot take elements from an empty buffer.");
@@ -227,6 +240,7 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// Removes the element at the front of the buffer. Decreasing the
     /// Buffer size by 1.
     /// </summary>
+    [SinceVersion(0, 3, 0)]
     public void PopFront()
     {
         ThrowIfEmpty("Cannot take elements from an empty buffer.");
@@ -239,6 +253,7 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// Clears the contents of the array. Size = 0, Capacity is unchanged.
     /// </summary>
     /// <exception cref="NotImplementedException"></exception>
+    [SinceVersion(0, 3, 0)]
     public void Clear()
     {
         // to clear we just reset everything.
@@ -254,6 +269,7 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// order/contents)
     /// </summary>
     /// <returns>A new array with a copy of the buffer contents.</returns>
+    [SinceVersion(0, 3, 0)]
     public T[] ToArray()
     {
         var newArray = new T[Size];
@@ -283,6 +299,7 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// <remarks>Segments may be empty.</remarks>
     /// </summary>
     /// <returns>An IList with 2 segments corresponding to the buffer content.</returns>
+    [SinceVersion(0, 3, 0)]
     public IList<ArraySegment<T>> ToArraySegments() => [ArrayOne(), ArrayTwo()];
 
     #region IEnumerable<T> implementation
@@ -290,6 +307,7 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// Returns an enumerator that iterates through this buffer.
     /// </summary>
     /// <returns>An enumerator that can be used to iterate this collection.</returns>
+    [SinceVersion(0, 3, 0)]
     public IEnumerator<T> GetEnumerator()
     {
         var segments = ToArraySegments();

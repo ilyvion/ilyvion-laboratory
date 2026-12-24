@@ -25,5 +25,14 @@
         <Publicize Include="mscorlib:System.Collections.Generic.List`1._items" />
     </ItemGroup>
 
+    <!-- Fails the build when public API has no [SinceVersion] (LAB0003) -->
+    <ItemGroup>
+        <ProjectReference
+            Include="..\..\..\rimworld-utils\LaboratoryVersionAnalyzer\LaboratoryVersionAnalyzer.csproj"
+            OutputItemType="Analyzer"
+            ReferenceOutputAssembly="false"
+        />
+    </ItemGroup>
+
     <Import Project="ApiCheck.targets" />
 </Project>

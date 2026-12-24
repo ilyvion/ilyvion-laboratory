@@ -25,6 +25,7 @@ public sealed class InjectedFieldAttribute : Attribute
     /// The field's initial value. Only a primitive, enum or <see cref="string"/> field can have
     /// one; use <see cref="Initializer"/> for other types.
     /// </summary>
+    [ilyvion.Laboratory.SinceVersion(0, 29, 0)]
     public object? Default { get; set; }
 
     /// <summary>
@@ -32,6 +33,7 @@ public sealed class InjectedFieldAttribute : Attribute
     /// makes the field's initial value. It takes the target instance or nothing, and returns the
     /// field's type.
     /// </summary>
+    [ilyvion.Laboratory.SinceVersion(0, 29, 0)]
     public string? Initializer { get; set; }
 }
 #endif

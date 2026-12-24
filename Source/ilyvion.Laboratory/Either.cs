@@ -18,11 +18,13 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// <summary>
     /// Gets a value indicating whether this instance holds a <typeparamref name="TLeft"/> value.
     /// </summary>
+    [SinceVersion(0, 22, 0)]
     public bool IsLeft => _isLeft;
 
     /// <summary>
     /// Gets a value indicating whether this instance holds a <typeparamref name="TRight"/> value.
     /// </summary>
+    [SinceVersion(0, 22, 0)]
     public bool IsRight => !IsLeft;
 
     internal Either()
@@ -52,6 +54,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// </summary>
     /// <param name="left">The value to wrap.</param>
     /// <returns>A new <see cref="Either{TLeft, TRight}"/> in the <c>Left</c> state.</returns>
+    [SinceVersion(0, 22, 0)]
     public static Either<TLeft, TRight> Left(TLeft left) => new(left);
 
     /// <summary>
@@ -59,6 +62,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// </summary>
     /// <param name="right">The value to wrap.</param>
     /// <returns>A new <see cref="Either{TLeft, TRight}"/> in the <c>Right</c> state.</returns>
+    [SinceVersion(0, 22, 0)]
     public static Either<TLeft, TRight> Right(TRight right) => new(right);
 
     /// <summary>
@@ -66,6 +70,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// <see cref="Either{TLeft, TRight}"/>.
     /// </summary>
     /// <param name="left">The value to wrap.</param>
+    [SinceVersion(0, 22, 0)]
     public static implicit operator Either<TLeft, TRight>(TLeft left) => Left(left);
 
     /// <summary>
@@ -73,6 +78,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// <see cref="Either{TLeft, TRight}"/>.
     /// </summary>
     /// <param name="right">The value to wrap.</param>
+    [SinceVersion(0, 22, 0)]
     public static implicit operator Either<TLeft, TRight>(TRight right) => Right(right);
 #pragma warning restore CA1000, CA2225
 
@@ -84,6 +90,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// <param name="leftFunc">The function to invoke for a <c>Left</c> value.</param>
     /// <param name="rightFunc">The function to invoke for a <c>Right</c> value.</param>
     /// <returns>The result of whichever function was invoked.</returns>
+    [SinceVersion(0, 22, 0)]
     public TResult Match<TResult>(Func<TLeft, TResult> leftFunc, Func<TRight, TResult> rightFunc) =>
         leftFunc == null
             ? throw new ArgumentNullException(nameof(leftFunc))
@@ -103,6 +110,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// An <see cref="Either{TLeftResult, TRight}"/> with the transformed left value, or the
     /// original right value.
     /// </returns>
+    [SinceVersion(0, 22, 0)]
     public Either<TLeftResult, TRight> MapLeft<TLeftResult>(Func<TLeft, TLeftResult> selector) =>
         selector == null
             ? throw new ArgumentNullException(nameof(selector))
@@ -118,6 +126,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// An <see cref="Either{TLeft, TRightResult}"/> with the transformed right value, or the
     /// original left value.
     /// </returns>
+    [SinceVersion(0, 22, 0)]
     public Either<TLeft, TRightResult> MapRight<TRightResult>(
         Func<TRight, TRightResult> selector
     ) =>
@@ -134,6 +143,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// <param name="selectorLeft">The function used to transform a left value.</param>
     /// <param name="selectorRight">The function used to transform a right value.</param>
     /// <returns>An <see cref="Either{TLeftResult, TRightResult}"/> holding the transformed value.</returns>
+    [SinceVersion(0, 22, 0)]
     public Either<TLeftResult, TRightResult> MapEither<TLeftResult, TRightResult>(
         Func<TLeft, TLeftResult> selectorLeft,
         Func<TRight, TRightResult> selectorRight
@@ -160,6 +170,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// The <see cref="Either{TLeftResult, TRight}"/> returned by <paramref name="binder"/>, or
     /// the original right value.
     /// </returns>
+    [SinceVersion(0, 22, 0)]
     public Either<TLeftResult, TRight> BindLeft<TLeftResult>(
         Func<TLeft, Either<TLeftResult, TRight>> binder
     ) =>
@@ -181,6 +192,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// The <see cref="Either{TLeft, TRightResult}"/> returned by <paramref name="binder"/>, or
     /// the original left value.
     /// </returns>
+    [SinceVersion(0, 22, 0)]
     public Either<TLeft, TRightResult> BindRight<TRightResult>(
         Func<TRight, Either<TLeft, TRightResult>> binder
     ) =>
@@ -197,6 +209,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// <c>true</c> if this instance is <c>Left</c> and <paramref name="predicate"/> returns
     /// <c>true</c>; otherwise <c>false</c>.
     /// </returns>
+    [SinceVersion(0, 22, 0)]
     public bool IsLeftAnd(Predicate<TLeft> predicate) =>
         predicate == null
             ? throw new ArgumentNullException(nameof(predicate))
@@ -211,6 +224,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// <c>true</c> if this instance is <c>Right</c> and <paramref name="predicate"/> returns
     /// <c>true</c>; otherwise <c>false</c>.
     /// </returns>
+    [SinceVersion(0, 22, 0)]
     public bool IsRightAnd(Predicate<TRight> predicate) =>
         predicate == null
             ? throw new ArgumentNullException(nameof(predicate))
@@ -223,6 +237,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// <typeparam name="TOtherRight">The right type of <paramref name="other"/>.</typeparam>
     /// <param name="other">The value to return if this instance is <c>Right</c>.</param>
     /// <returns>The left value re-wrapped, or <paramref name="other"/> if this instance is <c>Right</c>.</returns>
+    [SinceVersion(0, 22, 0)]
     public Either<TLeft, TOtherRight> LeftAnd<TOtherRight>(Either<TLeft, TOtherRight> other) =>
         other == null ? throw new ArgumentNullException(nameof(other)) : (IsLeft ? _left : other);
 
@@ -233,6 +248,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// <typeparam name="TOtherLeft">The left type of <paramref name="other"/>.</typeparam>
     /// <param name="other">The value to return if this instance is <c>Left</c>.</param>
     /// <returns>The right value re-wrapped, or <paramref name="other"/> if this instance is <c>Left</c>.</returns>
+    [SinceVersion(0, 22, 0)]
     public Either<TOtherLeft, TRight> RightAnd<TOtherLeft>(Either<TOtherLeft, TRight> other) =>
         other == null ? throw new ArgumentNullException(nameof(other)) : (IsRight ? _right : other);
 
@@ -245,6 +261,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// This instance, or a new <c>Left</c> <see cref="Either{TLeft, TRight}"/> wrapping
     /// <paramref name="other"/>.
     /// </returns>
+    [SinceVersion(0, 22, 0)]
     public Either<TLeft, TRight> LeftOr(TLeft other) =>
         other == null ? throw new ArgumentNullException(nameof(other)) : (IsLeft ? this : other);
 
@@ -257,6 +274,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// This instance, or a new <c>Right</c> <see cref="Either{TLeft, TRight}"/> wrapping
     /// <paramref name="other"/>.
     /// </returns>
+    [SinceVersion(0, 22, 0)]
     public Either<TLeft, TRight> RightOr(TRight other) =>
         other == null ? throw new ArgumentNullException(nameof(other)) : (IsRight ? this : other);
 
@@ -265,6 +283,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// instance is <c>Right</c>.
     /// </summary>
     /// <returns>The left value.</returns>
+    [SinceVersion(0, 22, 0)]
     public TLeft UnwrapLeft() => ExpectLeft("Called `UnwrapLeft()` on a `Right` value");
 
     /// <summary>
@@ -272,6 +291,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// instance is <c>Left</c>.
     /// </summary>
     /// <returns>The right value.</returns>
+    [SinceVersion(0, 22, 0)]
     public TRight UnwrapRight() => ExpectRight("Called `UnwrapRight()` on a `Left` value");
 
     /// <summary>
@@ -279,6 +299,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// </summary>
     /// <param name="other">The fallback value.</param>
     /// <returns>The left value, or <paramref name="other"/>.</returns>
+    [SinceVersion(0, 22, 0)]
     public TLeft UnwrapLeftOr(TLeft other) =>
         other == null ? throw new ArgumentNullException(nameof(other)) : (IsLeft ? _left : other);
 
@@ -287,6 +308,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// </summary>
     /// <param name="other">The fallback value.</param>
     /// <returns>The right value, or <paramref name="other"/>.</returns>
+    [SinceVersion(0, 22, 0)]
     public TRight UnwrapRightOr(TRight other) =>
         other == null ? throw new ArgumentNullException(nameof(other)) : (IsRight ? _right : other);
 
@@ -296,6 +318,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// </summary>
     /// <param name="other">The function used to compute a fallback value from the right value.</param>
     /// <returns>The left value, or the value computed by <paramref name="other"/>.</returns>
+    [SinceVersion(0, 22, 0)]
     public TLeft UnwrapLeftOrElse(Func<TRight, TLeft> other) =>
         other == null
             ? throw new ArgumentNullException(nameof(other))
@@ -307,6 +330,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// </summary>
     /// <param name="other">The function used to compute a fallback value from the left value.</param>
     /// <returns>The right value, or the value computed by <paramref name="other"/>.</returns>
+    [SinceVersion(0, 22, 0)]
     public TRight UnwrapRightOrElse(Func<TLeft, TRight> other) =>
         other == null
             ? throw new ArgumentNullException(nameof(other))
@@ -320,6 +344,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// otherwise the default value.
     /// </param>
     /// <returns><c>true</c> if this instance is <c>Left</c>; otherwise <c>false</c>.</returns>
+    [SinceVersion(0, 22, 0)]
     public bool TryGetLeft(out TLeft left)
     {
         left = _left;
@@ -334,6 +359,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// otherwise the default value.
     /// </param>
     /// <returns><c>true</c> if this instance is <c>Right</c>; otherwise <c>false</c>.</returns>
+    [SinceVersion(0, 22, 0)]
     public bool TryGetRight(out TRight right)
     {
         right = _right;
@@ -346,6 +372,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// <param name="isLeft"><c>true</c> if this instance is <c>Left</c>; otherwise <c>false</c>.</param>
     /// <param name="left">The left value if this instance is <c>Left</c>; otherwise the default value.</param>
     /// <param name="right">The right value if this instance is <c>Right</c>; otherwise the default value.</param>
+    [SinceVersion(0, 22, 0)]
     public void Deconstruct(out bool isLeft, out TLeft left, out TRight right)
     {
         isLeft = IsLeft;
@@ -359,6 +386,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// </summary>
     /// <param name="action">The action to invoke for a left value.</param>
     /// <returns>This instance.</returns>
+    [SinceVersion(0, 22, 0)]
     public Either<TLeft, TRight> IfLeft(Action<TLeft> action)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -375,6 +403,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// </summary>
     /// <param name="action">The action to invoke for a right value.</param>
     /// <returns>This instance.</returns>
+    [SinceVersion(0, 22, 0)]
     public Either<TLeft, TRight> IfRight(Action<TRight> action)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -391,6 +420,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// </summary>
     /// <param name="message">The exception message to use if this instance is <c>Right</c>.</param>
     /// <returns>The left value.</returns>
+    [SinceVersion(0, 22, 0)]
     public TLeft ExpectLeft(string message) =>
         IsRight ? throw new InvalidOperationException(message) : _left;
 
@@ -400,6 +430,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// </summary>
     /// <param name="message">The exception message to use if this instance is <c>Left</c>.</param>
     /// <returns>The right value.</returns>
+    [SinceVersion(0, 22, 0)]
     public TRight ExpectRight(string message) =>
         IsLeft ? throw new InvalidOperationException(message) : _right;
 
@@ -407,6 +438,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// Swaps the left and right sides of this instance.
     /// </summary>
     /// <returns>An <see cref="Either{TRight, TLeft}"/> holding the same value, with left and right reversed.</returns>
+    [SinceVersion(0, 22, 0)]
     public Either<TRight, TLeft> Flip() => IsLeft ? _left : _right;
 
     /// <summary>
@@ -418,6 +450,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// <c>true</c> if both instances hold the same side and their values are equal; otherwise
     /// <c>false</c>.
     /// </returns>
+    [SinceVersion(0, 22, 0)]
     public bool Equals(Either<TLeft, TRight>? other) =>
         other is not null
         && IsLeft == other.IsLeft
@@ -443,6 +476,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// <param name="left">The first instance to compare.</param>
     /// <param name="right">The second instance to compare.</param>
     /// <returns><c>true</c> if the instances are equal; otherwise <c>false</c>.</returns>
+    [SinceVersion(0, 22, 0)]
     public static bool operator ==(Either<TLeft, TRight>? left, Either<TLeft, TRight>? right)
     {
         return left is null ? right is null : left.Equals(right);
@@ -454,6 +488,7 @@ public class Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
     /// <param name="left">The first instance to compare.</param>
     /// <param name="right">The second instance to compare.</param>
     /// <returns><c>true</c> if the instances are not equal; otherwise <c>false</c>.</returns>
+    [SinceVersion(0, 22, 0)]
     public static bool operator !=(Either<TLeft, TRight>? left, Either<TLeft, TRight>? right)
     {
         return !(left == right);
@@ -482,6 +517,7 @@ public static class EitherExtensions
     /// <typeparam name="TRight">The right type.</typeparam>
     /// <param name="source">The sequence to filter.</param>
     /// <returns>A sequence containing the left value of each <c>Left</c> element in <paramref name="source"/>.</returns>
+    [SinceVersion(0, 22, 0)]
     public static IEnumerable<TLeft> Lefts<TLeft, TRight>(
         this IEnumerable<Either<TLeft, TRight>> source
     )
@@ -509,6 +545,7 @@ public static class EitherExtensions
     /// <typeparam name="TRight">The right type.</typeparam>
     /// <param name="source">The sequence to filter.</param>
     /// <returns>A sequence containing the right value of each <c>Right</c> element in <paramref name="source"/>.</returns>
+    [SinceVersion(0, 22, 0)]
     public static IEnumerable<TRight> Rights<TLeft, TRight>(
         this IEnumerable<Either<TLeft, TRight>> source
     )
@@ -539,6 +576,7 @@ public static class EitherExtensions
     /// A tuple containing the left values and the right values, each in their original relative
     /// order.
     /// </returns>
+    [SinceVersion(0, 22, 0)]
     public static (List<TLeft> Lefts, List<TRight> Rights) Partition<TLeft, TRight>(
         this IEnumerable<Either<TLeft, TRight>> source
     )
@@ -591,6 +629,7 @@ public static class Scribe_Either
     /// <param name="preserveDefaultValues">Whether to preserve default values.</param>
     /// <param name="leftLabel">The XML node label for the left value.</param>
     /// <param name="rightLabel">The XML node label for the right value.</param>
+    [SinceVersion(0, 22, 0)]
     public static void LookMapped<TLeft, TRight, TLeftResult, TRightResult>(
         ref Either<TLeft, TRight>? either,
         ref Either<TLeftResult, TRightResult>? tmpMappedEither,
@@ -657,6 +696,7 @@ public static class Scribe_Either
     /// <param name="preserveDefaultValues">Whether to preserve default values.</param>
     /// <param name="leftLabel">The XML node label for the left value.</param>
     /// <param name="rightLabel">The XML node label for the right value.</param>
+    [SinceVersion(0, 22, 0)]
     public static void Look<TLeft, TRight>(
         ref Either<TLeft, TRight>? either,
         string label,

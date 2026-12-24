@@ -1,9 +1,11 @@
 namespace ilyvion.Laboratory.Collections;
 
 #pragma warning disable CA1707
+[SinceVersion(0, 4, 0)]
 public static class Scribe_CircularBuffer
 #pragma warning restore CA1707
 {
+    [SinceVersion(0, 4, 0)]
     public static void Look<T>(
         ref CircularBuffer<T>? circularBuffer,
         string label,
@@ -16,6 +18,7 @@ public static class Scribe_CircularBuffer
     // become available during the later ResolvingCrossRefs pass, so "values" must be scribed
     // directly here (via Scribe_Collections.Look, forwarding the outer lookMode) so that it gets
     // called again - and re-enters the same XML node - during that pass too.
+    [SinceVersion(0, 4, 0)]
     public static void Look<T>(
         ref CircularBuffer<T>? circularBuffer,
         bool saveDestroyedThings,

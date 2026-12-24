@@ -3,8 +3,10 @@
 
 namespace ilyvion.Laboratory.UI;
 
+[SinceVersion(0, 3, 0)]
 public static class IlyvionWidgets
 {
+    [SinceVersion(0, 3, 0)]
     public static void DrawDashedLine(
         Vector2 start,
         Vector2 end,
@@ -61,6 +63,7 @@ public static class IlyvionWidgets
         }
     }
 
+    [SinceVersion(0, 3, 0)]
     public static bool DisableableButtonText(
         Rect rect,
         string label,
@@ -127,6 +130,7 @@ public static class IlyvionWidgets
         }
     }
 
+    [SinceVersion(0, 5, 0)]
     public static void Label(
         Rect rect,
         string label,
@@ -142,6 +146,7 @@ public static class IlyvionWidgets
         Widgets.Label(rect, label);
     }
 
+    [SinceVersion(0, 5, 0)]
     public static void Label(
         Rect rect,
         string label,
@@ -204,6 +209,7 @@ public static class IlyvionWidgets
         Widgets.Label(rect, label);
     }
 
+    [SinceVersion(0, 5, 0)]
     public static void Label(
         ref Vector2 position,
         float width,
@@ -223,8 +229,10 @@ public static class IlyvionWidgets
 }
 
 #if v1_3
+[SinceVersion(0, 3, 0)]
 public static class ListingStandardBackwardsCompatible
 {
+    [SinceVersion(0, 3, 0)]
     public static float SliderLabeled(
         this Listing_Standard listing,
         string label,

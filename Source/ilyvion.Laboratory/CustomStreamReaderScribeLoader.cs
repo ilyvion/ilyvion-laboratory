@@ -1,5 +1,6 @@
 namespace ilyvion.Laboratory;
 
+[SinceVersion(0, 2, 0)]
 public static class CustomStreamReaderScribeLoader
 {
     internal static Action<ScribeLoader, StreamReader>? initLoadingWithCustomStreamReader;
@@ -12,6 +13,7 @@ public static class CustomStreamReaderScribeLoader
     /// The companion mod is not active or has not been loaded yet, or the game's code does not have
     /// the expected form, so it could not be adapted.
     /// </exception>
+    [SinceVersion(0, 2, 0)]
     public static void InitLoading(StreamReader loadStreamReader)
     {
         if (initLoadingWithCustomStreamReader == null)

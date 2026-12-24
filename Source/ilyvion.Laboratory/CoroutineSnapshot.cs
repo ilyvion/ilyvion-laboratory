@@ -9,20 +9,24 @@ namespace ilyvion.Laboratory.Coroutines;
 public sealed class CoroutineSnapshot
 {
     /// <inheritdoc cref="CoroutineHandle.DebugHandle"/>
+    [SinceVersion(0, 34, 0)]
     public string DebugHandle { get; }
 
     /// <summary>
     /// Whether the coroutine has run up to its first yield.
     /// </summary>
+    [SinceVersion(0, 34, 0)]
     public bool IsStarted { get; }
 
     /// <inheritdoc cref="CoroutineHandle.IsPaused"/>
+    [SinceVersion(0, 34, 0)]
     public bool IsPaused { get; }
 
     /// <summary>
     /// The type of the resume condition that the coroutine waits for, or <see langword="null"/> if
     /// it hasn't started or is running.
     /// </summary>
+    [SinceVersion(0, 34, 0)]
     public Type? ResumeConditionType { get; }
 
     /// <summary>
@@ -30,6 +34,7 @@ public sealed class CoroutineSnapshot
     /// <see cref="ResumeWhenOtherCoroutineIsCompleted"/> or
     /// <see cref="ResumeWhenOtherCoroutineSucceeds"/>, or <see langword="null"/> if it doesn't.
     /// </summary>
+    [SinceVersion(0, 34, 0)]
     public string? AwaitedDebugHandle { get; }
 
     /// <summary>
@@ -37,6 +42,7 @@ public sealed class CoroutineSnapshot
     /// coroutine waits for, or of the method it is written in if it is a lambda.
     /// <see langword="null"/> if the coroutine doesn't wait for a <see cref="ResumeWhenTrue"/>.
     /// </summary>
+    [SinceVersion(0, 34, 0)]
     public string? PredicateName { get; }
 
     internal CoroutineSnapshot(CoroutineHandle handle)

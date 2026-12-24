@@ -1,7 +1,9 @@
 namespace ilyvion.Laboratory;
 
+[SinceVersion(0, 5, 0)]
 public static class IlyvionArray
 {
+    [SinceVersion(0, 5, 0)]
     public static void SortBy<T, TSortBy>(this T[] list, Func<T, TSortBy> selector)
         where TSortBy : IComparable<TSortBy>
     {
@@ -13,6 +15,7 @@ public static class IlyvionArray
         }
     }
 
+    [SinceVersion(0, 5, 0)]
     public static void SortBy<T, TSortBy>(
         this T[] list,
         int index,

@@ -23,6 +23,6 @@ Building `ilyvion.Laboratory.csproj` compares its public API with the last relea
 
 ## Mark new public API with `[SinceVersion]`
 
-Every new public type and every new public member must have a `[SinceVersion(major, minor, build)]` attribute giving the version that adds it. Members of a type that is itself new are covered by the attribute on the type.
+Every `public` or `protected` type and member must have its own `[SinceVersion(major, minor, build)]` attribute giving the version that adds it, including enum members and the members of a type that is itself new. The build fails with `LAB0003` on one without it (`MissingSinceVersionAnalyzer` in `../rimworld-utils/LaboratoryVersionAnalyzer`); the version itself isn't checked. Use `[method: SinceVersion(...)]` on a type for its primary constructor, and `[property: SinceVersion(...)]` on a record's parameters. Overrides don't need it.
 
 The version is always the released version with its second number raised by one and the third set to 0: when the released version is 0.32.x, use `[SinceVersion(0, 33, 0)]`. The released version is `<VersionPrefix>` in `Directory.Build.props`.

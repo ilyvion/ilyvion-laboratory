@@ -3,8 +3,10 @@
 
 namespace ilyvion.Laboratory.Extensions;
 
+[SinceVersion(0, 3, 0)]
 public static class RectExtensions
 {
+    [SinceVersion(0, 3, 0)]
     public static Rect CenteredIn(this Rect inner, Rect outer, float x = 0f, float y = 0f)
     {
         inner = inner.CenteredOnXIn(outer).CenteredOnYIn(outer);
@@ -13,6 +15,7 @@ public static class RectExtensions
         return inner;
     }
 
+    [SinceVersion(0, 3, 0)]
     public static Rect RoundToInt(this Rect rect) =>
         new(
             Mathf.RoundToInt(rect.xMin),
@@ -21,6 +24,7 @@ public static class RectExtensions
             Mathf.RoundToInt(rect.height)
         );
 
+    [SinceVersion(0, 3, 0)]
     public static Rect TrimLeft(this Rect rect, float amount)
     {
         rect = new(rect);
@@ -28,6 +32,7 @@ public static class RectExtensions
         return rect;
     }
 
+    [SinceVersion(0, 3, 0)]
     public static Rect TrimRight(this Rect rect, float amount)
     {
         rect = new(rect);

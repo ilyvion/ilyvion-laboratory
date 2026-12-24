@@ -21,6 +21,7 @@ public static class TranspilerUtility
     /// The last instruction is not <c>ret</c>, or no instruction before it matches
     /// <paramref name="matchInstruction"/>.
     /// </exception>
+    [SinceVersion(0, 27, 0)]
     public static IEnumerable<CodeInstruction> InjectCallBeforeReturn(
         IEnumerable<CodeInstruction> instructions,
         MethodInfo methodToCall,
@@ -70,6 +71,7 @@ public static class TranspilerUtility
     /// <param name="logError">Where to log the mismatch, e.g. the mod's <c>LogError</c>.</param>
     /// <param name="transpile">The transpiler body.</param>
     /// <param name="generator">The transpiler's <see cref="ILGenerator"/>, if it needs one.</param>
+    [SinceVersion(0, 27, 0)]
     public static IEnumerable<CodeInstruction> PatchOrOriginal(
         IEnumerable<CodeInstruction> instructions,
         string target,
@@ -107,6 +109,7 @@ public static class TranspilerUtility
     /// iterator method or does not store <c>this</c> in its iterator.
     /// </returns>
     /// <exception cref="ArgumentException"><paramref name="iteratorMethod"/> is static.</exception>
+    [SinceVersion(0, 27, 0)]
     public static FieldInfo? IteratorThisField(MethodBase iteratorMethod)
     {
         ArgumentNullException.ThrowIfNull(iteratorMethod);
@@ -166,6 +169,7 @@ public static class TranspilerUtility
     /// and its target, pushing the jump past that range. Call this on the incoming instructions
     /// before matching/inserting so branch distances become irrelevant.
     /// </summary>
+    [SinceVersion(0, 27, 0)]
     public static IEnumerable<CodeInstruction> WidenShortBranches(
         IEnumerable<CodeInstruction> instructions
     )
