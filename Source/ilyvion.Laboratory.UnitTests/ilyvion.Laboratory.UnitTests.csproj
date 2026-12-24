@@ -1,10 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <!--
-        Dev-only tests of code that needs neither RimWorld nor Unity, run by run.sh, also
-        in CI (.github/build_hooks/post_build_mod_hook): with 'dotnet test' for RimWorld 1.7, and on
-        Mono for earlier versions, which run on Unity's fork of it. The game's reference assemblies
-        can't be used at run time, so a test that needs a game type goes in
-        ilyvion.Laboratory.Tests.
+        Dev-only tests of code that needs neither RimWorld nor Unity, run by
+        scripts/run_unit_tests.sh, also in CI: with 'dotnet test' for RimWorld 1.7, and on Mono for
+        earlier versions, which run on Unity's fork of it. The game's reference assemblies can't be
+        used at run time, so a test that needs a game type goes in ilyvion.Laboratory.Tests.
 
         ilyvion.Laboratory.sln deliberately omits a Release|Any CPU.Build.0 line for this project's
         GUID, so a Release build of the solution skips it.
