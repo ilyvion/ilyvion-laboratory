@@ -20,6 +20,28 @@ internal sealed class MarkdownLiteTests
     public static void ConvertsUnderscoreItalic() =>
         Expect.AreEqual("<i>italic</i>", MarkdownLite.ToRichText("_italic_"));
 
+    // Regression guard: underscores inside a word used to be taken for italics.
+    [Test]
+    public static void UnderscoresInsideAWordAreNotReformattedAsItalic() =>
+        Expect.AreEqual(
+            "Renamed some_def_name to _other_def.",
+            MarkdownLite.ToRichText("Renamed some_def_name to _other_def.")
+        );
+
+    [Test]
+    public static void UnderscoreItalicKeepsUnderscoresInsideItsWords() =>
+        Expect.AreEqual(
+            "<i>some_def_name is gone</i>",
+            MarkdownLite.ToRichText("_some_def_name is gone_")
+        );
+
+    [Test]
+    public static void ConvertsUnderscoreItalicNextToPunctuationAndOtherFormatting() =>
+        Expect.AreEqual(
+            "(<i>one</i>), <b>two</b><i>three</i>.",
+            MarkdownLite.ToRichText("(_one_), **two**_three_.")
+        );
+
     [Test]
     public static void ConvertsInlineCodeToColoredText() =>
         Expect.AreEqual("<color=#8caaee>code</color>", MarkdownLite.ToRichText("`code`"));

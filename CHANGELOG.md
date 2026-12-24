@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - FormatCount shortens large negative numbers like it does positive ones, such as -1.5 k for -1500.
 - The check for whether a mod is new enough for the mods that depend on it works for pre-releases too, such as 1.2.0-beta.1, which counts as 1.2.0. These were skipped, with a warning in the log.
 - The list of update notifications on the main menu can be scrolled to show every unread update. Only the newest six were shown before.
+- Update notifications show names with underscores in them, such as some_def_name, as written. Parts of them were shown in italics before, without the underscores.
 
 ## [0.32.0] - 2026-12-22
 

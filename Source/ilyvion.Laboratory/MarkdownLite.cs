@@ -82,7 +82,12 @@ internal static class MarkdownLite
     );
     private static readonly Regex CodePattern = new("`([^`]+)`", RegexOptions.Compiled);
     private static readonly Regex BoldPattern = new(@"\*\*(.+?)\*\*", RegexOptions.Compiled);
-    private static readonly Regex ItalicPattern = new(@"\*(.+?)\*|_(.+?)_", RegexOptions.Compiled);
+
+    // Underscores inside a word, such as a def name, are part of the word.
+    private static readonly Regex ItalicPattern = new(
+        @"\*(.+?)\*|(?<!\w)_(.+?)_(?!\w)",
+        RegexOptions.Compiled
+    );
 
     // The label's second branch allows one level of nested "[...]" (e.g. a "[JGH]" tag prefix
     // before the link text) to appear literally inside the label without prematurely closing it;
