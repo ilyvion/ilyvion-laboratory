@@ -291,6 +291,10 @@ public class CachedValue<T>
 /// running if the coroutine that requested it is cancelled, but cancelling the handle itself cancels
 /// the update for everyone. <see cref="Coroutines.CoroutineHandle.IsCancelled"/> tells whether that
 /// happened.
+/// <para>
+/// Updates make no progress while the game is paused, unless <see cref="UpdateWhileGamePaused"/> is
+/// set.
+/// </para>
 /// </remarks>
 public class MultiTickCachedValue<T>(
     T initial,
@@ -308,6 +312,14 @@ public class MultiTickCachedValue<T>(
 
     // The game _lastUpdateTick and _updaterCoroutineHandle belong to.
     private int _gameId;
+
+    /// <summary>
+    /// Whether updates also make progress while the game is paused, for a value shown in a window.
+    /// Only affects updates started after it is set. A value doesn't get older while the game is
+    /// paused, so one that is still fresh isn't updated until the game continues, unless forced.
+    /// </summary>
+    [SinceVersion(0, 33, 0)]
+    public bool UpdateWhileGamePaused { get; set; }
 
     [Obsolete(
         "This overload will be made private in a future version. Use the parameterless "
@@ -343,7 +355,8 @@ public class MultiTickCachedValue<T>(
                     () => _lastUpdateTick = CacheClock.CurrentTick(),
                     debugHandle: $"{nameof(MultiTickCachedValue<>)}.{nameof(UpdateValueCoroutine)}",
                     // UpdateValueCoroutine logs the first of a run of failures itself.
-                    suppressFailureWarnings: true
+                    suppressFailureWarnings: true,
+                    runWhileGamePaused: UpdateWhileGamePaused
                 );
             }
         }

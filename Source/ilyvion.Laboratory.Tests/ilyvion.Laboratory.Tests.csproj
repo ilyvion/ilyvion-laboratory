@@ -44,6 +44,7 @@
         </ProjectReference>
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.packageIdLowerCase" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.appendPackageIdSteamPostfix" />
+        <Publicize Include="Assembly-CSharp:Verse.TickManager.curTimeSpeed" />
     </ItemGroup>
     <ItemGroup Condition="'$(RimWorldVersion)' != '1.6' And '$(RimWorldVersion)' != '1.7'">
         <Compile Remove="**/*.cs" />

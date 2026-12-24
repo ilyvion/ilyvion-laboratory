@@ -20,6 +20,10 @@ namespace ilyvion.Laboratory.Coroutines;
 /// <see langword="finally"/> blocks of suspended ones, including paused ones. Coroutines started after that, while the game
 /// is being left, never run, and their handles are already cancelled when they are returned.
 /// </para>
+/// <para>
+/// Coroutines make no progress while the game is paused, unless they are started with
+/// <see cref="StartCoroutine(IEnumerable{IResumeCondition}, bool, Action, Action{Exception}, string)"/>.
+/// </para>
 /// </remarks>
 #pragma warning disable CS9113 // Parameter is unread.
 public class MultiTickCoroutineManager(Game _) : GameComponent
@@ -34,7 +38,42 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     {
         // Consumers check for failures through the handle or failed callback of each coroutine.
         List<Exception>? exceptions = null;
-        RunSingleTick(_coroutines, ref exceptions);
+        RunSingleTick(_coroutines, isGamePaused: false, ref exceptions);
+    }
+
+    // The real time between steps while the game is paused, matching ticks at normal speed.
+    internal const float PausedStepInterval = 1f / GenTicks.TicksPerRealSecond;
+
+    // Real time that has passed since the last step taken while the game is paused.
+    private float _pausedTime;
+
+    public override void GameComponentUpdate() =>
+        Update(Find.TickManager is { Paused: true }, Time.unscaledDeltaTime);
+
+    /// <summary>
+    /// Runs the coroutines that also run while the game is paused, if it is and it is time to.
+    /// </summary>
+    /// <param name="isGamePaused">Whether the game is paused.</param>
+    /// <param name="elapsedTime">The real time since the last call, in seconds.</param>
+    internal void Update(bool isGamePaused, float elapsedTime)
+    {
+        if (!isGamePaused || !_coroutines.Exists(handle => handle.RunsWhileGamePaused))
+        {
+            _pausedTime = 0f;
+            return;
+        }
+
+        // Carrying over some time keeps uneven frame times from lowering the rate, and the limit
+        // keeps a long frame from being followed by a burst of steps.
+        _pausedTime = Mathf.Min(_pausedTime + elapsedTime, 2f * PausedStepInterval);
+        if (_pausedTime < PausedStepInterval)
+        {
+            return;
+        }
+        _pausedTime -= PausedStepInterval;
+
+        List<Exception>? exceptions = null;
+        RunSingleTick(_coroutines, isGamePaused: true, ref exceptions);
     }
 
     /// <summary>
@@ -78,6 +117,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
 
     private static void RunSingleTick(
         List<CoroutineHandle> coroutines,
+        bool isGamePaused,
         ref List<Exception>? exceptions
     )
     {
@@ -104,6 +144,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                 coroutines,
                 0,
                 coroutineCount,
+                isGamePaused,
                 finishedCoroutines,
                 ref anyFinished,
                 ref exceptions
@@ -141,6 +182,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                     coroutines,
                     coroutineCount,
                     coroutines.Count,
+                    isGamePaused,
                     additionallyFinishedCoroutinesSpan,
                     ref anyFinished,
                     ref exceptions
@@ -195,6 +237,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
             List<CoroutineHandle> coroutines,
             int start,
             int end,
+            bool isGamePaused,
             Span<bool> finishedCoroutines,
             ref bool anyFinished,
             ref List<Exception>? exceptions
@@ -208,7 +251,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                     $"Checking if we should run coroutine {coroutine.DebugHandle}...",
                     "Coroutines"
                 );
-                if (coroutine.ShouldRun(out var resumeConditionException))
+                if (coroutine.ShouldRun(isGamePaused, out var resumeConditionException))
                 {
                     Logger.LogDebug("...YES! Resuming!", "Coroutines");
                     // Resuming can run other coroutines (nested immediate completion).
@@ -241,6 +284,15 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
         }
     }
 
+    /// <summary>
+    /// Starts a coroutine that is resumed on game ticks, and so makes no progress while the game is
+    /// paused.
+    /// </summary>
+    /// <remarks>
+    /// A coroutine started by one that also runs while the game is paused does so too. For work
+    /// that a window waits for, which players often open while the game is paused, use
+    /// <see cref="StartCoroutine(IEnumerable{IResumeCondition}, bool, Action, Action{Exception}, string)"/>.
+    /// </remarks>
     public static CoroutineHandle StartCoroutine(
         IEnumerable<IResumeCondition> coroutine,
         Action? coroutineFinishedCallback = null,
@@ -256,16 +308,50 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
         );
 
     /// <summary>
+    /// Starts a coroutine that, if <paramref name="runWhileGamePaused"/> is
+    /// <see langword="true"/>, also makes progress while the game is paused.
+    /// </summary>
+    /// <remarks>
+    /// While the game is paused, such a coroutine is resumed at most once per frame and about 60
+    /// times a second, and each of these times counts as a tick for <see cref="ResumeAfterTicks"/>,
+    /// although <see cref="TickManager.TicksGame"/> stays the same. The coroutines it starts also
+    /// run while the game is paused, but one it waits for that was started elsewhere does so only
+    /// if it was started that way itself.
+    /// <para>
+    /// Use this for work that only reads the game's state, such as counting things for a window.
+    /// Players don't expect anything in the game to change while it is paused.
+    /// </para>
+    /// </remarks>
+    [SinceVersion(0, 33, 0)]
+    public static CoroutineHandle StartCoroutine(
+        IEnumerable<IResumeCondition> coroutine,
+        bool runWhileGamePaused,
+        Action? coroutineFinishedCallback = null,
+        Action<Exception>? coroutineFailedCallback = null,
+        string? debugHandle = null
+    ) =>
+        StartCoroutine(
+            coroutine,
+            currentlyRunningCoroutine,
+            coroutineFinishedCallback,
+            coroutineFailedCallback,
+            debugHandle,
+            runWhileGamePaused: runWhileGamePaused
+        );
+
+    /// <summary>
     /// Starts a coroutine that isn't cancelled along with the coroutine that started it. See
     /// <see cref="CoroutineHandle.SuppressFailureWarnings"/> for
-    /// <paramref name="suppressFailureWarnings"/>.
+    /// <paramref name="suppressFailureWarnings"/> and
+    /// <see cref="CoroutineHandle.RunsWhileGamePaused"/> for <paramref name="runWhileGamePaused"/>.
     /// </summary>
     internal static CoroutineHandle StartCoroutineWithoutParent(
         IEnumerable<IResumeCondition> coroutine,
         Action? coroutineFinishedCallback = null,
         Action<Exception>? coroutineFailedCallback = null,
         string? debugHandle = null,
-        bool suppressFailureWarnings = false
+        bool suppressFailureWarnings = false,
+        bool runWhileGamePaused = false
     ) =>
         StartCoroutine(
             coroutine,
@@ -273,7 +359,8 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
             coroutineFinishedCallback,
             coroutineFailedCallback,
             debugHandle,
-            suppressFailureWarnings
+            suppressFailureWarnings,
+            runWhileGamePaused
         );
 
     private static CoroutineHandle StartCoroutine(
@@ -282,7 +369,8 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
         Action? coroutineFinishedCallback,
         Action<Exception>? coroutineFailedCallback,
         string? debugHandle,
-        bool suppressFailureWarnings = false
+        bool suppressFailureWarnings = false,
+        bool runWhileGamePaused = false
     )
     {
         ArgumentNullException.ThrowIfNull(coroutine);
@@ -296,7 +384,8 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
             debugHandle,
             coroutineFinishedCallback,
             coroutineFailedCallback,
-            suppressFailureWarnings
+            suppressFailureWarnings,
+            runWhileGamePaused
         );
         // If this coroutine is being started while another coroutine is being resumed, add it to
         // whichever list is currently being processed (the immediate-completion list, if that's
@@ -431,7 +520,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
                 break;
             }
 
-            RunSingleTick(immediateCompletionList, ref exceptions);
+            RunSingleTick(immediateCompletionList, isGamePaused: false, ref exceptions);
             BorrowAwaitedCoroutines(immediateCompletionList);
 
             if (
@@ -585,6 +674,13 @@ public class CoroutineHandle
     /// </summary>
     internal bool SuppressFailureWarnings { get; }
 
+    /// <summary>
+    /// Whether the coroutine also makes progress while the game is paused. Coroutines it starts
+    /// inherit this. Unrelated to <see cref="IsPaused"/>.
+    /// </summary>
+    [SinceVersion(0, 33, 0)]
+    public bool RunsWhileGamePaused { get; }
+
     public bool HasException => Exception != null;
     public Exception? Exception { get; private set; }
 
@@ -594,7 +690,8 @@ public class CoroutineHandle
         string debugHandle,
         Action? coroutineFinishedCallback,
         Action<Exception>? coroutineFailedCallback,
-        bool suppressFailureWarnings = false
+        bool suppressFailureWarnings = false,
+        bool runWhileGamePaused = false
     )
     {
         _coroutine = coroutine;
@@ -605,17 +702,19 @@ public class CoroutineHandle
         _coroutineFailedCallback = coroutineFailedCallback;
         SuppressFailureWarnings =
             suppressFailureWarnings || parent?.SuppressFailureWarnings == true;
+        RunsWhileGamePaused = runWhileGamePaused || parent?.RunsWhileGamePaused == true;
     }
 
     /// <summary>
     /// Whether to run the coroutine.
     /// </summary>
+    /// <param name="isGamePaused">Whether the coroutines are being run while the game is paused.</param>
     /// <param name="resumeConditionException">
     /// The exception thrown by the coroutine's resume condition. When this is set,
     /// <see cref="FailResumeCondition"/> must be called instead of <see cref="Resume"/>.
     /// </param>
     /// <returns>true if it should run, or if its resume condition threw an exception</returns>
-    internal bool ShouldRun(out Exception? resumeConditionException)
+    internal bool ShouldRun(bool isGamePaused, out Exception? resumeConditionException)
     {
         resumeConditionException = null;
         // An immediate run started by the coroutine or its callbacks can get here while they are
@@ -625,7 +724,7 @@ public class CoroutineHandle
             return false;
         }
         // Resume conditions can count down when they are checked, so this has to come before that.
-        if (IsPaused)
+        if (IsPaused || (isGamePaused && !RunsWhileGamePaused))
         {
             return false;
         }
