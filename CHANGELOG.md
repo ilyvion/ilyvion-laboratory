@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CachedValues has Remove and Clear, so entries that are no longer needed can be dropped rather than kept until the game is closed, as well as Count and ContainsKey. GetOrAdd gets the value for a key, adding it with the given updater first if there is none.
 - Coroutines can make progress while the game is paused, such as work a window waits for. Pass true for the new runWhileGamePaused argument of StartCoroutine, or set UpdateWhileGamePaused on a MultiTickCachedValue. The coroutines they start do so too, and CoroutineHandle.RunsWhileGamePaused tells whether a coroutine does. Other coroutines still wait until the game is unpaused.
 - CodeMatcher has ExpectMatchStartForward, ExpectMatchEndForward, ExpectMatchStartBackwards and ExpectMatchEndBackwards, which find a sequence of instructions and throw a TranspilerMismatchException when there is none, so TranspilerUtility.PatchOrOriginal logs the mismatch and keeps the original instructions. Expect does the same check after any other CodeMatcher search.
+- CustomFontManager works on RimWorld 1.3 and 1.4 too, so mods can use custom fonts on every supported version.
 
 ### Fixed
 

@@ -30,11 +30,7 @@ internal sealed class IlyvionsLaboratoryMod : IlyvionMod
 #endif
 
         // Harmony.DEBUG = true;
-#if !v1_3 && !v1_4
-        new Harmony(Content.Name).PatchAllUncategorized(Assembly.GetExecutingAssembly());
-#else
         new Harmony(Content.Name).PatchAll(Assembly.GetExecutingAssembly());
-#endif
         // Harmony.DEBUG = false;
 
         // Inject reverse patch method pointers where they are needed
@@ -69,21 +65,19 @@ internal sealed class IlyvionsLaboratoryMod : IlyvionMod
     }
 }
 
-#if !v1_3 && !v1_4
+/// <summary>
+/// Applies the patches that depend on what other mods do in their constructors.
+/// </summary>
 [StaticConstructorOnStartup]
 internal static class LatePatching
 {
     static LatePatching()
     {
         // Harmony.DEBUG = true;
-        new Harmony(IlyvionsLaboratoryMod._mod.Content.Name).PatchCategory(
-            Assembly.GetExecutingAssembly(),
-            "Late"
-        );
+        CustomFontPatches.ApplyIfEnabled(new Harmony(IlyvionsLaboratoryMod._mod.Content.Name));
         // Harmony.DEBUG = false;
     }
 }
-#endif
 
 [StaticConstructorOnStartup]
 internal static class ResourceLoading
