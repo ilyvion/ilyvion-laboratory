@@ -135,6 +135,115 @@ internal sealed class UpdateNotificationsTests
         Expect.AreEqual("oldest", result[2].Key);
     }
 
+    /// <summary>
+    /// Runs <paramref name="action"/> with a changelog-mode def that reads a temporary file holding
+    /// <paramref name="changeLog"/>.
+    /// </summary>
+    private static void WithChangeLogDef(string changeLog, Action<UpdateDef, string> action)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"ilyvion-changelog-{Guid.NewGuid():N}.md");
+        File.WriteAllText(path, changeLog);
+        try
+        {
+            action(
+                new UpdateDef
+                {
+                    defName = $"Test{Guid.NewGuid():N}",
+                    mode = UpdateMode.ChangeLog,
+                    changeLogPath = path,
+                    modContentPack = LoadedModManager.RunningModsListForReading.First(m =>
+                        m.PackageId == "ilyvion.laboratory"
+                    ),
+                },
+                path
+            );
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static int TimesLogged(LogMessageType type, string text) =>
+        Log
+            .Messages.Where(message =>
+                message.type == type && message.text.Contains(text, StringComparison.Ordinal)
+            )
+            .Sum(message => message.repeats);
+
+    // An invalid date used to throw on every GUI event of the main menu, hiding every mod's updates.
+    [Test]
+    [WarningsAllowed("'2025-02-30' isn't a valid yyyy-MM-dd date")]
+    public static void AChangeLogSectionWithAnInvalidDateIsSkippedWithASingleWarning() =>
+        WithChangeLogDef(
+            "## [1.1.0] - 2025-02-30\n\n- Bad.\n\n## [1.0.0] - 2025-01-01\n\n- Good.\n",
+            (def, _) =>
+            {
+                var other = MakeEntry("other", new DateTime(2024, 1, 1));
+
+                for (var i = 0; i < 2; i++)
+                {
+                    var result = UpdateNotifications.ComputeAllUpdates(
+                        [def],
+                        [other],
+                        [],
+                        DateTime.MinValue
+                    );
+
+                    Expect.AreEqual(2, result.Count);
+                    Expect.AreEqual($"{def.defName}:1.0.0", result[0].Key);
+                    Expect.AreEqual("other", result[1].Key);
+                }
+
+                Expect.AreEqual(1, TimesLogged(LogMessageType.Warning, def.defName));
+            }
+        );
+
+    // An unreadable file used to throw on every GUI event of the main menu, hiding every mod's
+    // updates.
+    [Test]
+    [ErrorsAllowed("Could not get the updates of")]
+    public static void AnUnreadableChangeLogOnlyLosesItsOwnUpdatesWithASingleError() =>
+        WithChangeLogDef(
+            "## [1.0.0] - 2025-01-01\n\n- Good.\n",
+            (def, path) =>
+            {
+                var other = MakeEntry("other", new DateTime(2024, 1, 1));
+
+                using var exclusive = new FileStream(
+                    path,
+                    FileMode.Open,
+                    FileAccess.ReadWrite,
+                    FileShare.None
+                );
+                _ = Expect.Throws<IOException>(
+                    () => File.ReadAllText(path),
+                    "The file can't be read"
+                );
+
+                for (var i = 0; i < 2; i++)
+                {
+                    List<UpdateEntry>? result = null;
+                    try
+                    {
+                        result = UpdateNotifications.ComputeAllUpdates(
+                            [def],
+                            [other],
+                            [],
+                            DateTime.MinValue
+                        );
+                    }
+                    catch (IOException) { }
+
+                    Expect.IsNotNull(result, "The other updates are still returned");
+                    Expect.AreEqual(1, result!.Count);
+                    Expect.AreEqual("other", result[0].Key);
+                }
+
+                Expect.AreEqual(1, TimesLogged(LogMessageType.Error, def.defName));
+            }
+        );
+
     private static bool _drawingListing;
     private static bool _scrollToEnd;
     private static bool _listOverflows;

@@ -78,7 +78,7 @@ public static class UpdateNotifications
         DateTime cutoffDate
     )
     {
-        var entries = defs.SelectMany(def => def.ToUpdateEntries()).Concat(externalEntries);
+        var entries = defs.SelectMany(def => def.ToUpdateEntriesOrNone()).Concat(externalEntries);
 
         var result = entries
             .Where(entry => !markedAsSeen.Contains(entry.Key))

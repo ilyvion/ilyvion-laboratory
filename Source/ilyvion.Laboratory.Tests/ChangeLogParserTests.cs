@@ -60,6 +60,42 @@ internal sealed class ChangeLogParserTests
     }
 
     [Test]
+    public static void ParseSkipsOnlyTheSectionsWithADateThatDoesNotExist()
+    {
+        List<UpdateEntry>? entries = null;
+        try
+        {
+            entries = ChangeLogParser.Parse(
+                """
+                ## [1.2.0] - 2025-13-01
+
+                - No such month.
+
+                ## [1.1.0] - 2025-02-30
+
+                - No such day.
+
+                ## [1.0.0] - 2025-01-01
+
+                - Valid.
+                """,
+                "Test:",
+                "Test mod",
+                null,
+                null,
+                null,
+                false
+            );
+        }
+        catch (FormatException) { }
+
+        Expect.IsNotNull(entries, "Parsing succeeds");
+        Expect.AreEqual(1, entries!.Count);
+        Expect.AreEqual("Test:1.0.0", entries[0].Key);
+        Expect.AreEqual("- Valid.", entries[0].ContentList[0].text);
+    }
+
+    [Test]
     public static void ParseGroupsBulletsUnderTheirSubsectionHeader()
     {
         var entries = ChangeLogParser.Parse(

@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The check for whether a mod is new enough for the mods that depend on it works for pre-releases too, such as 1.2.0-beta.1, which counts as 1.2.0. These were skipped, with a warning in the log.
 - The list of update notifications on the main menu can be scrolled to show every unread update. Only the newest six were shown before.
 - Update notifications show names with underscores in them, such as some_def_name, as written. Parts of them were shown in italics before, without the underscores.
+- A mod's changelog that cannot be read, or that has a date that does not exist, such as 2025-02-30, no longer causes constant errors on the main menu or hides the update notifications of other mods. A version with such a date is left out, and the problem is logged once.
 
 ## [0.32.0] - 2026-12-22
 

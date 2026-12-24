@@ -32,6 +32,10 @@ internal static class ChangeLogParser
         RegexOptions.Compiled
     );
 
+    /// <summary>
+    /// Calls <paramref name="onInvalidDate"/> with the version and date of each section that is
+    /// skipped because its date doesn't exist, such as <c>2025-02-30</c>.
+    /// </summary>
     public static List<UpdateEntry> Parse(
         string changeLogText,
         string keyPrefix,
@@ -39,7 +43,8 @@ internal static class ChangeLogParser
         string? banner,
         string? linkUrl,
         List<UpdateLink>? links,
-        bool important
+        bool important,
+        Action<string, string>? onInvalidDate = null
     )
     {
         var entries = new List<UpdateEntry>();
@@ -71,11 +76,19 @@ internal static class ChangeLogParser
                 continue;
             }
 
-            var date = DateTime.ParseExact(
-                dateGroup.Value,
-                "yyyy-MM-dd",
-                CultureInfo.InvariantCulture
-            );
+            if (
+                !DateTime.TryParseExact(
+                    dateGroup.Value,
+                    "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out var date
+                )
+            )
+            {
+                onInvalidDate?.Invoke(version, dateGroup.Value);
+                continue;
+            }
 
             var contentList = ParseSection(lines, sectionStart, i);
             if (contentList.Count == 0)

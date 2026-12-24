@@ -28,6 +28,31 @@ public sealed record UpdateEntry(
 internal static class UpdateDefExtensions
 {
     /// <summary>
+    /// Like <see cref="ToUpdateEntries"/>, but returns no entries if that throws, such as when the
+    /// changelog file can't be read. Logs the exception once per def.
+    /// </summary>
+    public static List<UpdateEntry> ToUpdateEntriesOrNone(this UpdateDef def)
+    {
+        try
+        {
+            return [.. def.ToUpdateEntries()];
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - one mod's def must not hide every other mod's updates
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            if (!def.hasLoggedEntryProblems)
+            {
+                def.hasLoggedEntryProblems = true;
+                Logger.LogError(
+                    $"Could not get the updates of {def.defName} from {def.modContentPack?.Name}:\n{e}"
+                );
+            }
+            return [];
+        }
+    }
+
+    /// <summary>
     /// Converts a def to its <see cref="UpdateEntry"/> values. Yields exactly one entry in
     /// <see cref="UpdateMode.Regular"/> mode, or one entry per released version section of the
     /// def's changelog file in <see cref="UpdateMode.ChangeLog"/> mode (none if that file doesn't
@@ -51,17 +76,28 @@ internal static class UpdateDefExtensions
                 yield break;
             }
 
-            foreach (
-                var entry in ChangeLogParser.Parse(
-                    File.ReadAllText(path),
-                    $"{def.defName}:",
-                    def.modContentPack.Name,
-                    def.banner,
-                    def.linkUrl,
-                    def.links,
-                    def.important
-                )
-            )
+            var invalidDates = new List<string>();
+            var entries = ChangeLogParser.Parse(
+                File.ReadAllText(path),
+                $"{def.defName}:",
+                def.modContentPack.Name,
+                def.banner,
+                def.linkUrl,
+                def.links,
+                def.important,
+                (version, date) =>
+                    invalidDates.Add($"[{version}]: '{date}' isn't a valid yyyy-MM-dd date")
+            );
+            if (invalidDates.Count > 0 && !def.hasLoggedEntryProblems)
+            {
+                def.hasLoggedEntryProblems = true;
+                Logger.LogWarning(
+                    $"Skipped sections of the changelog of {def.defName} from "
+                        + $"{def.modContentPack.Name} ({path}):\n{string.Join("\n", invalidDates)}"
+                );
+            }
+
+            foreach (var entry in entries)
             {
                 yield return entry;
             }

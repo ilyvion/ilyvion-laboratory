@@ -56,6 +56,12 @@ public class UpdateDef : Def
     /// </summary>
     internal bool hasErrors;
 
+    /// <summary>
+    /// Whether the problems found while converting this def to <see cref="UpdateEntry"/> values
+    /// have been logged. The conversion is repeated each time the list of updates changes.
+    /// </summary>
+    internal bool hasLoggedEntryProblems;
+
     internal DateTime? ParsedDate { get; private set; }
 
     public override IEnumerable<string> ConfigErrors()
