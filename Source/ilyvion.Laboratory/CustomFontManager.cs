@@ -14,11 +14,12 @@ public class CustomFontManager
             {
                 return field;
             }
-            field = new CustomFontManager();
+            field = new CustomFontManager([]);
             return field;
         }
     }
 
+    private readonly HashSet<string> loggedUnregisteredKeys;
     private readonly Dictionary<string, (int size, string[] fonts)> customFontParams = [];
     private readonly Dictionary<string, Font> customFonts = [];
     private readonly Dictionary<string, float> customFontLineHeights = [];
@@ -27,6 +28,18 @@ public class CustomFontManager
     private readonly Dictionary<string, GUIStyle> customTextFieldStyles = [];
     private readonly Dictionary<string, GUIStyle> customTextAreaStyles = [];
     private readonly Dictionary<string, GUIStyle> customTextAreaReadOnlyStyles = [];
+
+    [Obsolete(
+        "Fonts used through any instance other than CustomFontManager.Instance have no effect. "
+            + "Use CustomFontManager.Instance instead."
+    )]
+    public CustomFontManager()
+        : this([]) { }
+
+    private CustomFontManager(HashSet<string> loggedUnregisteredKeys)
+    {
+        this.loggedUnregisteredKeys = loggedUnregisteredKeys;
+    }
 
     public string? CurrentFontKey { get; private set; }
 
@@ -279,6 +292,12 @@ public class CustomFontManager
         customFontParams[key] = (size, fonts);
     }
 
+    /// <summary>
+    /// Draws text in the font registered for <paramref name="key"/> until <see cref="ClearFont"/>
+    /// is called. A key without a registered font is logged as an error once, and leaves text in
+    /// the game's own font. Use <see cref="UI.GUIScope.CustomFont"/> to go back to the previous
+    /// font automatically.
+    /// </summary>
     public void UseFont(string key)
     {
         if (!featureEnabled)
@@ -287,8 +306,15 @@ public class CustomFontManager
             return;
         }
 
-        ClearFont();
-        CurrentFontKey = key;
+        // Consumers without nullable checks can pass null, which acts like ClearFont.
+        if (key != null && !customFontParams.ContainsKey(key) && loggedUnregisteredKeys.Add(key))
+        {
+            Logger.LogError(
+                $"No font is registered for key '{key}', so text is drawn in the game's own font. Make sure you call CustomFontManager.Instance.AddFont() with this key first."
+            );
+        }
+
+        SetCurrentFontKey(key);
     }
 
     public void ClearFont()
@@ -299,7 +325,16 @@ public class CustomFontManager
             return;
         }
 
-        CurrentFontKey = null;
+        SetCurrentFontKey(null);
+    }
+
+    /// <summary>
+    /// Makes <paramref name="key"/> the current key without any checks, and drops the values
+    /// cached for the previous one.
+    /// </summary>
+    internal void SetCurrentFontKey(string? key)
+    {
+        CurrentFontKey = key;
         CurrentFont = null;
         CurrentFontStyle = null;
         CurrentTextFieldStyle = null;

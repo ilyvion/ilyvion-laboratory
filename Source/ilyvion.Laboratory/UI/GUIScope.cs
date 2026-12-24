@@ -163,6 +163,28 @@ public static class GUIScope
         }
     }
 
+    private record struct CustomFontScope : IDisposable
+    {
+        private readonly string? _original;
+
+        public CustomFontScope(string key)
+        {
+            _original = CustomFontManager.Instance.CurrentFontKey;
+            CustomFontManager.Instance.UseFont(key);
+        }
+
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (!_disposed)
+            {
+                CustomFontManager.Instance.SetCurrentFontKey(_original);
+                _disposed = true;
+            }
+        }
+    }
+
     private readonly record struct MultiScope : IDisposable
     {
         private readonly FontSizeScope? _fontSizeScope;
@@ -236,6 +258,14 @@ public static class GUIScope
 
     [SinceVersion(0, 21, 0)]
     public static IDisposable FontStyle(FontStyle fontStyle) => new FontStyleScope(fontStyle);
+
+    /// <summary>
+    /// Draws text in the font registered for <paramref name="key"/> with
+    /// <see cref="CustomFontManager.AddFont"/>, and goes back to the font that was in use before,
+    /// custom or not, when disposed.
+    /// </summary>
+    [SinceVersion(0, 33, 0)]
+    public static IDisposable CustomFont(string key) => new CustomFontScope(key);
 
     public static IDisposable Multiple(
         int? fontSize = null,

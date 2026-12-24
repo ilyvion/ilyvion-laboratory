@@ -23,11 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mod settings have a button to hide updates from before today in the update notifications, which undoes 'Show all old updates', and one to go back to the default for whether update notifications are shown.
 - The mod's page in the in-game mod list now links to its GitHub repository, where you can find releases and report issues.
 - The settings of the mod Tabula Rasa have a note saying that its mod updates are shown in ilyvion's Laboratory's update notifications, and that turning those off hides them too.
+- GUIScope.CustomFont draws text in a CustomFontManager font until it is disposed, and then goes back to the font that was in use before, even after an exception or inside another such scope.
+- CustomFontManager logs an error, once per key, when a mod uses a font key that has no font registered.
 
 ### Changed
 
 - Showing the details of an update in the update notifications on the main menu takes less processing power, most noticeably for updates with long texts.
 - The warning about mods that need a newer version of another mod can be translated.
+- CustomFontManager's public constructor is obsolete, since only fonts used through CustomFontManager.Instance have an effect. Mods that call it keep working.
 
 ### Fixed
 
