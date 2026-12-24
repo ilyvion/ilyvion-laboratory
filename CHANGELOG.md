@@ -51,6 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On RimWorld 1.7, using both ilyvion's Laboratory and Tabula Rasa shows one combined update popup on the main menu, like on earlier versions. Both mods could show their own on top of each other before.
 - CustomStreamReaderScribeLoader.InitLoading and CustomStreamScribeSaver.InitSaving throw an InvalidOperationException when ilyvion's Laboratory is not active as a mod or has not been loaded yet. They only logged an error before, so the calling mod carried on with saving or loading that had never started.
 - The 'Note', 'Tip', 'Important', 'Warning' and 'Caution' labels in mod update notifications can now be translated.
+- When a mod's integration with the update notifications on the main menu fails, the updates of every other mod are still shown, and the error is logged once.
+- UpdateNotifications.RegisterUpdateSource works at any time, so the updates of a source registered after the main menu was first shown are no longer missing. Passing null throws an ArgumentNullException.
 
 ## [0.32.0] - 2026-12-22
 

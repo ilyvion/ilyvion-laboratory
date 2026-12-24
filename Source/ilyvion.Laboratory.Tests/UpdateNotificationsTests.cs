@@ -244,6 +244,125 @@ internal sealed class UpdateNotificationsTests
             }
         );
 
+    /// <summary>
+    /// Shows entries of any date, seen or not, and on dispose removes the sources registered since.
+    /// </summary>
+    private static StateRestorer IsolateUpdateSources()
+    {
+        var restorer = new StateRestorer();
+        restorer.OnDispose(UpdateNotifications.InvalidateAllUpdatesCache);
+        restorer.Set(
+            () => UpdateNotifications.MarkedAsSeen,
+            v => UpdateNotifications.MarkedAsSeen = v,
+            []
+        );
+        restorer.Set(
+            () => UpdateNotifications.CutoffDate,
+            v => UpdateNotifications.CutoffDate = v,
+            DateTime.MinValue
+        );
+        var sources = UpdateNotifications.ExternalSources;
+        var count = sources.Count;
+        restorer.OnDispose(() => sources.RemoveRange(count, sources.Count - count));
+        UpdateNotifications.InvalidateAllUpdatesCache();
+        return restorer;
+    }
+
+    private static List<UpdateEntry>? AllUpdatesOrNullIfItThrows()
+    {
+        try
+        {
+            return UpdateNotifications.AllUpdates;
+        }
+        catch (Exception e) when (e is InvalidOperationException or NullReferenceException)
+        {
+            return null;
+        }
+    }
+
+    private static IEnumerable<UpdateEntry> ThrowingSource() =>
+        throw new InvalidOperationException("Test exception");
+
+    private static IEnumerable<UpdateEntry> SourceThrowingWhileEnumerated()
+    {
+        yield return MakeEntry("partial", new DateTime(2024, 1, 1));
+        throw new InvalidOperationException("Test exception");
+    }
+
+    private static IEnumerable<UpdateEntry> NullSource() => null!;
+
+    private static IEnumerable<UpdateEntry> SourceWithNullEntry() => [null!];
+
+    private static void ExpectOnlyLosesItsOwnUpdates(Func<IEnumerable<UpdateEntry>> source)
+    {
+        using var restorer = IsolateUpdateSources();
+        var name = $"{nameof(UpdateNotificationsTests)}.{source.Method.Name}";
+        var timesLoggedBefore = TimesLogged(LogMessageType.Error, name);
+        UpdateNotifications.RegisterUpdateSource(source);
+        UpdateNotifications.RegisterUpdateSource(() =>
+            [MakeEntry("other", new DateTime(2024, 1, 1))]
+        );
+
+        for (var i = 0; i < 2; i++)
+        {
+            UpdateNotifications.InvalidateAllUpdatesCache();
+            var result = AllUpdatesOrNullIfItThrows();
+
+            Expect.IsNotNull(result, "The other updates are still returned");
+            Expect.IsTrue(result.Any(entry => entry.Key == "other"), "The other source is shown");
+            Expect.IsFalse(result.Any(entry => entry.Key == "partial"), "The source is left out");
+        }
+
+        Expect.AreEqual(1, TimesLogged(LogMessageType.Error, name) - timesLoggedBefore);
+    }
+
+    // A source that failed used to throw on every GUI event of the main menu, hiding every mod's
+    // updates.
+    [Test]
+    [ErrorsAllowed("Could not get the updates from")]
+    public static void ASourceThatThrowsOnlyLosesItsOwnUpdatesWithASingleError() =>
+        ExpectOnlyLosesItsOwnUpdates(ThrowingSource);
+
+    [Test]
+    [ErrorsAllowed("Could not get the updates from")]
+    public static void ASourceThatThrowsWhileEnumeratedOnlyLosesItsOwnUpdatesWithASingleError() =>
+        ExpectOnlyLosesItsOwnUpdates(SourceThrowingWhileEnumerated);
+
+    [Test]
+    [ErrorsAllowed("Could not get the updates from")]
+    public static void ASourceThatReturnsNullOnlyLosesItsOwnUpdatesWithASingleError() =>
+        ExpectOnlyLosesItsOwnUpdates(NullSource);
+
+    [Test]
+    [ErrorsAllowed("Could not get the updates from")]
+    public static void ASourceWithANullEntryOnlyLosesItsOwnUpdatesWithASingleError() =>
+        ExpectOnlyLosesItsOwnUpdates(SourceWithNullEntry);
+
+    // A source registered after the updates were first shown used to be ignored.
+    [Test]
+    public static void ASourceRegisteredAfterTheUpdatesWereReadIsIncluded()
+    {
+        using var restorer = IsolateUpdateSources();
+        Expect.IsFalse(UpdateNotifications.AllUpdates.Any(entry => entry.Key == "late"));
+
+        UpdateNotifications.RegisterUpdateSource(() =>
+            [MakeEntry("late", new DateTime(2024, 1, 1))]
+        );
+
+        Expect.IsTrue(UpdateNotifications.AllUpdates.Any(entry => entry.Key == "late"));
+    }
+
+    [Test]
+    public static void RegisteringANullSourceThrows()
+    {
+        using var restorer = IsolateUpdateSources();
+
+        _ = Expect.Throws<ArgumentNullException>(
+            () => UpdateNotifications.RegisterUpdateSource(null!),
+            "Null isn't registered"
+        );
+    }
+
     private static bool _drawingListing;
     private static bool _scrollToEnd;
     private static bool _listOverflows;

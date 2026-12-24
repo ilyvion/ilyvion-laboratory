@@ -50,19 +50,26 @@ public static class UpdateNotifications
     /// </summary>
     internal static Action? TurnOffModUpdates;
 
-    private static readonly List<Func<IEnumerable<UpdateEntry>>> ExternalSources = [];
+    internal static readonly List<UpdateSource> ExternalSources = [];
 
     /// <summary>
     /// Registers an additional source of update entries, e.g. an adapter that reads another mod's
-    /// own update-announcement defs. Called once by an integration at startup.
+    /// own update-announcement defs. Called once per source by an integration, at any time. If the
+    /// source throws, or returns null or a null entry, that is logged once and none of its entries
+    /// are shown.
     /// </summary>
-    public static void RegisterUpdateSource(Func<IEnumerable<UpdateEntry>> source) =>
-        ExternalSources.Add(source);
+    /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+    public static void RegisterUpdateSource(Func<IEnumerable<UpdateEntry>> source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ExternalSources.Add(new UpdateSource(source));
+        InvalidateAllUpdatesCache();
+    }
 
     public static List<UpdateEntry> AllUpdates =>
         AllUpdatesCached ??= ComputeAllUpdates(
             DefDatabase<UpdateDef>.AllDefsListForReading,
-            ExternalSources.SelectMany(source => source()),
+            ExternalSources.SelectMany(source => source.GetEntriesOrNone()),
             MarkedAsSeen,
             CutoffDate
         );
@@ -342,6 +349,48 @@ public static class UpdateNotifications
             Resources.UpdateMarkAsRead,
             LanguageData.UpdateNotifications.MarkAsRead
         );
+}
+
+/// <summary>
+/// A source registered with <see cref="UpdateNotifications.RegisterUpdateSource"/>.
+/// </summary>
+internal sealed class UpdateSource(Func<IEnumerable<UpdateEntry>> getEntries)
+{
+    private bool _hasLoggedProblem;
+
+    /// <summary>
+    /// Gets the source's entries, or none if it throws, or returns null or a null entry. Logs the
+    /// problem once.
+    /// </summary>
+    public List<UpdateEntry> GetEntriesOrNone()
+    {
+        try
+        {
+            var entries =
+                getEntries() ?? throw new InvalidOperationException("The source returned null.");
+            return
+            [
+                .. entries.Select(entry =>
+                    entry
+                    ?? throw new InvalidOperationException("The source returned a null entry.")
+                ),
+            ];
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - one mod's source must not hide every other mod's updates
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            if (!_hasLoggedProblem)
+            {
+                _hasLoggedProblem = true;
+                var method = getEntries.Method;
+                Logger.LogError(
+                    $"Could not get the updates from {method.DeclaringType?.FullName}.{method.Name}:\n{e}"
+                );
+            }
+            return [];
+        }
+    }
 }
 
 internal static class ListingStandardUpdateExtensions
