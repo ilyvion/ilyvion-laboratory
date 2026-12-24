@@ -19,16 +19,44 @@ internal enum AdmonitionKind
 }
 
 /// <summary>
+/// A clickable link in a <see cref="MarkdownText"/>: its label is the characters from
+/// <paramref name="Start"/> up to <paramref name="End"/> of <see cref="MarkdownText.RichText"/>,
+/// counting the characters of rich text tags too.
+/// </summary>
+internal readonly record struct MarkdownLink(int Start, int End, string Url)
+{
+    public MarkdownLink Shift(int offset) => new(Start + offset, End + offset, Url);
+}
+
+/// <summary>
+/// Text with rich text tags for inline formatting, and the links in it.
+/// </summary>
+internal readonly record struct MarkdownText(string RichText, IReadOnlyList<MarkdownLink> Links)
+{
+    /// <summary>
+    /// Makes the whole text italic, keeping the links on their labels.
+    /// </summary>
+    public MarkdownText Italicized()
+    {
+        const string open = "<i>";
+        return new($"{open}{RichText}</i>", [.. Links.Select(link => link.Shift(open.Length))]);
+    }
+}
+
+/// <summary>
 /// One paragraph-level chunk of <see cref="MarkdownLite.ToBlocks"/> output: either a run of plain
 /// text (<see cref="IsBlockquote"/> false, <see cref="Admonition"/> <see cref="AdmonitionKind.None"/>)
 /// or a single blockquote's body. Rendering the block-level presentation (backgrounds, side bars,
-/// icons) is left to the caller - <see cref="RichText"/> only carries inline formatting.
+/// icons) is left to the caller - <see cref="Text"/> only carries inline formatting and links.
 /// </summary>
 internal readonly record struct MarkdownBlock(
     bool IsBlockquote,
     AdmonitionKind Admonition,
-    string RichText
-);
+    MarkdownText Text
+)
+{
+    public string RichText => Text.RichText;
+}
 
 /// <summary>
 /// Converts a small Markdown subset - bold, italic, inline code, links, backslash escapes, naked
@@ -36,7 +64,7 @@ internal readonly record struct MarkdownBlock(
 /// values whose <see cref="MarkdownBlock.RichText"/> uses the rich text tags Unity's legacy IMGUI
 /// label renderer understands (<see href="https://docs.unity3d.com/Manual/UIE-supported-tags.html"/>),
 /// used to display <see cref="UpdateDef"/>/<see cref="ChangeLogParser"/> content via
-/// <c>Widgets.Label</c>.
+/// <c>Widgets.Label</c>. IMGUI has no tag for links, so they are returned next to the rich text.
 /// </summary>
 internal static class MarkdownLite
 {
@@ -56,15 +84,16 @@ internal static class MarkdownLite
     private static readonly Regex BoldPattern = new(@"\*\*(.+?)\*\*", RegexOptions.Compiled);
     private static readonly Regex ItalicPattern = new(@"\*(.+?)\*|_(.+?)_", RegexOptions.Compiled);
 
-    // The label alternation's second branch allows one level of nested "[...]" (e.g. a "[JGH]"
-    // tag prefix before the link text) to appear literally inside the label without prematurely
-    // closing it.
+    // The label's second branch allows one level of nested "[...]" (e.g. a "[JGH]" tag prefix
+    // before the link text) to appear literally inside the label without prematurely closing it;
+    // the URL's does the same for "(...)". Anything after the URL (a link title) is ignored.
     private static readonly Regex LinkPattern = new(
-        @"\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\([^)]+\)",
+        @"\[(?<label>(?:[^\[\]]|\[[^\[\]]*\])+)\]"
+            + @"\(\s*(?<url>(?:[^()\s]|\([^()\s]*\))+)(?:\s[^)]*)?\)",
         RegexOptions.Compiled
     );
     private static readonly Regex NakedUrlPattern = new(
-        @"https?://[^\s<>]+",
+        $@"https?://[^\s{EscapedLessThan}{EscapedGreaterThan}]+",
         RegexOptions.Compiled
     );
     private static readonly Regex BlockquoteLinePattern = new(
@@ -79,82 +108,175 @@ internal static class MarkdownLite
     // Backslash-escaped characters are swapped out for a private-use placeholder before any
     // markdown/tag processing runs, so e.g. "\*" can't be mistaken for bold/italic syntax, then
     // swapped back to the literal character (or its escaped lookalike, for '<'/'>') at the end.
-    private const char EscapedCharBase = '';
+    private const char EscapedCharBase = '\uE000';
 
-    // Each ApplyInlineFormatting pass swaps its output for a placeholder from this range too, so
-    // e.g. a "**" pair introduced by an earlier pass's substitution (or literal markup inside a
-    // code span) can't be picked up and reformatted by a later pass. Placeholders are expanded
-    // back to their real text before ApplyInlineFormatting returns.
-    private const char FormattedSpanBase = '';
+    // Each formatting pass in AppendLine swaps its output for a placeholder from this range too,
+    // so e.g. a "**" pair introduced by an earlier pass's substitution (or literal markup inside a
+    // code span) can't be picked up and reformatted by a later pass. AppendExpanded turns the
+    // placeholders back into their real text.
+    private const char FormattedSpanBase = '\uF000';
 
-    // Trailing punctuation (e.g. the '.' ending a sentence, or a ')' closing a parenthetical) is
-    // excluded from the link itself so it still reads naturally in surrounding prose.
-    private const string UrlTrailingPunctuation = ".,;:!?)]";
+    // Trailing punctuation (e.g. the '.' ending a sentence, or a ')' closing a parenthetical) and
+    // emphasis markers are excluded from the link itself so it still reads naturally in
+    // surrounding prose.
+    private const string UrlTrailingPunctuation = ".,;:!?)]*_";
 
-    private static string ReplaceNakedUrl(Match match)
+    // Content can hold placeholders of other spans. Url is null for anything but a link.
+    private readonly record struct FormattedSpan(
+        string Open,
+        string Content,
+        string Close,
+        string? Url = null
+    );
+
+    private static int NakedUrlLength(string url)
     {
-        var url = match.Value;
-        var trailingStart = url.Length;
-        while (trailingStart > 0 && UrlTrailingPunctuation.Contains(url[trailingStart - 1]))
+        var length = url.Length;
+        while (length > 0 && UrlTrailingPunctuation.Contains(url[length - 1]))
         {
-            trailingStart--;
+            // A ')' that closes a '(' in the URL is part of the URL.
+            if (
+                url[length - 1] == ')'
+                && url.Take(length).Count(c => c == '(') >= url.Take(length).Count(c => c == ')')
+            )
+            {
+                break;
+            }
+
+            length--;
         }
 
-        var trailing = url[trailingStart..];
-        url = url[..trailingStart];
-        return $"<color={CodeColorHex}>{url}</color>{trailing}";
+        return length;
     }
 
-    private static string ApplyInlineFormatting(string text)
+    /// <summary>
+    /// Whether <paramref name="url"/> is a web or Steam address, as opposed to e.g. a relative path
+    /// or a local file.
+    /// </summary>
+    private static bool IsOpenable(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && uri.Scheme is "http" or "https" or "steam";
+
+    private static char RestoreEscapedChar(char c, List<char> escapedChars) =>
+        c >= EscapedCharBase && c < EscapedCharBase + escapedChars.Count
+            ? escapedChars[c - EscapedCharBase]
+            : c;
+
+    private static void AppendExpanded(
+        string text,
+        List<FormattedSpan> spans,
+        List<char> escapedChars,
+        StringBuilder builder,
+        List<MarkdownLink> links
+    )
     {
-        var formattedSpans = new List<string>();
-
-        string Protect(string replacement)
-        {
-            formattedSpans.Add(replacement);
-            return ((char)(FormattedSpanBase + formattedSpans.Count - 1)).ToString();
-        }
-
-        text = CodePattern.Replace(
-            text,
-            m => Protect($"<color={CodeColorHex}>{m.Groups[1].Value}</color>")
-        );
-        text = BoldPattern.Replace(text, m => Protect($"<b>{m.Groups[1].Value}</b>"));
-        text = ItalicPattern.Replace(
-            text,
-            m => Protect($"<i>{(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value)}</i>")
-        );
-        text = LinkPattern.Replace(
-            text,
-            m => Protect($"<color={CodeColorHex}>{m.Groups[1].Value}</color>")
-        );
-        text = NakedUrlPattern.Replace(text, m => Protect(ReplaceNakedUrl(m)));
-
-        if (formattedSpans.Count == 0)
-        {
-            return text;
-        }
-
-        var builder = new StringBuilder(text.Length);
         foreach (var c in text)
         {
-            if (c < FormattedSpanBase || c >= FormattedSpanBase + formattedSpans.Count)
+            if (c < FormattedSpanBase || c >= FormattedSpanBase + spans.Count)
             {
-                _ = builder.Append(c);
+                _ = builder.Append(
+                    RestoreEscapedChar(c, escapedChars) switch
+                    {
+                        '<' => EscapedLessThan,
+                        '>' => EscapedGreaterThan,
+                        var original => original,
+                    }
+                );
                 continue;
             }
 
-            _ = builder.Append(formattedSpans[c - FormattedSpanBase]);
+            var span = spans[c - FormattedSpanBase];
+            _ = builder.Append(span.Open);
+            var start = builder.Length;
+            AppendExpanded(span.Content, spans, escapedChars, builder, links);
+            if (span.Url != null && IsOpenable(span.Url))
+            {
+                links.Add(new MarkdownLink(start, builder.Length, span.Url));
+            }
+            _ = builder.Append(span.Close);
         }
-
-        return builder.ToString();
     }
 
-    private static string RenderLine(string line, List<char> escapedChars)
+    private static void AppendLine(
+        string line,
+        List<char> escapedChars,
+        StringBuilder builder,
+        List<MarkdownLink> links
+    )
     {
+        var spans = new List<FormattedSpan>();
+
+        string Protect(string open, string content, string close, string? url = null)
+        {
+            spans.Add(new FormattedSpan(open, content, close, url));
+            return ((char)(FormattedSpanBase + spans.Count - 1)).ToString();
+        }
+
+        string ProtectColored(string content, string? url = null)
+        {
+            return Protect($"<color={CodeColorHex}>", content, "</color>", url);
+        }
+
+        string ProtectLink(string label, string url)
+        {
+            var realUrl = string.Concat(url.Select(c => RestoreEscapedChar(c, escapedChars)));
+            return ProtectColored(label, realUrl);
+        }
+
+        string ProtectEmphasis(string text)
+        {
+            text = BoldPattern.Replace(text, m => Protect("<b>", m.Groups[1].Value, "</b>"));
+            return ItalicPattern.Replace(
+                text,
+                m =>
+                    Protect(
+                        "<i>",
+                        m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value,
+                        "</i>"
+                    )
+            );
+        }
+
         line = line.Replace('<', EscapedLessThan).Replace('>', EscapedGreaterThan);
-        line = ApplyInlineFormatting(line);
-        return RestoreEscapedChars(line, escapedChars);
+        line = CodePattern.Replace(line, m => ProtectColored(m.Groups[1].Value));
+
+        // Links go before emphasis, so that '*' and '_' in a URL stay part of it.
+        line = LinkPattern.Replace(
+            line,
+            m => ProtectLink(ProtectEmphasis(m.Groups["label"].Value), m.Groups["url"].Value)
+        );
+        line = NakedUrlPattern.Replace(
+            line,
+            m =>
+            {
+                var length = NakedUrlLength(m.Value);
+                var url = m.Value[..length];
+                var trailing = m.Value[length..];
+                return $"{ProtectLink(url, url)}{trailing}";
+            }
+        );
+        line = ProtectEmphasis(line);
+
+        AppendExpanded(line, spans, escapedChars, builder, links);
+    }
+
+    private static MarkdownText RenderLines(IEnumerable<string> lines, List<char> escapedChars)
+    {
+        var builder = new StringBuilder();
+        var links = new List<MarkdownLink>();
+        var isFirst = true;
+        foreach (var line in lines)
+        {
+            if (!isFirst)
+            {
+                _ = builder.Append('\n');
+            }
+            isFirst = false;
+
+            AppendLine(line, escapedChars, builder, links);
+        }
+
+        return new MarkdownText(builder.ToString(), links);
     }
 
     private static MarkdownBlock RenderBlockquote(List<string> quoteLines, List<char> escapedChars)
@@ -174,10 +296,7 @@ internal static class MarkdownLite
             : AdmonitionKind.None;
 
         var bodyLines = admonitionMatch.Success ? quoteLines.Skip(1) : quoteLines;
-        var body = string.Join(
-            "\n",
-            bodyLines.Where(line => line.Length > 0).Select(line => RenderLine(line, escapedChars))
-        );
+        var body = RenderLines(bodyLines.Where(line => line.Length > 0), escapedChars);
 
         return new MarkdownBlock(true, admonition, body);
     }
@@ -206,11 +325,7 @@ internal static class MarkdownLite
             }
 
             blocks.Add(
-                new MarkdownBlock(
-                    false,
-                    AdmonitionKind.None,
-                    string.Join("\n", textLines.Select(line => RenderLine(line, escapedChars)))
-                )
+                new MarkdownBlock(false, AdmonitionKind.None, RenderLines(textLines, escapedChars))
             );
             textLines = [];
         }
@@ -246,45 +361,35 @@ internal static class MarkdownLite
     }
 
     /// <summary>
-    /// Converts <paramref name="text"/> to a single rich text string, for callers that render a
-    /// single-line label rather than a full <see cref="ToBlocks"/>-aware block layout. Any
-    /// blockquote content is folded in as italicized inline text since there's no block-level
-    /// decoration (side bar, icon) to draw here.
+    /// Converts <paramref name="text"/> to a single text, for callers that render a single-line
+    /// label rather than a full <see cref="ToBlocks"/>-aware block layout. Any blockquote content
+    /// is folded in as italicized inline text since there's no block-level decoration (side bar,
+    /// icon) to draw here.
     /// </summary>
-    public static string ToRichText(string text) =>
-        string.Join(
-            "\n",
-            ToBlocks(text)
-                .Select(block => block.IsBlockquote ? $"<i>{block.RichText}</i>" : block.RichText)
-        );
-
-    private static string RestoreEscapedChars(string text, List<char> escapedChars)
+    public static MarkdownText ToText(string text)
     {
-        if (escapedChars.Count == 0)
+        var builder = new StringBuilder();
+        var links = new List<MarkdownLink>();
+        var isFirst = true;
+        foreach (var block in ToBlocks(text))
         {
-            return text;
-        }
-
-        var builder = new StringBuilder(text.Length);
-        foreach (var c in text)
-        {
-            if (c < EscapedCharBase || c >= EscapedCharBase + escapedChars.Count)
+            if (!isFirst)
             {
-                _ = builder.Append(c);
-                continue;
+                _ = builder.Append('\n');
             }
+            isFirst = false;
 
-            var original = escapedChars[c - EscapedCharBase];
-            _ = builder.Append(
-                original switch
-                {
-                    '<' => EscapedLessThan,
-                    '>' => EscapedGreaterThan,
-                    _ => original,
-                }
-            );
+            var blockText = block.IsBlockquote ? block.Text.Italicized() : block.Text;
+            var offset = builder.Length;
+            links.AddRange(blockText.Links.Select(link => link.Shift(offset)));
+            _ = builder.Append(blockText.RichText);
         }
 
-        return builder.ToString();
+        return new MarkdownText(builder.ToString(), links);
     }
+
+    /// <summary>
+    /// The rich text of <see cref="ToText"/>, without its links.
+    /// </summary>
+    public static string ToRichText(string text) => ToText(text).RichText;
 }

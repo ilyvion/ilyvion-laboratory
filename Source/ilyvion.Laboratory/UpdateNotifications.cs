@@ -1,3 +1,5 @@
+using ilyvion.Laboratory.UI;
+
 namespace ilyvion.Laboratory;
 
 /// <summary>
@@ -367,6 +369,9 @@ internal static class ListingStandardUpdateExtensions
         ),
     };
 
+    // The same color as MarkdownLite.CodeColorHex.
+    private static readonly Color LinkColor = new Color32(0x8c, 0xaa, 0xee, 0xff);
+
     private const float BlockquoteBarWidth = 4f;
     private const float BlockquoteContentPadding = 8f;
     private const float BlockquoteIconSize = 16f;
@@ -384,21 +389,57 @@ internal static class ListingStandardUpdateExtensions
         {
             if (block.IsBlockquote)
             {
-                listing.Blockquote(block.Admonition, block.RichText);
+                listing.Blockquote(block.Admonition, block.Text);
             }
             else
             {
                 GUI.color = Color.white;
-                _ = listing.Label(block.RichText);
+                var height = Text.CalcHeight(block.RichText, listing.ColumnWidth);
+                LabelWithLinks(listing.GetRect(height), block.Text);
+                listing.Gap(listing.verticalSpacing);
             }
         }
         Text.Font = GameFont.Small;
     }
 
+    /// <summary>
+    /// Draws <paramref name="text"/> with its links underlined. Clicking a link opens its URL.
+    /// </summary>
+    private static void LabelWithLinks(Rect rect, MarkdownText text)
+    {
+        Widgets.Label(rect, text.RichText);
+
+        foreach (var link in text.Links)
+        {
+            var clicked = false;
+            foreach (
+                var linkRect in RichTextLayout.GetSpanRects(
+                    rect,
+                    text.RichText,
+                    link.Start,
+                    link.End
+                )
+            )
+            {
+                using (GUIScope.Color(LinkColor))
+                {
+                    Widgets.DrawLineHorizontal(linkRect.x, linkRect.yMax - 2f, linkRect.width);
+                }
+                TooltipHandler.TipRegion(linkRect, link.Url);
+                clicked |= Widgets.ButtonInvisible(linkRect);
+            }
+
+            if (clicked)
+            {
+                Application.OpenURL(link.Url);
+            }
+        }
+    }
+
     private static void Blockquote(
         this Listing_Standard listing,
         AdmonitionKind kind,
-        string bodyRichText
+        MarkdownText body
     )
     {
         var (icon, label, color) = AdmonitionStyles[kind];
@@ -407,8 +448,8 @@ internal static class ListingStandardUpdateExtensions
         var contentWidth =
             listing.ColumnWidth - BlockquoteBarWidth - (BlockquoteContentPadding * 2);
         var headerHeight = hasHeader ? BlockquoteIconSize + BlockquoteContentPadding : 0f;
-        var bodyText = hasHeader ? bodyRichText : $"<i>{bodyRichText}</i>";
-        var bodyHeight = Text.CalcHeight(bodyText, contentWidth);
+        var bodyText = hasHeader ? body : body.Italicized();
+        var bodyHeight = Text.CalcHeight(bodyText.RichText, contentWidth);
         var totalHeight = headerHeight + bodyHeight + (BlockquoteContentPadding * 2);
 
         var outerRect = listing.GetRect(totalHeight).Rounded();
@@ -451,7 +492,7 @@ internal static class ListingStandardUpdateExtensions
             curY += headerHeight;
         }
 
-        Widgets.Label(new Rect(contentX, curY, contentWidth, bodyHeight), bodyText);
+        LabelWithLinks(new Rect(contentX, curY, contentWidth, bodyHeight), bodyText);
 
         listing.Gap(BlockquoteTrailingGap);
     }
@@ -463,12 +504,12 @@ internal static class ListingStandardUpdateExtensions
         GameFont font = GameFont.Medium
     )
     {
-        inputText = MarkdownLite.ToRichText(inputText);
+        var text = MarkdownLite.ToText(inputText);
 
         Text.Font = font;
         var anchor = Text.Anchor;
         Text.Anchor = TextAnchor.MiddleLeft;
-        var height = Text.CalcHeight(inputText, list.ColumnWidth - 3f - 6f) + 6f;
+        var height = Text.CalcHeight(text.RichText, list.ColumnWidth - 3f - 6f) + 6f;
         var rect = list.GetRect(height).Rounded();
         var backgroundColor = color;
         backgroundColor.r *= 0.25f;
@@ -481,7 +522,7 @@ internal static class ListingStandardUpdateExtensions
         GUI.DrawTexture(position, BaseContent.WhiteTex);
         GUI.color = color;
         rect.xMin += 6f;
-        Widgets.Label(rect, inputText);
+        LabelWithLinks(rect, text);
         GUI.color = Color.white;
         Text.Anchor = anchor;
         Text.Font = GameFont.Small;

@@ -84,6 +84,125 @@ internal sealed class MarkdownLiteTests
             MarkdownLite.ToRichText("(https://example.com)")
         );
 
+    // Regression guard: underscores in a URL used to be taken for italics, which garbled the URL.
+    [Test]
+    public static void UnderscoresInANakedUrlAreNotReformattedAsItalic() =>
+        Expect.AreEqual(
+            "<color=#8caaee>https://example.com/some_file_name</color>",
+            MarkdownLite.ToRichText("https://example.com/some_file_name")
+        );
+
+    // Regression guard: a link inside bold text used to be shown as its raw Markdown.
+    [Test]
+    public static void ConvertsALinkInsideBold() =>
+        Expect.AreEqual(
+            "<b>See <color=#8caaee>label</color></b>",
+            MarkdownLite.ToRichText("**See [label](https://example.com)**")
+        );
+
+    // Regression guard: formatting nested in other formatting used to turn into a private-use
+    // placeholder character.
+    [Test]
+    public static void ConvertsFormattingInsideALinkLabel() =>
+        Expect.AreEqual(
+            "<color=#8caaee><b>bold</b> <color=#8caaee>code</color></color>",
+            MarkdownLite.ToRichText("[**bold** `code`](https://example.com)")
+        );
+
+    [Test]
+    public static void ConvertsANakedUrlInsideBold() =>
+        Expect.AreEqual(
+            "<b><color=#8caaee>https://example.com</color></b>",
+            MarkdownLite.ToRichText("**https://example.com**")
+        );
+
+    [Test]
+    public static void NakedUrlKeepsBalancedParentheses() =>
+        Expect.AreEqual(
+            "(<color=#8caaee>https://example.com/a_(b)</color>)",
+            MarkdownLite.ToRichText("(https://example.com/a_(b))")
+        );
+
+    [Test]
+    public static void NakedUrlInAngleBracketsDoesNotIncludeTheClosingBracket() =>
+        Expect.AreEqual(
+            "‹<color=#8caaee>https://example.com</color>›",
+            MarkdownLite.ToRichText("<https://example.com>")
+        );
+
+    // Expects text to have exactly one link, with the given label (rich text tags included) and URL.
+    private static void ExpectLink(string label, string url, MarkdownText text)
+    {
+        Expect.AreEqual(1, text.Links.Count);
+        var link = text.Links[0];
+        Expect.AreEqual(label, text.RichText[link.Start..link.End]);
+        Expect.AreEqual(url, link.Url);
+    }
+
+    [Test]
+    public static void LabeledLinkKeepsItsUrl() =>
+        ExpectLink(
+            "label",
+            "https://example.com/some_file_name",
+            MarkdownLite.ToText("See the **bold** [label](https://example.com/some_file_name).")
+        );
+
+    [Test]
+    public static void LinkUrlKeepsParenthesesAndLeavesOutTheTitle() =>
+        ExpectLink(
+            "label",
+            "https://example.com/a_(b)",
+            MarkdownLite.ToText("[label](https://example.com/a_(b) \"Title\")")
+        );
+
+    [Test]
+    public static void NakedUrlLinksToItself() =>
+        ExpectLink(
+            "https://example.com",
+            "https://example.com",
+            MarkdownLite.ToText("See https://example.com.")
+        );
+
+    [Test]
+    public static void EscapedCharactersInAUrlAreRestored() =>
+        ExpectLink(
+            "https://example.com/a_b",
+            "https://example.com/a_b",
+            MarkdownLite.ToText(@"\*Escaped\* https://example.com/a\_b")
+        );
+
+    [Test]
+    public static void LinkNestedInFormattingCoversItsLabel() =>
+        ExpectLink(
+            "a <b>b</b>",
+            "https://example.com",
+            MarkdownLite.ToText("Before\n*See [a **b**](https://example.com)*")
+        );
+
+    [Test]
+    public static void LinkInABlockquoteCoversItsLabelAfterToTextJoinsTheBlocks() =>
+        ExpectLink(
+            "label",
+            "https://example.com",
+            MarkdownLite.ToText("Before\n> First\n> [label](https://example.com)\nAfter")
+        );
+
+    [Test]
+    public static void LinksInInlineCodeAreNotClickable() =>
+        Expect.AreEqual(0, MarkdownLite.ToText("`https://example.com`").Links.Count);
+
+    [Test]
+    public static void RelativeAndFileLinksAreStyledButNotClickable()
+    {
+        var text = MarkdownLite.ToText("[a](docs/a.md) [b](/etc/b) [c](file:///etc/c)");
+
+        Expect.AreEqual(0, text.Links.Count);
+        Expect.AreEqual(
+            "<color=#8caaee>a</color> <color=#8caaee>b</color> <color=#8caaee>c</color>",
+            text.RichText
+        );
+    }
+
     [Test]
     public static void ToBlocksSplitsAGitHubAdmonitionOutAsItsOwnBlockquoteBlock()
     {

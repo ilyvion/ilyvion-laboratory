@@ -276,12 +276,12 @@ public static class ScribeMissingUtility
         List<string> removed = [];
         foreach (var entry in list.ChildNodes.OfType<XmlElement>().ToList())
         {
-            if (!HasMissingDef<TDef>(entry, defLabel))
+            if (!HasMissingDef<TDef>(entry, defLabel) || entry[defLabel] is not { } defNode)
             {
                 continue;
             }
 
-            removed.Add(entry[defLabel].InnerText);
+            removed.Add(defNode.InnerText);
             _ = list.RemoveChild(entry);
         }
         if (removed.Count > 0)
