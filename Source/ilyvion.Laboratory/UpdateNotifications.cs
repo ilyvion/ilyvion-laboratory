@@ -12,10 +12,11 @@ namespace ilyvion.Laboratory;
 public static class UpdateNotifications
 {
     internal static UpdateEntry? _selectedUpdate;
+    private static readonly ScrollViewStatus _listScrollStatus = new();
     private static Vector2 _updateScrollPosition;
     private static float _updateViewRectHeight;
 
-    private static List<UpdateEntry>? AllUpdatesCached { get; set; }
+    internal static List<UpdateEntry>? AllUpdatesCached { get; set; }
 
     /// <summary>
     /// Whether the update-notifications popup should be shown at all. Set by the hosting mod's
@@ -132,15 +133,7 @@ public static class UpdateNotifications
         listing.GapLine();
         curY += 12;
 
-        var updateCount = Mathf.Min(6, AllUpdates.Count);
-
-        for (var i = 0; i < updateCount; i++)
-        {
-            var listRect = new Rect(0, curY, inRect.width, 64);
-            var hoverRect = new Rect(listRect);
-            DoUpdateSelection(listRect, AllUpdates[i], Mouse.IsOver(hoverRect));
-            curY += 68;
-        }
+        DoUpdateSelections(new Rect(0, curY, inRect.width, inRect.height - curY));
         listing.End();
 
         MainMenuDrawer.DoExpansionIcons();
@@ -186,6 +179,28 @@ public static class UpdateNotifications
     /// Forces <see cref="AllUpdates"/> to recompute on next access.
     /// </summary>
     internal static void InvalidateAllUpdatesCache() => AllUpdatesCached = null;
+
+    private static void DoUpdateSelections(Rect rect)
+    {
+        const float EntryHeight = 64f;
+        const float EntryGap = 4f;
+
+        using var scrollView = GUIScope.ScrollView(rect, _listScrollStatus);
+        for (var i = 0; i < AllUpdates.Count; i++)
+        {
+            var entryRect = new Rect(
+                0f,
+                i * (EntryHeight + EntryGap),
+                scrollView.ViewRect.width,
+                EntryHeight
+            );
+            if (!scrollView.CanCull(entryRect.height, entryRect.y))
+            {
+                DoUpdateSelection(entryRect, AllUpdates[i], Mouse.IsOver(entryRect));
+            }
+            scrollView.Height = entryRect.yMax;
+        }
+    }
 
     private static void DoUpdateSelection(Rect rect, UpdateEntry info, bool highlight = false)
     {

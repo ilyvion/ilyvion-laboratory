@@ -134,4 +134,146 @@ internal sealed class UpdateNotificationsTests
         Expect.AreEqual("middle", result[1].Key);
         Expect.AreEqual("oldest", result[2].Key);
     }
+
+    private static bool _drawingListing;
+    private static bool _scrollToEnd;
+    private static bool _listOverflows;
+    private static readonly HashSet<string> _drawnKeys = [];
+
+    private static void RecordDrawnEntry(UpdateEntry info)
+    {
+        if (_drawingListing)
+        {
+            _ = _drawnKeys.Add(info.Key);
+        }
+    }
+
+    private static void ScrollToEnd(Rect outRect, ref Vector2 scrollPosition, Rect viewRect)
+    {
+        if (!_drawingListing || viewRect.height <= outRect.height)
+        {
+            return;
+        }
+
+        _listOverflows = true;
+        if (_scrollToEnd)
+        {
+            scrollPosition.y = viewRect.height - outRect.height;
+        }
+    }
+
+    /// <summary>
+    /// Draws the popup in a window for a few frames with <paramref name="entryCount"/> entries,
+    /// whose keys are their indices, on a screen large enough to show it.
+    /// </summary>
+    private static IEnumerator DrawListing(int entryCount, bool scrollToEnd)
+    {
+        _drawnKeys.Clear();
+        _scrollToEnd = scrollToEnd;
+
+        using var restorer = new StateRestorer();
+        restorer.OnDispose(UpdateNotifications.InvalidateAllUpdatesCache);
+        restorer.Set(
+            () => UpdateNotifications.ShowModUpdates,
+            v => UpdateNotifications.ShowModUpdates = v,
+            true
+        );
+        restorer.Set(
+            () => UpdateNotifications._selectedUpdate,
+            v => UpdateNotifications._selectedUpdate = v,
+            null
+        );
+        UpdateNotifications.AllUpdatesCached =
+        [
+            .. Enumerable
+                .Range(0, entryCount)
+                .Select(i =>
+                    MakeEntry(
+                        i.ToString(CultureInfo.InvariantCulture),
+                        new DateTime(2024, 1, 31).AddDays(-i)
+                    )
+                ),
+        ];
+
+        var repaints = 0;
+        var window = new ListingWindow(() =>
+        {
+            var (screenWidth, screenHeight) = (Verse.UI.screenWidth, Verse.UI.screenHeight);
+            (Verse.UI.screenWidth, Verse.UI.screenHeight) = (1920, 1080);
+            _drawingListing = true;
+            // The scroll view uses the height of the previous draw, so only the last draw counts.
+            _listOverflows = false;
+            try
+            {
+                UpdateNotifications.DoUpdateListing();
+            }
+            finally
+            {
+                _drawingListing = false;
+                (Verse.UI.screenWidth, Verse.UI.screenHeight) = (screenWidth, screenHeight);
+            }
+            if (Event.current.type == EventType.Repaint)
+            {
+                repaints++;
+            }
+        });
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(typeof(UpdateNotifications), "DoUpdateSelection"),
+                prefix: new HarmonyMethod(
+                    typeof(UpdateNotificationsTests),
+                    nameof(RecordDrawnEntry)
+                )
+            )
+        )
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(typeof(Widgets), nameof(Widgets.BeginScrollView)),
+                prefix: new HarmonyMethod(typeof(UpdateNotificationsTests), nameof(ScrollToEnd))
+            )
+        )
+        {
+            Find.WindowStack.Add(window);
+            try
+            {
+                for (var frame = 0; frame < 300 && repaints < 3; frame++)
+                {
+                    yield return null;
+                }
+            }
+            finally
+            {
+                _ = Find.WindowStack.TryRemove(window, doCloseSound: false);
+            }
+        }
+
+        Expect.IsTrue(repaints >= 3, "The popup was drawn");
+    }
+
+    // The popup used to show only the newest six entries, with nothing hinting at the rest.
+    [Test]
+    public static IEnumerator EveryEntryCanBeReachedByScrolling()
+    {
+        yield return DrawListing(entryCount: 20, scrollToEnd: false);
+
+        Expect.IsTrue(_drawnKeys.Contains("0"), "The newest entry is shown first");
+
+        yield return DrawListing(entryCount: 20, scrollToEnd: true);
+
+        Expect.IsTrue(_drawnKeys.Contains("19"), "The oldest entry is shown at the end");
+    }
+
+    [Test]
+    public static IEnumerator EntriesThatFitAreShownWithoutScrolling()
+    {
+        yield return DrawListing(entryCount: 6, scrollToEnd: false);
+
+        Expect.AreEqual(6, _drawnKeys.Count, "Entries drawn");
+        Expect.IsFalse(_listOverflows, "The list needs scrolling");
+    }
+
+    private sealed class ListingWindow(Action draw) : Window
+    {
+        public override void DoWindowContents(Rect inRect) => draw();
+    }
 }
