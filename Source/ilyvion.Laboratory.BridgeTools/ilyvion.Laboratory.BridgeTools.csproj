@@ -24,6 +24,20 @@
             Include="UnityEngine.IMGUIModule:UnityEngine.Event.QueueEvent"
             Condition="'$(RimWorldVersion)' == '1.6'"
         />
+        <Publicize
+            Include="Assembly-CSharp:Verse.DefDatabase`1.Remove"
+            Condition="'$(RimWorldVersion)' == '1.6' Or '$(RimWorldVersion)' == '1.7'"
+        />
+        <Publicize Include="0ilyvion.Laboratory:ilyvion.Laboratory.UpdateNotifications.AllEntriesCached" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary._checkedThisLaunch" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary.Postfix" />
+        <ProjectReference
+            Include="..\ilyvion.LaboratoryMod\ilyvion.LaboratoryMod.csproj"
+            Condition="'$(RimWorldVersion)' == '1.6' Or '$(RimWorldVersion)' == '1.7'"
+        >
+            <Private>false</Private>
+        </ProjectReference>
         <!-- These versions have no install that GABS can launch, and no Event.QueueEvent. -->
         <Compile
             Remove="**/*.cs"
