@@ -127,6 +127,84 @@ public sealed class NumericField<T>
         listing.Gap(listing.verticalSpacing);
     }
 
+    /// <summary>
+    /// Draws the field at <paramref name="rect"/> and tells whether the player changed the value.
+    /// </summary>
+    /// <param name="rect">The rectangle to draw the field within.</param>
+    /// <param name="min">The minimum allowed value.</param>
+    /// <param name="max">The maximum allowed value.</param>
+    /// <returns>
+    /// Whether this call changed <see cref="Value"/>. Values assigned outside the field are not
+    /// reported.
+    /// </returns>
+    [SinceVersion(0, 35, 0)]
+    public bool DrawAndCheckChanged(Rect rect, float min = 0f, float max = 1E+09f)
+    {
+        var previousValue = _value;
+        Draw(rect, min, max);
+        return !EqualityComparer<T>.Default.Equals(previousValue, _value);
+    }
+
+    /// <summary>
+    /// Draws the field as the next row of <paramref name="listing"/> and tells whether the player
+    /// changed the value.
+    /// </summary>
+    /// <param name="listing">The listing to draw the field in.</param>
+    /// <param name="min">The minimum allowed value.</param>
+    /// <param name="max">The maximum allowed value.</param>
+    /// <returns><inheritdoc cref="DrawAndCheckChanged(Rect, float, float)" path="/returns"/></returns>
+    [SinceVersion(0, 35, 0)]
+    public bool DrawAndCheckChanged(Listing_Standard listing, float min = 0f, float max = 1E+09f)
+    {
+        var previousValue = _value;
+        Draw(listing, min, max);
+        return !EqualityComparer<T>.Default.Equals(previousValue, _value);
+    }
+
+    /// <summary>
+    /// Draws <paramref name="label"/> in the left half of <paramref name="rect"/> and the field in
+    /// the right half, and tells whether the player changed the value.
+    /// </summary>
+    /// <param name="rect">The rectangle to draw the label and field within.</param>
+    /// <param name="label">The label.</param>
+    /// <param name="min">The minimum allowed value.</param>
+    /// <param name="max">The maximum allowed value.</param>
+    /// <returns><inheritdoc cref="DrawAndCheckChanged(Rect, float, float)" path="/returns"/></returns>
+    [SinceVersion(0, 35, 0)]
+    public bool DrawLabeledAndCheckChanged(
+        Rect rect,
+        string label,
+        float min = 0f,
+        float max = 1E+09f
+    )
+    {
+        var previousValue = _value;
+        DrawLabeled(rect, label, min, max);
+        return !EqualityComparer<T>.Default.Equals(previousValue, _value);
+    }
+
+    /// <summary>
+    /// Draws the labeled field as the next row of <paramref name="listing"/> and tells whether the
+    /// player changed the value.
+    /// </summary>
+    /// <param name="listing">The listing to draw the label and field in.</param>
+    /// <param name="label">The label.</param>
+    /// <param name="min">The minimum allowed value.</param>
+    /// <param name="max">The maximum allowed value.</param>
+    /// <returns><inheritdoc cref="DrawAndCheckChanged(Rect, float, float)" path="/returns"/></returns>
+    [SinceVersion(0, 35, 0)]
+    public bool DrawLabeledAndCheckChanged(
+        Listing_Standard listing,
+        string label,
+        float min = 0f,
+        float max = 1E+09f
+    )
+    {
+        var previousValue = _value;
+        DrawLabeled(listing, label, min, max);
+        return !EqualityComparer<T>.Default.Equals(previousValue, _value);
+    }
+
     private void SyncBuffer()
     {
         if (!EqualityComparer<T>.Default.Equals(_value, _bufferValue))

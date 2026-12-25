@@ -114,4 +114,54 @@ internal sealed class IlyvionWidgetsTests
             Expect.AreEqual(end, dashes[0].End);
         }
     }
+
+    private static readonly List<Color> _labelColors = [];
+
+    private static bool RecordLabelColor()
+    {
+        _labelColors.Add(GUI.color);
+        return false;
+    }
+
+    private static bool PretendMouseIsOver(ref bool __result)
+    {
+        __result = true;
+        return false;
+    }
+
+    // The hover color makes a disabled button look clickable.
+    [Test]
+    public static IEnumerator ADisabledButtonWithoutBackgroundKeepsItsColorOnHover()
+    {
+        var textColor = new Color(0.2f, 0.4f, 0.6f);
+        _labelColors.Clear();
+
+        return DrawingWindow.RunOnce(() =>
+        {
+            using var label = new ScopedMethodHook(
+                AccessTools.Method(
+                    typeof(Widgets),
+                    nameof(Widgets.Label),
+                    [typeof(Rect), typeof(string)]
+                ),
+                prefix: new HarmonyMethod(typeof(IlyvionWidgetsTests), nameof(RecordLabelColor))
+            );
+            using var mouse = new ScopedMethodHook(
+                AccessTools.Method(typeof(Mouse), nameof(Mouse.IsOver)),
+                prefix: new HarmonyMethod(typeof(IlyvionWidgetsTests), nameof(PretendMouseIsOver))
+            );
+
+            var clicked = IlyvionWidgets.DisableableButtonText(
+                new Rect(0f, 0f, 100f, 30f),
+                "Label",
+                drawBackground: false,
+                textColor: textColor,
+                enabled: false
+            );
+
+            Expect.IsFalse(clicked);
+            Expect.AreEqual(1, _labelColors.Count, "Labels drawn");
+            Expect.AreEqual(textColor, _labelColors[0]);
+        });
+    }
 }

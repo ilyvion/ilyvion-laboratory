@@ -110,10 +110,6 @@ public static class IlyvionWidgets
             else
             {
                 GUI.color = realizedTextColor;
-                if (Mouse.IsOver(rect))
-                {
-                    GUI.color = Widgets.MouseoverOptionColor;
-                }
             }
 
             var anchor = Text.Anchor;
