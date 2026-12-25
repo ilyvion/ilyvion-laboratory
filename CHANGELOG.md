@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-25
+
 ### Added
 
 - The dev mode debug action 'List coroutines' shows the unfinished coroutines of the current game, with whether each has started or is paused, and what it is waiting for. Mods can get the same information from MultiTickCoroutineManager.GetCoroutineSnapshots, and a coroutine's name from CoroutineHandle.DebugHandle.
@@ -469,7 +471,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First implementation of the library.
 
-[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.33.0..v0.34.0
 [0.33.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.32.0..v0.33.0
 [0.32.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.31.1..v0.32.0
 [0.31.1]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.31.0..v0.31.1
