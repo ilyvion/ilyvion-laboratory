@@ -1,4 +1,5 @@
 using ilyvion.Laboratory.Extensions;
+using ilyvion.Laboratory.UI;
 
 namespace ilyvion.Laboratory;
 
@@ -91,6 +92,19 @@ public class CustomFontManager
     private bool CurrentKeyHasFont =>
         CurrentFontKey != null && customFontParams.ContainsKey(CurrentFontKey);
 
+    /// <summary>
+    /// Measures <paramref name="text"/> at the size the current key was registered with, whatever
+    /// <see cref="GUIScope.FontSize"/> or <see cref="GUIScope.FontStyle"/> is active.
+    /// </summary>
+    private float MeasureHeight(string text)
+    {
+        using (GUIScope.FontSize(CurrentFontSize))
+        using (GUIScope.FontStyle(FontStyle.Normal))
+        {
+            return Text.CalcHeight(text, 999f);
+        }
+    }
+
     internal float? CurrentLineHeight
     {
         get
@@ -111,7 +125,7 @@ public class CustomFontManager
             }
             else
             {
-                currentLineHeight = Text.CalcHeight("W", 999f);
+                currentLineHeight = MeasureHeight("W");
                 field = currentLineHeight;
                 customFontLineHeights.Add(CurrentFontKey, currentLineHeight);
             }
@@ -146,8 +160,7 @@ public class CustomFontManager
             }
             else
             {
-                currentSpaceBetweenLines =
-                    Text.CalcHeight("W\nW", 999f) - (Text.CalcHeight("W", 999f) * 2f);
+                currentSpaceBetweenLines = MeasureHeight("W\nW") - (MeasureHeight("W") * 2f);
                 field = currentSpaceBetweenLines;
                 customFontSpaceBetweenLines.Add(CurrentFontKey, currentSpaceBetweenLines);
             }

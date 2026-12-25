@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Registering another font for a CustomFontManager key that has already been drawn with replaces its font and measurements.
 - Text.LineHeight and Text.SpaceBetweenLines have the values of the game's own font while a CustomFontManager key without a registered font is in use.
 - StringExtensions.Fits returns the right size inside GUIScope.FontSize and GUIScope.FontStyle, and after leaving them.
+- Text.LineHeight and Text.SpaceBetweenLines keep the right values for a custom font that is first measured inside GUIScope.FontSize or GUIScope.FontStyle.
 
 ## [0.34.0] - 2026-12-25
 

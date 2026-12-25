@@ -163,6 +163,83 @@ internal sealed class CustomFontPatchesTests
         }
     }
 
+    // Regression guard: a font first measured inside a scope used to keep the measurements of the
+    // scope's size and style.
+    [Test]
+    public static IEnumerator FontFirstMeasuredInsideAScopeKeepsItsOwnMeasurements()
+    {
+        var manager = EnableAndApply();
+        var expectedKey = Guid.NewGuid().ToString();
+        var key = Guid.NewGuid().ToString();
+        var font = Font.GetOSInstalledFontNames()[0];
+        manager.AddFont(expectedKey, 20, font);
+        manager.AddFont(key, 20, font);
+
+        return DrawingWindow.RunOnce(() =>
+        {
+            manager.UseFont(expectedKey);
+            var expectedLineHeight = Text.LineHeight;
+            var expectedSpace = Text.SpaceBetweenLines;
+
+            manager.UseFont(key);
+            using (GUIScope.FontSize(60))
+            using (GUIScope.FontStyle(FontStyle.Bold))
+            {
+                Expect.AreEqual(expectedLineHeight, Text.LineHeight, "Line height in the scope");
+                Expect.AreEqual(expectedSpace, Text.SpaceBetweenLines, "Space in the scope");
+                Expect.AreEqual(60, Text.CurFontStyle.fontSize, "Size of the scope");
+                Expect.AreEqual(FontStyle.Bold, Text.CurFontStyle.fontStyle, "Style of the scope");
+            }
+
+            // Reads the values kept for the key.
+            manager.UseFont(key);
+            Expect.AreEqual(expectedLineHeight, Text.LineHeight, "Line height after the scope");
+            Expect.AreEqual(expectedSpace, Text.SpaceBetweenLines, "Space after the scope");
+        });
+    }
+
+    private static readonly List<(int Size, FontStyle Style)> _measuredWith = [];
+
+    private static void RecordMeasuringStyle() =>
+        _measuredWith.Add((Text.CurFontStyle.fontSize, Text.CurFontStyle.fontStyle));
+
+    // Bold text is as high as normal text in many fonts, so the style itself is checked.
+    [Test]
+    public static IEnumerator FontIsMeasuredWithItsOwnSizeAndStyleInsideAScope()
+    {
+        var manager = EnableAndApply();
+        var key = Guid.NewGuid().ToString();
+        manager.AddFont(key, 20, Font.GetOSInstalledFontNames()[0]);
+
+        return DrawingWindow.RunOnce(() =>
+        {
+            manager.UseFont(key);
+            _measuredWith.Clear();
+            using (
+                new ScopedMethodHook(
+                    AccessTools.Method(typeof(Text), nameof(Text.CalcHeight)),
+                    prefix: new HarmonyMethod(
+                        typeof(CustomFontPatchesTests),
+                        nameof(RecordMeasuringStyle)
+                    )
+                )
+            )
+            using (GUIScope.FontSize(60))
+            using (GUIScope.FontStyle(FontStyle.Bold))
+            {
+                _ = Text.LineHeight;
+                _ = Text.SpaceBetweenLines;
+            }
+
+            Expect.IsTrue(_measuredWith.Count > 0, "The font was measured");
+            foreach (var (size, style) in _measuredWith)
+            {
+                Expect.AreEqual(20, size, "Size measured with");
+                Expect.AreEqual(FontStyle.Normal, style, "Style measured with");
+            }
+        });
+    }
+
     // Regression guard: the Fits cache is keyed on the name of the custom font, and used to serve
     // sizes measured with the font the name stood for earlier.
     [Test]
