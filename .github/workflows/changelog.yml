@@ -1,0 +1,19 @@
+name: Check Changelog
+
+on:
+    push:
+        branches:
+            - main
+        paths:
+            - "CHANGELOG.md"
+            - "**/Languages/*/ChangeLogs/*.md"
+            - ".github/workflows/changelog.yml"
+    pull_request:
+        paths:
+            - "CHANGELOG.md"
+            - "**/Languages/*/ChangeLogs/*.md"
+            - ".github/workflows/changelog.yml"
+
+jobs:
+    check:
+        uses: ilyvion/rimworld-utils/.github/workflows/check_changelog.yml@main

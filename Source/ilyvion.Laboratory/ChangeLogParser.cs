@@ -9,6 +9,7 @@ namespace ilyvion.Laboratory;
 /// </summary>
 internal static class ChangeLogParser
 {
+    // scripts/changelog_lint.py has copies of the header and bullet patterns; keep them the same.
     private static readonly Regex VersionHeaderPattern = new(
         @"^##(?:\s*\[(?<version>[^\]]+)\]|\s+(?<version>v?\d\S*))"
             + @"\s*-?\s*(?<date>\d{4}-\d{2}-\d{2})?\s*(?:\[YANKED\]\s*)?$",
