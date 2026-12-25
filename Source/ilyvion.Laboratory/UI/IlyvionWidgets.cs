@@ -6,6 +6,9 @@ namespace ilyvion.Laboratory.UI;
 [SinceVersion(0, 3, 0)]
 public static class IlyvionWidgets
 {
+    /// <summary>The dashes of the line being drawn; reused to not allocate for every line.</summary>
+    private static readonly List<(Vector2 Start, Vector2 End, Color Color)> _dashes = [];
+
     [SinceVersion(0, 3, 0)]
     public static void DrawDashedLine(
         Vector2 start,
@@ -13,6 +16,24 @@ public static class IlyvionWidgets
         float rawDashLength,
         Color color,
         float width,
+        float dashSpacing = 2f
+    )
+    {
+        _dashes.Clear();
+        AddDashes(_dashes, start, end, rawDashLength, color, dashSpacing);
+        foreach (var dash in _dashes)
+        {
+            Widgets.DrawLine(dash.Start, dash.End, dash.Color, width);
+        }
+    }
+
+    /// <summary>Adds the dashes of a dashed line to <paramref name="lines"/>.</summary>
+    internal static void AddDashes(
+        List<(Vector2 Start, Vector2 End, Color Color)> lines,
+        Vector2 start,
+        Vector2 end,
+        float rawDashLength,
+        Color color,
         float dashSpacing = 2f
     )
     {
@@ -37,7 +58,7 @@ public static class IlyvionWidgets
         if (dashCount < 1)
         {
             // There is no room for a dash and its spacing.
-            Widgets.DrawLine(start, end, color, width);
+            lines.Add((start, end, color));
             return;
         }
 
@@ -59,7 +80,7 @@ public static class IlyvionWidgets
                 segmentY + (dashLength * risePerUnit)
             );
 
-            Widgets.DrawLine(segmentStart, segmentEnd, color, width);
+            lines.Add((segmentStart, segmentEnd, color));
         }
     }
 

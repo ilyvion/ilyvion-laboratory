@@ -207,9 +207,8 @@ internal sealed class GraphRendererTests
         }
 
         Expect.IsTrue(HasSeenLayoutAndRepaint(), "The window went through layout and repaint");
-        Expect.AreEqual(1, _plotLines.Count, "Event types lines were drawn on");
-        Expect.IsTrue(_plotLines.Contains(EventType.Repaint));
-        Expect.AreEqual(1, _batchEvents.Count, "Event types series were drawn on");
+        Expect.AreEqual(0, _plotLines.Count, "Event types Widgets.DrawLine was called on");
+        Expect.AreEqual(1, _batchEvents.Count, "Event types lines were drawn on");
         Expect.IsTrue(_batchEvents.Contains(EventType.Repaint));
     }
 
@@ -258,6 +257,187 @@ internal sealed class GraphRendererTests
         Expect.AreEqual(1, _recordedBatches, "Batches drawn");
         Expect.AreEqual(0, _plotLines.Count, "Event types Widgets.DrawLine was called on");
     }
+
+    // One Widgets.DrawLine call per dash makes wide graphs with several target lines slow.
+    [Test]
+    public static IEnumerator TargetLinesAreDrawnInOneBatchWithoutDrawLineCalls()
+    {
+        var series = new GraphSeries { Label = "Series", Color = Color.red };
+        _plotLines.Clear();
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(
+                    typeof(Widgets),
+                    nameof(Widgets.DrawLine),
+                    [typeof(Vector2), typeof(Vector2), typeof(Color), typeof(float)]
+                ),
+                prefix: new HarmonyMethod(typeof(GraphRendererTests), nameof(RecordSeriesLine))
+            )
+        )
+        {
+            var record = RecordGraph(
+                new([series, series]),
+                (renderer, rect) =>
+                {
+                    renderer.DrawTargetLine = true;
+                    renderer.DrawGraph(
+                        rect,
+                        [
+                            [8, 8, 8],
+                            [8, 8, 8],
+                        ],
+                        [
+                            [4, 4, 4],
+                            [6, 6, 6],
+                        ]
+                    );
+                },
+                (lines, plotWidth, _) =>
+                {
+                    var dashes = lines.Where(l => l.Color == series.MutedColor).ToList();
+                    Expect.AreEqual(2, lines.Count - dashes.Count, "Data lines drawn");
+                    Expect.GreaterThan(dashes.Count, 8, "Dashes drawn");
+                    Expect.AreEqual(
+                        2,
+                        dashes.Select(d => d.Start.y).Distinct().Count(),
+                        "Heights of the target lines"
+                    );
+                    Expect.All(dashes, d => d.Start.y == d.End.y);
+                    Expect.All(dashes, d => d.Start.x >= 0f && d.End.x <= plotWidth);
+                }
+            );
+            while (record.MoveNext())
+            {
+                yield return record.Current;
+            }
+        }
+
+        Expect.AreEqual(2, _recordedBatches, "One batch of data lines and one of target lines");
+        Expect.AreEqual(2.25f, _recordedExtent, "Extent of a target line of width 1.5");
+        Expect.AreEqual(0, _plotLines.Count, "Event types Widgets.DrawLine was called on");
+    }
+
+    [Test]
+    public static void ReplacingSeriesKeepsShownSeriesTheSameLength()
+    {
+        var renderer = new GraphRenderer(NewSeries(2));
+        renderer.ShownSeries[0] = false;
+
+        renderer.Series = NewSeries(3);
+        Expect.AreEqual("False,True,True", string.Join(",", renderer.ShownSeries));
+
+        renderer.Series = NewSeries(1);
+        Expect.AreEqual("False", string.Join(",", renderer.ShownSeries));
+    }
+
+    private static GraphSeries[] NewSeries(int count) =>
+        [.. Enumerable.Range(0, count).Select(i => new GraphSeries { Label = $"{i}" })];
+
+    [Test]
+    public static void DefaultLabelsFollowTheLanguage()
+    {
+        var renderer = new GraphRenderer([]);
+        var customized = new GraphRenderer([]) { NoDataLabel = "Nothing", LegendLabel = "Lines" };
+        using var restorer = new StateRestorer();
+        restorer.SetTranslation("ilyvion.Laboratory.Graph.NoData", "Translated no data");
+        restorer.SetTranslation("ilyvion.Laboratory.Graph.Legend", "Translated legend");
+
+        Expect.AreEqual("Translated no data", renderer.NoDataLabel);
+        Expect.AreEqual("Translated legend", renderer.LegendLabel);
+        Expect.AreEqual("Nothing", customized.NoDataLabel);
+        Expect.AreEqual("Lines", customized.LegendLabel);
+    }
+
+    [Test]
+    public static void RendererCreatedBeforeTheIndicatorIsLoadedUsesItAfterwards()
+    {
+        var graphDot = Resources.GraphDot;
+        GraphRenderer renderer;
+        using (var restorer = new StateRestorer())
+        {
+            restorer.Set(() => Resources.GraphDot, v => Resources.GraphDot = v, null!);
+            renderer = new GraphRenderer([]);
+        }
+
+        Expect.IsTrue(graphDot != null, "The indicator is loaded");
+        Expect.IsTrue(renderer.MouseOverIndicatorTexture == graphDot, "The indicator is used");
+    }
+
+    [Test]
+    public static IEnumerator TooltipIsShownWithoutAnIndicatorTexture() =>
+        RecordGraph(
+            new([new GraphSeries { Label = "Series" }]),
+            (renderer, _) =>
+            {
+                using var restorer = new StateRestorer();
+                restorer.Set(() => Resources.GraphDot, v => Resources.GraphDot = v, null!);
+                renderer.MouseOverIndicatorTexture = null!;
+                var mapping = new GraphMapping(100f, WidthUnit: 50f, HeightUnit: 10f, Bottom: 0f);
+                renderer.DoMouseOver(
+                    new Rect(0f, 0f, 200f, 100f),
+                    new Vector2(50f, mapping.Y(5)),
+                    renderer.Series,
+                    [
+                        [1, 5, 2],
+                    ],
+                    [null],
+                    mapping,
+                    decimals: 0
+                );
+            },
+            (_, _, labels) =>
+                Expect.IsTrue(
+                    labels.Any(l => l.StartsWith("Series: 5", StringComparison.Ordinal)),
+                    "The tooltip is drawn"
+                )
+        );
+
+#if v1_7_OR_GREATER
+    // A graph is drawn for every GUI event, so arrays per series add up to a lot of garbage.
+    [Test]
+    public static IEnumerator DrawingMoreSeriesDoesNotAllocateMore()
+    {
+        var few = -1L;
+        var many = -1L;
+        return RecordGraph(
+            new([]),
+            (_, rect) =>
+            {
+                few = AllocatedBytesPerDraw(rect, 1);
+                many = AllocatedBytesPerDraw(rect, 200);
+            },
+            (_, _, _) =>
+            {
+                Expect.GreaterThan(few, -1L, "Allocations were measured");
+                Expect.LessThan(many - few, 1000L, "Extra bytes for 199 more series");
+            }
+        );
+    }
+
+    private static long AllocatedBytesPerDraw(Rect rect, int seriesCount)
+    {
+        var renderer = new GraphRenderer([
+            .. Enumerable.Range(0, seriesCount).Select(_ => new GraphSeries { Label = "Series" }),
+        ])
+        {
+            DrawTargetLine = true,
+            DrawInlineLegend = false,
+            Interactive = false,
+        };
+        // Single entries have no lines, so that recording them doesn't allocate either.
+        int[][] data = [.. Enumerable.Repeat<int[]>([5], seriesCount)];
+
+        // The first draws measure the axis labels and may allocate for reuse.
+        for (var i = 0; i < 3; i++)
+        {
+            renderer.DrawGraph(rect, data, data);
+        }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        renderer.DrawGraph(rect, data, data);
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+#endif
 
     [Test]
     public static IEnumerator EqualNeighbouringValuesAreDrawnAsOneLine() =>
@@ -634,10 +814,17 @@ internal sealed class GraphRendererTests
 
     private static int _recordedBatches;
 
-    private static void RecordBatch(List<(Vector2 Start, Vector2 End, Color Color)> lines)
+    /// <summary>The extent of the lines of the last batch.</summary>
+    private static float _recordedExtent;
+
+    private static void RecordBatch(
+        List<(Vector2 Start, Vector2 End, Color Color)> lines,
+        float extent
+    )
     {
         if (_recordedLines != null)
         {
+            _recordedExtent = extent;
             _recordedLines.AddRange(lines);
             _recordedBatches++;
         }

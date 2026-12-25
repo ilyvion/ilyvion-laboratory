@@ -105,4 +105,28 @@ public sealed class UtilsTests
 
         Assert.Equal("1.9 ks", result);
     }
+
+#if v1_7_OR_GREATER
+    // Graphs format every axis label for every GUI event.
+    [Fact]
+    public static void FormatCountDoesNotAllocateItsDefaultUnitSuffixes()
+    {
+        string[] unitSuffixes = ["", "k", "M", "G"];
+
+        var withDefault = AllocatedBytes(null);
+        var withGiven = AllocatedBytes(unitSuffixes);
+
+        Assert.Equal(withGiven, withDefault);
+    }
+
+    private static long AllocatedBytes(string[]? unitSuffixes)
+    {
+        // The first call may allocate for one-time initialization.
+        _ = Utils.FormatCount(5f, "s", unitSuffixes: unitSuffixes);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        _ = Utils.FormatCount(5f, "s", unitSuffixes: unitSuffixes);
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+#endif
 }

@@ -21,29 +21,76 @@ public class GraphRenderer(GraphSeries[] series)
     /// </summary>
     private const float PlotLineExtent = 1.5f;
 
+    /// <summary>The same as <see cref="PlotLineExtent"/>, for target lines.</summary>
+    private const float TargetLineExtent = 2.25f;
+
+    private const float TargetDashLength = 10f;
+
     /// <summary>How far outside the plot a line can be and still show.</summary>
     private const float PlotLineMargin = 2f;
 
     /// <summary>The lines of the graph being drawn; reused to not allocate on every repaint.</summary>
     private static readonly List<(Vector2 Start, Vector2 End, Color Color)> _plotLines = [];
 
+    /// <summary>The dashes of its target lines; reused like <see cref="_plotLines"/>.</summary>
+    private static readonly List<(Vector2 Start, Vector2 End, Color Color)> _targetLines = [];
+
     private static readonly int[] _xLabelStepFactors = [1, 2, 5];
+
+    // Reused to not allocate on every GUI event.
+    private readonly List<(int Index, GraphSeries Series, bool Shown)> _visibleSeries = [];
+    private readonly ShownRows<int> _shownIntRows = new();
+    private readonly ShownRows<float> _shownFloatRows = new();
 
     [SinceVersion(0, 3, 0)]
     public Color BackgroundColour { get; set; } = new(0f, 0f, 0f, .2f);
 
+    /// <summary>Unless set, a text in the active language.</summary>
     [SinceVersion(0, 3, 0)]
-    public string NoDataLabel { get; set; } = LanguageData.Graph.NoData;
+    public string NoDataLabel
+    {
+        get => field ?? LanguageData.Graph.NoData;
+        set;
+    }
 
+    /// <summary>Unless set, a text in the active language.</summary>
     [SinceVersion(0, 3, 0)]
-    public string LegendLabel { get; set; } = LanguageData.Graph.Legend;
+    public string LegendLabel
+    {
+        get => field ?? LanguageData.Graph.Legend;
+        set;
+    }
 
     [SinceVersion(0, 3, 0)]
     public bool Interactive { get; set; } = true;
 
 #pragma warning disable CA1819
+    /// <summary>
+    /// Setting this to an array of another length resizes <see cref="ShownSeries"/> to match, with
+    /// any added series shown.
+    /// </summary>
     [SinceVersion(0, 3, 0)]
-    public GraphSeries[] Series { get; set; } = series;
+    public GraphSeries[] Series
+    {
+        get;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = value;
+
+            var shownSeries = ShownSeries;
+            var oldLength = shownSeries.Length;
+            if (oldLength != value.Length)
+            {
+                Array.Resize(ref shownSeries, value.Length);
+                for (var i = oldLength; i < shownSeries.Length; i++)
+                {
+                    shownSeries[i] = true;
+                }
+                ShownSeries = shownSeries;
+            }
+        }
+    } = series;
 
     [SinceVersion(0, 3, 0)]
     public bool[] ShownSeries { get; set; } = [.. series.Select(_ => true)];
@@ -86,8 +133,16 @@ public class GraphRenderer(GraphSeries[] series)
     [SinceVersion(0, 33, 0)]
     public Func<int, string>? XAxisLabelFormatter { get; set; }
 
+    /// <summary>
+    /// Marks the entry the tooltip is about. Unless set, a dot, which is only available when the
+    /// companion mod is active; without a texture, only the tooltip is shown.
+    /// </summary>
     [SinceVersion(0, 3, 0)]
-    public Texture2D MouseOverIndicatorTexture { get; set; } = Resources.GraphDot;
+    public Texture2D MouseOverIndicatorTexture
+    {
+        get => field ?? Resources.GraphDot;
+        set;
+    }
 
     private float yAxisLabelsMaxWidth;
 
@@ -95,15 +150,21 @@ public class GraphRenderer(GraphSeries[] series)
     [SinceVersion(0, 3, 0)]
     [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]
     public void DrawGraph(in Rect rect, in int[][] data, in int[]?[]? targetData) =>
-        DrawGraph(rect, data, targetData, wholeNumbers: true);
+        DrawGraph(rect, data, targetData, _shownIntRows, wholeNumbers: true);
 
     /// <remarks>An entry that is not a finite number leaves a gap in its line.</remarks>
     [SinceVersion(0, 33, 0)]
     public void DrawGraph(in Rect rect, in float[][] data, in float[]?[]? targetData) =>
-        DrawGraph(rect, data, targetData, wholeNumbers: false);
+        DrawGraph(rect, data, targetData, _shownFloatRows, wholeNumbers: false);
 
 #pragma warning disable CA1502
-    private void DrawGraph<T>(Rect rect, T[][] data, T[]?[]? targetData, bool wholeNumbers)
+    private void DrawGraph<T>(
+        Rect rect,
+        T[][] data,
+        T[]?[]? targetData,
+        ShownRows<T> shownRows,
+        bool wholeNumbers
+    )
 #pragma warning restore CA1502
         where T : struct, IConvertible
     {
@@ -132,14 +193,17 @@ public class GraphRenderer(GraphSeries[] series)
 
         ValidateTargetDataLength(data, targetData);
 
-        var visibleSeries = Series
-            .Select((series, index) => (index, series))
-            .Where(t => !t.series.Hidden)
-            .Select(t => (t.index, t.series, shown: ShownSeries[t.index]))
-            .ToArray();
-        var visibleIndexes = visibleSeries.Select(s => s.index).ToArray();
+        var visibleSeries = _visibleSeries;
+        visibleSeries.Clear();
+        for (var i = 0; i < Series.Length; i++)
+        {
+            if (!Series[i].Hidden)
+            {
+                visibleSeries.Add((i, Series[i], ShownSeries[i]));
+            }
+        }
 
-        if (visibleSeries.Length != data.Length)
+        if (visibleSeries.Count != data.Length)
         {
             throw new GraphException(
                 $"{nameof(data)}'s length must match the number of non-hidden {nameof(Series)}"
@@ -182,11 +246,9 @@ public class GraphRenderer(GraphSeries[] series)
             Widgets.Label(legendRect, $"{LegendLabel}:");
             legendRect.y += rowHeight;
 
-            for (var i = 0; i < visibleSeries.Length; i++)
+            for (var i = 0; i < visibleSeries.Count; i++)
             {
-                var series = visibleSeries[i].series;
-                var isShown = visibleSeries[i].shown;
-                var index = visibleSeries[i].index;
+                var (index, series, isShown) = visibleSeries[i];
 
                 using (GUIScope.Color(isShown ? series.Color : series.MutedColor))
                 {
@@ -240,17 +302,12 @@ public class GraphRenderer(GraphSeries[] series)
         using var plotGroup = GUIScope.WidgetGroup(plotRect);
         plotRect = plotRect.AtZero();
 
-        var shownSeries = visibleSeries
-            .Where((_, i) => visibleSeries[i].shown)
-            .Select(s => s.series)
-            .ToArray();
-        var shownData = data.Where((_, i) => visibleSeries[i].shown).ToArray();
-        var shownTargetData =
-            targetData != null
-                ? targetData.Where((_, i) => visibleSeries[i].shown).ToArray()
-                : new T[shownData.Length][];
+        shownRows.Fill(visibleSeries, data, targetData);
+        var shownSeries = shownRows.Series;
+        var shownData = shownRows.Data;
+        var shownTargetData = shownRows.TargetData;
 
-        if (shownData.Length == 0)
+        if (shownData.Count == 0)
         {
             return;
         }
@@ -271,22 +328,22 @@ public class GraphRenderer(GraphSeries[] series)
         if (Event.current.type == EventType.Repaint)
         {
             _plotLines.Clear();
-            for (var i = 0; i < shownData.Length; i++)
+            _targetLines.Clear();
+            for (var i = 0; i < shownData.Count; i++)
             {
                 AddDataLines(shownSeries[i], shownData[i], mapping);
+                if (DrawTargetLine && shownTargetData[i] is { } seriesTargetData)
+                {
+                    AddTargetLines(shownSeries[i], seriesTargetData, mapping);
+                }
             }
             if (_plotLines.Count > 0)
             {
-                DrawLines(_plotLines);
+                DrawLines(_plotLines, PlotLineExtent);
             }
-
-            for (var i = 0; i < shownData.Length; i++)
+            if (_targetLines.Count > 0)
             {
-                var seriesTargetData = shownTargetData[i];
-                if (DrawTargetLine && seriesTargetData != null)
-                {
-                    PlotTarget(shownSeries[i], seriesTargetData, mapping);
-                }
+                DrawLines(_targetLines, TargetLineExtent);
             }
         }
 
@@ -546,8 +603,13 @@ public class GraphRenderer(GraphSeries[] series)
     /// <summary>
     /// Draws all <paramref name="lines"/> in one batch, which is much cheaper than a
     /// <see cref="Widgets.DrawLine"/> call per line. Only call this on repaint.
+    /// <paramref name="extent"/> is the distance from the middle of a line to its edge, 1.5 times
+    /// the width that <see cref="Widgets.DrawLine"/> takes.
     /// </summary>
-    internal static void DrawLines(List<(Vector2 Start, Vector2 End, Color Color)> lines)
+    internal static void DrawLines(
+        List<(Vector2 Start, Vector2 End, Color Color)> lines,
+        float extent
+    )
     {
         _ = Resources.PlotLineMaterial.SetPass(0);
         GL.Begin(GL.QUADS);
@@ -560,7 +622,7 @@ public class GraphRenderer(GraphSeries[] series)
                 continue;
             }
 
-            var toEdge = new Vector2(-direction.y, direction.x) * (PlotLineExtent / length);
+            var toEdge = new Vector2(-direction.y, direction.x) * (extent / length);
             GL.Color(color);
             GL.TexCoord2(0.5f, 0f);
             GL.Vertex3(start.x - toEdge.x, start.y - toEdge.y, 0f);
@@ -572,7 +634,8 @@ public class GraphRenderer(GraphSeries[] series)
         GL.End();
     }
 
-    private static void PlotTarget<T>(GraphSeries series, T[] targetData, GraphMapping mapping)
+    /// <summary>Adds the dashes of a series' target line to <see cref="_targetLines"/>.</summary>
+    private static void AddTargetLines<T>(GraphSeries series, T[] targetData, GraphMapping mapping)
         where T : struct, IConvertible
     {
         float? currentValue = null;
@@ -596,7 +659,13 @@ public class GraphRenderer(GraphSeries[] series)
                         var start = new Vector2(mapping.X(currentValueStartIndex!.Value), y);
                         var end = new Vector2(mapping.X(i) - 1, y);
 
-                        IlyvionWidgets.DrawDashedLine(start, end, 10f, series.MutedColor, 1.5f);
+                        IlyvionWidgets.AddDashes(
+                            _targetLines,
+                            start,
+                            end,
+                            TargetDashLength,
+                            series.MutedColor
+                        );
                     }
 
                     currentValue = value;
@@ -609,9 +678,9 @@ public class GraphRenderer(GraphSeries[] series)
     internal void DoMouseOver<T>(
         Rect plot,
         Vector2 mousePosition,
-        GraphSeries[] shownSeries,
-        T[][] shownData,
-        T[]?[] shownTargetData,
+        IReadOnlyList<GraphSeries> shownSeries,
+        IReadOnlyList<T[]> shownData,
+        IReadOnlyList<T[]?> shownTargetData,
         GraphMapping mapping,
         int decimals
     )
@@ -644,26 +713,12 @@ public class GraphRenderer(GraphSeries[] series)
                 mapping.X(unitXPosition),
                 mapping.Y(Math.Max(mapping.Bottom, valueAt))
             );
-            var mouseOverIndicatorWidth = MouseOverIndicatorTexture.width;
-            var mouseOverIndicatorHeight = MouseOverIndicatorTexture.height;
-            var mouseOverIndicatorRect = new Rect(
-                realpos.x - (mouseOverIndicatorWidth / 2f),
-                realpos.y - (mouseOverIndicatorHeight / 2f),
-                mouseOverIndicatorWidth,
-                mouseOverIndicatorHeight
-            );
 
             var distance = (realpos - mousePosition).magnitude;
 
             IlyvionDebugViewSettings.DrawIfUIHelpers(() =>
             {
-                var mousePosRect = new Rect(
-                    mousePosition.x - (Resources.GraphDot.width / 2f),
-                    mousePosition.y - (Resources.GraphDot.height / 2f),
-                    Resources.GraphDot.width,
-                    Resources.GraphDot.height
-                );
-                GUI.DrawTexture(mousePosRect, Resources.GraphDot);
+                var mousePosRect = DrawCentered(Resources.GraphDot, mousePosition);
 
                 var labelRect = new Rect()
                 {
@@ -681,7 +736,7 @@ public class GraphRenderer(GraphSeries[] series)
             {
                 using (GUIScope.Color(useValue ? closestSeries.Color : closestSeries.MutedColor))
                 {
-                    GUI.DrawTexture(mouseOverIndicatorRect, MouseOverIndicatorTexture);
+                    _ = DrawCentered(MouseOverIndicatorTexture, realpos);
                 }
 
                 var tippos = realpos + new Vector2(Spacing, Spacing);
@@ -739,6 +794,22 @@ public class GraphRenderer(GraphSeries[] series)
         }
     }
 
+    /// <summary>
+    /// Draws a texture at its own size and returns where. Without a texture, the area is empty.
+    /// </summary>
+    private static Rect DrawCentered(Texture2D? texture, Vector2 center)
+    {
+        if (texture == null)
+        {
+            return new Rect(center, Vector2.zero);
+        }
+
+        var size = new Vector2(texture.width, texture.height);
+        var rect = new Rect(center - (size / 2f), size);
+        GUI.DrawTexture(rect, texture);
+        return rect;
+    }
+
     internal static void ValidateTargetDataLength<T>(T[][] data, T[]?[]? targetData)
         where T : struct
     {
@@ -755,8 +826,8 @@ public class GraphRenderer(GraphSeries[] series)
 
     /// <summary>Finds the shown series/target line closest to (unitXPosition, unitYPosition).</summary>
     internal static (int SeriesIndex, bool IsTarget) FindClosestSeries<T>(
-        T[][] shownData,
-        T[]?[] shownTargetData,
+        IReadOnlyList<T[]> shownData,
+        IReadOnlyList<T[]?> shownTargetData,
         int unitXPosition,
         float unitYPosition,
         bool drawTargetLine
@@ -766,7 +837,7 @@ public class GraphRenderer(GraphSeries[] series)
         var minSeriesIndex = 0;
         var minIsTarget = false;
         var min = float.PositiveInfinity;
-        for (var i = shownData.Length - 1; i >= 0; i--)
+        for (var i = shownData.Count - 1; i >= 0; i--)
         {
             var data = shownData[i];
             if (unitXPosition < data.Length)
@@ -797,6 +868,37 @@ public class GraphRenderer(GraphSeries[] series)
         }
 
         return (minSeriesIndex, minIsTarget);
+    }
+
+    /// <summary>The series that are shown, with their data and target data at the same index.</summary>
+    private sealed class ShownRows<T>
+        where T : struct
+    {
+        public List<GraphSeries> Series { get; } = [];
+
+        public List<T[]> Data { get; } = [];
+
+        public List<T[]?> TargetData { get; } = [];
+
+        public void Fill(
+            List<(int Index, GraphSeries Series, bool Shown)> visibleSeries,
+            T[][] data,
+            T[]?[]? targetData
+        )
+        {
+            Series.Clear();
+            Data.Clear();
+            TargetData.Clear();
+            for (var i = 0; i < visibleSeries.Count; i++)
+            {
+                if (visibleSeries[i].Shown)
+                {
+                    Series.Add(visibleSeries[i].Series);
+                    Data.Add(data[i]);
+                    TargetData.Add(targetData?[i]);
+                }
+            }
+        }
     }
 }
 

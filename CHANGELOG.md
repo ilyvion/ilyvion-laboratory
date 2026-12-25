@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The close button of the update notifications on the main menu hides them until the game is restarted. It turned them off for good before, which now has its own 'Turn off' button.
 - The y axis of graphs of whole numbers ends at a rounder number and has only whole numbers on it. A graph with a highest value of 50 ends at 50 with steps of 10, where it ended at 51 with steps of 10.2 before.
 - The warning about mods with the wrong version is shown once each time you start the game. It came back every time you returned to the main menu before.
+- Graphs with several target lines are drawn faster, and graphs create less garbage for the game to clean up.
 
 ### Fixed
 
@@ -44,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One Tabula Rasa update that can't be read, or that an XML patch adds, no longer hides the updates of every other mod that uses Tabula Rasa for its update notifications. Only that update is left out, and the reason is logged once.
 - An array rented with ArrayPool.RentWithSelfReturn() still equals itself and its copies after it is disposed, and keeps its hash code, so it can be found again in a HashSet or Dictionary. Comparing or disposing a default SelfReturningRent no longer throws a NullReferenceException.
 - EnumerableUtility.EmptyIfNull and WhereNotNull no longer give nullability warnings in mods that pass them a sequence that can be null, or one with elements that can be null.
+- GraphRenderer's Series can be replaced by an array of another length. ShownSeries is resized to match, with added series shown. This caused an error when the graph was drawn before.
+- GraphRenderer's default 'No data' and 'Legend' texts follow the game's language when it changes.
+- GraphRenderer shows its tooltips and marks the closest entry when it was created before this mod had loaded its textures. This caused errors when hovering over the graph before.
 
 ## [0.33.0] - 2026-12-24
 

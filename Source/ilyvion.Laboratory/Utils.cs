@@ -5,6 +5,8 @@ namespace ilyvion.Laboratory;
 [SinceVersion(0, 3, 0)]
 public static class Utils
 {
+    private static readonly string[] _defaultUnitSuffixes = ["", "k", "M", "G"];
+
     internal static InvalidOperationException MissingInitialization(string problematicType) =>
         new(
             $"{problematicType} is not properly initialized. "
@@ -49,7 +51,7 @@ public static class Utils
         string[]? unitSuffixes
     )
     {
-        unitSuffixes ??= ["", "k", "M", "G"];
+        unitSuffixes ??= _defaultUnitSuffixes;
 
         var i = 0;
         var shownDecimals = decimals;
