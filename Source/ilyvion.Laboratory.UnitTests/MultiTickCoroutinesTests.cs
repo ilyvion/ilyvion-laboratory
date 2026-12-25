@@ -88,6 +88,34 @@ public sealed class MultiTickCoroutinesTests : CoroutineTestBase
     public void ResumeWhenTrueRejectsAMissingPredicate() =>
         Assert.Throws<ArgumentNullException>("predicate", () => new ResumeWhenTrue(null!));
 
+    [Fact]
+    public void ResumeWhenOtherCoroutineIsCompletedRejectsAMissingHandle()
+    {
+        CoroutineHandle missing = null!;
+
+        _ = Assert.Throws<ArgumentNullException>(
+            "handle",
+            () => new ResumeWhenOtherCoroutineIsCompleted(missing)
+        );
+        _ = Assert.Throws<ArgumentNullException>(() =>
+            _ = missing.ResumeWhenOtherCoroutineIsCompleted()
+        );
+    }
+
+    [Fact]
+    public void ResumeWhenOtherCoroutineSucceedsRejectsAMissingHandle()
+    {
+        CoroutineHandle missing = null!;
+
+        _ = Assert.Throws<ArgumentNullException>(
+            "handle",
+            () => new ResumeWhenOtherCoroutineSucceeds(missing)
+        );
+        _ = Assert.Throws<ArgumentNullException>(() =>
+            _ = missing.ResumeWhenOtherCoroutineSucceeds()
+        );
+    }
+
     private const string CoroutineFailedLog = "MoveNext caused exception on coroutine";
 
     private static Coroutine Throws(Exception exception)

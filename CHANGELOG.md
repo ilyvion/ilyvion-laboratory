@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - HttpListenerExtensions.WriteFile sends the right content type for .mjs, .map, .xml, .csv, .webp, .woff and .woff2 files.
 - HttpListenerExtensions.WriteFile throws an ArgumentNullException when the path is null.
 - Creating a ResumeWhenTrue without a predicate throws an ArgumentNullException right away.
+- Waiting for a null CoroutineHandle with ResumeWhenOtherCoroutineIsCompleted or ResumeWhenOtherCoroutineSucceeds throws an ArgumentNullException right away, so the error points to the code that passed it.
 
 ### Fixed
 

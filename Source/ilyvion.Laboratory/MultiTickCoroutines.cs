@@ -1120,11 +1120,14 @@ public class ResumeAfterTicks(int ticksToWait) : IResumeCondition
 /// running, failed or been cancelled. Check <see cref="CoroutineHandle.Exception"/> and
 /// <see cref="CoroutineHandle.IsCancelled"/> to tell which.
 /// </summary>
+/// <param name="handle">The coroutine to wait for.</param>
+/// <exception cref="ArgumentNullException"><paramref name="handle"/> is null.</exception>
 [SinceVersion(0, 6, 0)]
 [method: SinceVersion(0, 6, 0)]
 public class ResumeWhenOtherCoroutineIsCompleted(CoroutineHandle handle) : ICoroutineResumeCondition
 {
-    private readonly CoroutineHandle _handle = handle;
+    private readonly CoroutineHandle _handle =
+        handle ?? throw new ArgumentNullException(nameof(handle));
     private readonly CoroutineHandle[] _awaitedCoroutines = [handle];
 
     IReadOnlyList<CoroutineHandle> ICoroutineResumeCondition.AwaitedCoroutines =>
@@ -1167,11 +1170,14 @@ public static class ResumeWhenOtherCoroutineIsCompletedExtensions
 /// of resuming; if it was cancelled, the returning coroutine fails with an
 /// <see cref="OperationCanceledException"/>.
 /// </summary>
+/// <param name="handle">The coroutine to wait for.</param>
+/// <exception cref="ArgumentNullException"><paramref name="handle"/> is null.</exception>
 [method: SinceVersion(0, 31, 0)]
 [SinceVersion(0, 31, 0)]
 public class ResumeWhenOtherCoroutineSucceeds(CoroutineHandle handle) : ICoroutineResumeCondition
 {
-    private readonly CoroutineHandle _handle = handle;
+    private readonly CoroutineHandle _handle =
+        handle ?? throw new ArgumentNullException(nameof(handle));
     private readonly CoroutineHandle[] _awaitedCoroutines = [handle];
 
     IReadOnlyList<CoroutineHandle> ICoroutineResumeCondition.AwaitedCoroutines =>
