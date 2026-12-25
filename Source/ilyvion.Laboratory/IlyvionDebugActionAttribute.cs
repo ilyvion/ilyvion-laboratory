@@ -24,40 +24,46 @@ public class IlyvionDebugActionAttribute : DebugActionAttribute
         int displayPriority = 0,
         bool hideInSubMenu = false
     )
+        // Named, because the compiler wouldn't notice two bool arguments in the wrong order.
 #if v1_3
-        : base(category, name, requiresRoyalty, requiresIdeology)
+        : base(
+            category: category,
+            name: name,
+            requiresRoyalty: requiresRoyalty,
+            requiresIdeology: requiresIdeology
+        )
 #elif v1_4
         : base(
-            category,
-            name,
-            requiresRoyalty,
-            requiresIdeology,
-            requiresBiotech,
-            displayPriority,
-            hideInSubMenu
+            category: category,
+            name: name,
+            requiresRoyalty: requiresRoyalty,
+            requiresIdeology: requiresIdeology,
+            requiresBiotech: requiresBiotech,
+            displayPriority: displayPriority,
+            hideInSubMenu: hideInSubMenu
         )
 #elif v1_5
         : base(
-            category,
-            name,
-            requiresRoyalty,
-            requiresIdeology,
-            requiresBiotech,
-            requiresAnomaly,
-            displayPriority,
-            hideInSubMenu
+            category: category,
+            name: name,
+            requiresRoyalty: requiresRoyalty,
+            requiresIdeology: requiresIdeology,
+            requiresBiotech: requiresBiotech,
+            requiresAnomaly: requiresAnomaly,
+            displayPriority: displayPriority,
+            hideInSubMenu: hideInSubMenu
         )
 #else
         : base(
-            category,
-            name,
-            requiresRoyalty,
-            requiresIdeology,
-            requiresBiotech,
-            requiresAnomaly,
-            requiresOdyssey,
-            displayPriority,
-            hideInSubMenu
+            category: category,
+            name: name,
+            requiresRoyalty: requiresRoyalty,
+            requiresIdeology: requiresIdeology,
+            requiresBiotech: requiresBiotech,
+            requiresAnomaly: requiresAnomaly,
+            requiresOdyssey: requiresOdyssey,
+            displayPriority: displayPriority,
+            hideInSubMenu: hideInSubMenu
         )
 #endif
     { }

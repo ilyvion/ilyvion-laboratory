@@ -109,31 +109,30 @@ internal static class TabulaRasaUpdateAdapter
         return false;
     }
 
-#if v1_3
-    // Tabula Rasa's 1.3 release predates its contentList/UpdateItem/UpdateLink "new style"
-    // update entries - only the legacy plain-text `content` field exists on this version.
-    private static bool HasContent(global::TabulaRasa.UpdateDef def) => !def.content.NullOrEmpty();
-
-    private static List<UpdateContentItem> GetContentList(global::TabulaRasa.UpdateDef def) =>
-        [new UpdateContentItem { text = def.content }];
-
-    private static List<UpdateLink>? GetLinks(global::TabulaRasa.UpdateDef _) => null;
-#else
-    private static bool HasContent(global::TabulaRasa.UpdateDef def) =>
-        !def.content.NullOrEmpty() || !def.contentList.NullOrEmpty();
+    private static bool HasContent(global::TabulaRasa.UpdateDef def) => !def.content.NullOrEmpty()
+#if !v1_3
+        || !def.contentList.NullOrEmpty()
+#endif
+    ;
 
     private static List<UpdateContentItem> GetContentList(global::TabulaRasa.UpdateDef def)
     {
         List<UpdateContentItem> contentList = def.content.NullOrEmpty()
             ? []
             : [new UpdateContentItem { text = def.content }];
+#if !v1_3
         if (def.contentList != null)
         {
             contentList.AddRange(def.contentList.Select(ToContentItem));
         }
+#endif
         return contentList;
     }
 
+#if v1_3
+    // Tabula Rasa's 1.3 release has only the plain-text `content` field: no contentList or links.
+    private static List<UpdateLink>? GetLinks(global::TabulaRasa.UpdateDef _) => null;
+#else
     private static List<UpdateLink>? GetLinks(global::TabulaRasa.UpdateDef def) =>
         def.links?.Select(ToLink).ToList();
 

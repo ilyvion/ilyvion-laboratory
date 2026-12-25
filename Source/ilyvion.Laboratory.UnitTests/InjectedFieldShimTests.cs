@@ -182,6 +182,26 @@ internal static class VoidReturnFields
         throw new InvalidOperationException("not injected");
 }
 
+/// <summary>
+/// Marks only the accessor in <see cref="ScannedFields"/>, so that a scan of this whole assembly
+/// doesn't bind or reject the other tests' declarations.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Property)]
+internal sealed class ScannedInjectedFieldAttribute : Attribute;
+
+internal static class ScannedFields
+{
+    extension(InjectionTarget target)
+    {
+        [ScannedInjectedField]
+        public int Scanned
+        {
+            get => throw new InvalidOperationException("not injected");
+            set => throw new InvalidOperationException("not injected");
+        }
+    }
+}
+
 #pragma warning restore CA1822 // Mark members as static
 
 internal sealed class NonStaticFieldHost
@@ -237,6 +257,40 @@ public sealed class InjectedFieldShimTests : IClassFixture<ValidInjectedFields>
 
         Assert.Equal(0, result.Bound);
         Assert.Empty(result.Errors);
+    }
+
+    [Fact]
+    public static void OnlyAssembliesThatReferenceTheLibraryAreScanned()
+    {
+        var consumer = typeof(InjectedFieldShimTests).Assembly;
+        var unrelated = typeof(Assert).Assembly;
+
+        var types = InjectedFieldShim.GetTypesToScan([unrelated, consumer]).ToList();
+
+        Assert.Contains(typeof(InjectionTargetFields), types);
+        Assert.DoesNotContain(types, type => type.Assembly != consumer);
+    }
+
+    [Fact]
+    public static void AnAssemblyListedTwiceIsScannedOnce()
+    {
+        var consumer = typeof(InjectedFieldShimTests).Assembly;
+
+        var types = InjectedFieldShim.GetTypesToScan([consumer, consumer]);
+
+        Assert.Single(types, typeof(InjectionTargetFields));
+    }
+
+    [Fact]
+    public static void ScanningAnAssemblyBindsItsExtensionProperties()
+    {
+        var result = InjectedFieldShim.Process(
+            InjectedFieldShim.GetTypesToScan([typeof(ScannedFields).Assembly]),
+            typeof(ScannedInjectedFieldAttribute).FullName!
+        );
+
+        Assert.Empty(result.Errors);
+        Assert.Equal(1, result.Bound);
     }
 
     [Fact]
