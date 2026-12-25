@@ -290,6 +290,74 @@ internal sealed class ScribeEitherTests
         Expect.IsTrue(loaded.UnwrapLeft() is null);
     }
 
+    [Test]
+    public static void DefLookModeRoundTripsLeftValue()
+    {
+        var loaded = ScribeRoundTripHarness<ThingDef, int>.RoundTrip(
+            Either<ThingDef, int>.Left(ThingDefOf.Silver),
+            leftLookMode: LookMode.Def,
+            rightLookMode: LookMode.Value
+        );
+
+        Expect.IsTrue(loaded is { IsLeft: true });
+        Expect.IsTrue(ReferenceEquals(loaded!.UnwrapLeft(), ThingDefOf.Silver));
+    }
+
+    [Test]
+    public static void DefLookModeRoundTripsDifferentDefTypesOnEachSide()
+    {
+        var left = ScribeRoundTripHarness<ThingDef, BodyDef>.RoundTrip(
+            Either<ThingDef, BodyDef>.Left(ThingDefOf.Silver),
+            leftLookMode: LookMode.Def,
+            rightLookMode: LookMode.Def
+        );
+        var right = ScribeRoundTripHarness<ThingDef, BodyDef>.RoundTrip(
+            Either<ThingDef, BodyDef>.Right(BodyDefOf.Human),
+            leftLookMode: LookMode.Def,
+            rightLookMode: LookMode.Def
+        );
+
+        Expect.IsTrue(left is { IsLeft: true });
+        Expect.IsTrue(ReferenceEquals(left!.UnwrapLeft(), ThingDefOf.Silver));
+        Expect.IsTrue(right is { IsRight: true });
+        Expect.IsTrue(ReferenceEquals(right!.UnwrapRight(), BodyDefOf.Human));
+    }
+
+    [Test]
+    public static void DefLookModeRoundTripsNullValue()
+    {
+        var loaded = ScribeRoundTripHarness<ThingDef?, int>.RoundTrip(
+            Either<ThingDef?, int>.Left(null),
+            leftLookMode: LookMode.Def,
+            rightLookMode: LookMode.Value
+        );
+
+        Expect.IsTrue(loaded is { IsLeft: true });
+        Expect.IsTrue(loaded!.UnwrapLeft() is null);
+    }
+
+#if v1_7_OR_GREATER
+    // Regression guard: every call looked Scribe_Defs.Look up and invoked it through reflection.
+    [Test]
+    public static void LookDefAllocatesNothingAfterTheFirstCall()
+    {
+        // Scribe_Defs.Look itself does nothing while Scribe is inactive.
+        Expect.AreEqual(LoadSaveMode.Inactive, Scribe.mode);
+        var def = ThingDefOf.Silver;
+        Scribe_Either.LookDef(ref def, "def");
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1000; i++)
+        {
+            Scribe_Either.LookDef(ref def, "def");
+        }
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Expect.AreEqual(0L, allocated);
+        Expect.IsTrue(ReferenceEquals(def, ThingDefOf.Silver));
+    }
+#endif
+
     private sealed class UnresolvableLookModeValue;
 
     // Regression guard: this error was logged without the mod-name prefix.

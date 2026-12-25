@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ilyvion's Laboratory applies its patches with its package ID, ilyvion.laboratory, as Harmony ID. Mods that order their patches before or after the ones from ilyvion's Laboratory have to use this ID.
 - If a RimWorld or Tabula Rasa update breaks the integration with Tabula Rasa, the integration is turned off and Tabula Rasa shows its own updates again.
 - GUIScope's methods, such as GUIScope.Color, no longer allocate memory in a using statement, so windows create less garbage for the game to clean up. Mods get this when they are recompiled with C# 13 or later. The versions that return an IDisposable are obsolete and will be removed in 0.40.0; compiled mods keep working until then.
+- Saving and loading an Either that holds a def with Scribe_Either is faster and creates less garbage for the game to clean up.
 
 ### Fixed
 

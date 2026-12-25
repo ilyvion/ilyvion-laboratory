@@ -837,16 +837,7 @@ public static class Scribe_Either
                 }
                 else
                 {
-                    // We need to use the most specific Def type available when calling
-                    // Scribe_Defs.Look, so we use reflection to get the most specific
-                    // generic method definition that we can.
-                    var method = AccessTools.Method(typeof(Scribe_Defs), nameof(Scribe_Defs.Look));
-                    var genericMethod = method.MakeGenericMethod(typeof(T));
-
-                    var parameters = new object?[] { value, label };
-
-                    _ = genericMethod.Invoke(null, parameters);
-                    value = (T)parameters[0]!;
+                    LookDef(ref value, label);
                 }
                 break;
             case LookMode.LocalTargetInfo:
@@ -924,5 +915,31 @@ public static class Scribe_Either
             default:
                 throw new ArgumentOutOfRangeException(nameof(lookMode), lookMode, null);
         }
+    }
+
+    /// <summary>
+    /// Calls <see cref="Scribe_Defs.Look"/> with <typeparamref name="T"/> as its def type, which
+    /// the compiler can't do because <typeparamref name="T"/> isn't constrained to
+    /// <see cref="Def"/>.
+    /// </summary>
+    internal static void LookDef<T>(ref T value, string label) =>
+        (DefLook<T>.Cached ??= DefLook<T>.Create())(ref value, label);
+
+    private delegate void DefLookDelegate<T>(ref T value, string label);
+
+    private static class DefLook<T>
+    {
+        // Not a field initializer, which would wrap the exception for an unsuitable T in a
+        // TypeInitializationException.
+        public static DefLookDelegate<T>? Cached;
+
+        public static DefLookDelegate<T> Create() =>
+            (DefLookDelegate<T>)
+                Delegate.CreateDelegate(
+                    typeof(DefLookDelegate<T>),
+                    AccessTools
+                        .Method(typeof(Scribe_Defs), nameof(Scribe_Defs.Look))
+                        .MakeGenericMethod(typeof(T))
+                );
     }
 }
