@@ -157,7 +157,7 @@ public class GraphRenderer(GraphSeries[] series)
     public void DrawGraph(in Rect rect, in float[][] data, in float[]?[]? targetData) =>
         DrawGraph(rect, data, targetData, _shownFloatRows, wholeNumbers: false);
 
-#pragma warning disable CA1502
+#pragma warning disable CA1502, CA1506
     private void DrawGraph<T>(
         Rect rect,
         T[][] data,
@@ -165,7 +165,7 @@ public class GraphRenderer(GraphSeries[] series)
         ShownRows<T> shownRows,
         bool wholeNumbers
     )
-#pragma warning restore CA1502
+#pragma warning restore CA1502, CA1506
         where T : struct, IConvertible
     {
         ArgumentNullException.ThrowIfNull(data);

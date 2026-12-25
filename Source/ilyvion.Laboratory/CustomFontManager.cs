@@ -94,7 +94,8 @@ public class CustomFontManager
 
     /// <summary>
     /// Measures <paramref name="text"/> at the size the current key was registered with, whatever
-    /// <see cref="GUIScope.FontSize"/> or <see cref="GUIScope.FontStyle"/> is active.
+    /// <see cref="GUIScope.FontSize(in int)"/> or <see cref="GUIScope.FontStyle(in FontStyle)"/>
+    /// is active.
     /// </summary>
     private float MeasureHeight(string text)
     {
@@ -385,8 +386,8 @@ public class CustomFontManager
     /// <summary>
     /// Draws text in the font registered for <paramref name="key"/> until <see cref="ClearFont"/>
     /// is called. A key without a registered font is logged as an error once, and leaves text in
-    /// the game's own font. Use <see cref="UI.GUIScope.CustomFont"/> to go back to the previous
-    /// font automatically.
+    /// the game's own font. Use <see cref="UI.GUIScope.CustomFont(in string)"/> to go back to the
+    /// previous font automatically.
     /// </summary>
     [SinceVersion(0, 2, 0)]
     public void UseFont(string key)

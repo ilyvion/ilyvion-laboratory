@@ -6,121 +6,143 @@
 
 namespace ilyvion.Laboratory.UI;
 
+/// <summary>
+/// Changes GUI state until the returned scope is disposed.
+/// </summary>
+/// <remarks>
+/// The scopes are structs, so a <c>using</c> doesn't allocate. Don't dispose copies of a scope: each
+/// copy restores the state. A <c>default</c> scope does nothing when disposed.
+/// </remarks>
 [SinceVersion(0, 2, 0)]
 public static class GUIScope
 {
-    private record struct WidgetGroupScope : IDisposable
+    // A method can't be overloaded on its return type alone, so the factories that return a struct
+    // differ from the obsolete ones in passing their argument with or without `in`.
+
+#pragma warning disable CA1034 // Top-level names like ColorScope could clash with other mods' types.
+    [SinceVersion(0, 35, 0)]
+    public record struct WidgetGroupScope : IDisposable
     {
-        public WidgetGroupScope(in Rect rect)
+        internal WidgetGroupScope(in Rect rect)
         {
             Widgets.BeginGroup(rect);
         }
 
-        private bool _disposed;
+        private bool _active = true;
 
+        [SinceVersion(0, 35, 0)]
         public void Dispose()
         {
-            if (!_disposed)
+            if (_active)
             {
                 Widgets.EndGroup();
-                _disposed = true;
+                _active = false;
             }
         }
     }
 
-    private record struct TextAnchorScope : IDisposable
+    [SinceVersion(0, 35, 0)]
+    public record struct TextAnchorScope : IDisposable
     {
         private readonly TextAnchor _original;
 
-        public TextAnchorScope(TextAnchor anchor)
+        internal TextAnchorScope(TextAnchor anchor)
         {
             _original = Text.Anchor;
             Text.Anchor = anchor;
         }
 
-        private bool _disposed;
+        private bool _active = true;
 
+        [SinceVersion(0, 35, 0)]
         public void Dispose()
         {
-            if (!_disposed)
+            if (_active)
             {
                 Text.Anchor = _original;
-                _disposed = true;
+                _active = false;
             }
         }
     }
 
-    private record struct WordWrapScope : IDisposable
+    [SinceVersion(0, 35, 0)]
+    public record struct WordWrapScope : IDisposable
     {
         private readonly bool _original;
 
-        public WordWrapScope(bool wordWrap)
+        internal WordWrapScope(bool wordWrap)
         {
             _original = Text.WordWrap;
             Text.WordWrap = wordWrap;
         }
 
-        private bool _disposed;
+        private bool _active = true;
 
+        [SinceVersion(0, 35, 0)]
         public void Dispose()
         {
-            if (!_disposed)
+            if (_active)
             {
                 Text.WordWrap = _original;
-                _disposed = true;
+                _active = false;
             }
         }
     }
 
-    private record struct ColorScope : IDisposable
+    [SinceVersion(0, 35, 0)]
+    public record struct ColorScope : IDisposable
     {
         private readonly Color _original;
 
-        public ColorScope(Color color)
+        internal ColorScope(Color color)
         {
             _original = GUI.color;
             GUI.color = color;
         }
 
-        private bool _disposed;
+        private bool _active = true;
 
+        [SinceVersion(0, 35, 0)]
         public void Dispose()
         {
-            if (!_disposed)
+            if (_active)
             {
                 GUI.color = _original;
-                _disposed = true;
+                _active = false;
             }
         }
     }
 
-    private record struct FontScope : IDisposable
+    [SinceVersion(0, 35, 0)]
+    public record struct FontScope : IDisposable
     {
         private readonly GameFont _original;
 
-        public FontScope(GameFont font)
+        internal FontScope(GameFont font)
         {
             _original = Text.Font;
             Text.Font = font;
         }
 
-        private bool _disposed;
+        private bool _active = true;
 
+        [SinceVersion(0, 35, 0)]
         public void Dispose()
         {
-            if (!_disposed)
+            if (_active)
             {
                 Text.Font = _original;
-                _disposed = true;
+                _active = false;
             }
         }
     }
 
-    private record struct FontSizeScope : IDisposable
+    [SinceVersion(0, 35, 0)]
+    public record struct FontSizeScope : IDisposable
     {
         private readonly int _original;
 
-        public FontSizeScope(int size)
+        internal FontSizeScope(int size)
         {
             var curFontStyle = Text.CurFontStyle;
 
@@ -128,23 +150,25 @@ public static class GUIScope
             curFontStyle.fontSize = size;
         }
 
-        private bool _disposed;
+        private bool _active = true;
 
+        [SinceVersion(0, 35, 0)]
         public void Dispose()
         {
-            if (!_disposed)
+            if (_active)
             {
                 Text.CurFontStyle.fontSize = _original;
-                _disposed = true;
+                _active = false;
             }
         }
     }
 
-    private record struct FontStyleScope : IDisposable
+    [SinceVersion(0, 35, 0)]
+    public record struct FontStyleScope : IDisposable
     {
         private readonly FontStyle _original;
 
-        public FontStyleScope(FontStyle fontStyle)
+        internal FontStyleScope(FontStyle fontStyle)
         {
             var curFontStyle = Text.CurFontStyle;
 
@@ -152,56 +176,65 @@ public static class GUIScope
             curFontStyle.fontStyle = fontStyle;
         }
 
-        private bool _disposed;
+        private bool _active = true;
 
+        [SinceVersion(0, 35, 0)]
         public void Dispose()
         {
-            if (!_disposed)
+            if (_active)
             {
                 Text.CurFontStyle.fontStyle = _original;
-                _disposed = true;
+                _active = false;
             }
         }
     }
 
-    private record struct CustomFontScope : IDisposable
+    [SinceVersion(0, 35, 0)]
+    public record struct CustomFontScope : IDisposable
     {
         private readonly string? _original;
 
-        public CustomFontScope(string key)
+        internal CustomFontScope(string key)
         {
             _original = CustomFontManager.Instance.CurrentFontKey;
             CustomFontManager.Instance.UseFont(key);
         }
 
-        private bool _disposed;
+        private bool _active = true;
 
+        [SinceVersion(0, 35, 0)]
         public void Dispose()
         {
-            if (!_disposed)
+            if (_active)
             {
                 CustomFontManager.Instance.SetCurrentFontKey(_original);
-                _disposed = true;
+                _active = false;
             }
         }
     }
 
-    private readonly record struct MultiScope : IDisposable
+    [SinceVersion(0, 35, 0)]
+    public record struct MultiScope : IDisposable
     {
-        private readonly FontSizeScope? _fontSizeScope;
-        private readonly FontScope? _fontScope;
-        private readonly ColorScope? _colorScope;
-        private readonly WordWrapScope? _wordWrapScope;
-        private readonly TextAnchorScope? _textAnchorScope;
+        // Not readonly or nullable: disposing a copy wouldn't mark the scope itself as disposed.
+        private FontStyleScope _fontStyleScope;
+        private FontSizeScope _fontSizeScope;
+        private FontScope _fontScope;
+        private ColorScope _colorScope;
+        private WordWrapScope _wordWrapScope;
+        private TextAnchorScope _textAnchorScope;
 
-        public MultiScope(
+        internal MultiScope(
             int? fontSize,
             GameFont? gameFont,
             Color? color,
             bool? wordWrap,
-            TextAnchor? textAnchor
+            TextAnchor? textAnchor,
+            FontStyle? fontStyle
         )
         {
+            // The font size and style belong to the current font, so they are set after the font
+            // and restored before it.
             if (gameFont.HasValue)
             {
                 _fontScope = new FontScope(gameFont.Value);
@@ -209,6 +242,10 @@ public static class GUIScope
             if (fontSize.HasValue)
             {
                 _fontSizeScope = new FontSizeScope(fontSize.Value);
+            }
+            if (fontStyle.HasValue)
+            {
+                _fontStyleScope = new FontStyleScope(fontStyle.Value);
             }
             if (color.HasValue)
             {
@@ -224,17 +261,28 @@ public static class GUIScope
             }
         }
 
+        [SinceVersion(0, 35, 0)]
         public void Dispose()
         {
-            _fontSizeScope?.Dispose();
-            _fontScope?.Dispose();
-            _colorScope?.Dispose();
-            _wordWrapScope?.Dispose();
-            _textAnchorScope?.Dispose();
+            _fontStyleScope.Dispose();
+            _fontSizeScope.Dispose();
+            _fontScope.Dispose();
+            _colorScope.Dispose();
+            _wordWrapScope.Dispose();
+            _textAnchorScope.Dispose();
         }
     }
+#pragma warning restore CA1034
+
+    [SinceVersion(0, 35, 0)]
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]
+    public static WidgetGroupScope WidgetGroup(Rect rect) => new(rect);
 
     [SinceVersion(0, 2, 0)]
+    [Obsolete(
+        "Pass the rect without in to use the overload that returns a WidgetGroupScope. "
+            + "Will be removed in 0.40.0."
+    )]
     public static IDisposable WidgetGroup(in Rect rect) => new WidgetGroupScope(rect);
 
     [SinceVersion(0, 2, 0)]
@@ -249,22 +297,70 @@ public static class GUIScope
             showScrollbars
         );
 
+    [SinceVersion(0, 35, 0)]
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]
+    public static TextAnchorScope TextAnchor(in TextAnchor textAnchor) => new(textAnchor);
+
     [SinceVersion(0, 2, 0)]
+    [Obsolete(
+        "Use the overload that returns a TextAnchorScope, which C# 13 and later choose by default. "
+            + "Will be removed in 0.40.0."
+    )]
     public static IDisposable TextAnchor(TextAnchor textAnchor) => new TextAnchorScope(textAnchor);
 
+    [SinceVersion(0, 35, 0)]
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]
+    public static WordWrapScope WordWrap(in bool wordWrap) => new(wordWrap);
+
     [SinceVersion(0, 2, 0)]
+    [Obsolete(
+        "Use the overload that returns a WordWrapScope, which C# 13 and later choose by default. "
+            + "Will be removed in 0.40.0."
+    )]
     public static IDisposable WordWrap(bool wordWrap) => new WordWrapScope(wordWrap);
 
+    [SinceVersion(0, 35, 0)]
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]
+    public static ColorScope Color(in Color color) => new(color);
+
     [SinceVersion(0, 2, 0)]
+    [Obsolete(
+        "Use the overload that returns a ColorScope, which C# 13 and later choose by default. "
+            + "Will be removed in 0.40.0."
+    )]
     public static IDisposable Color(Color color) => new ColorScope(color);
 
+    [SinceVersion(0, 35, 0)]
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]
+    public static FontScope Font(in GameFont gameFont) => new(gameFont);
+
     [SinceVersion(0, 2, 0)]
+    [Obsolete(
+        "Use the overload that returns a FontScope, which C# 13 and later choose by default. "
+            + "Will be removed in 0.40.0."
+    )]
     public static IDisposable Font(GameFont gameFont) => new FontScope(gameFont);
 
+    [SinceVersion(0, 35, 0)]
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]
+    public static FontSizeScope FontSize(in int fontSize) => new(fontSize);
+
     [SinceVersion(0, 2, 0)]
+    [Obsolete(
+        "Use the overload that returns a FontSizeScope, which C# 13 and later choose by default. "
+            + "Will be removed in 0.40.0."
+    )]
     public static IDisposable FontSize(int fontSize) => new FontSizeScope(fontSize);
 
+    [SinceVersion(0, 35, 0)]
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]
+    public static FontStyleScope FontStyle(in FontStyle fontStyle) => new(fontStyle);
+
     [SinceVersion(0, 21, 0)]
+    [Obsolete(
+        "Use the overload that returns a FontStyleScope, which C# 13 and later choose by default. "
+            + "Will be removed in 0.40.0."
+    )]
     public static IDisposable FontStyle(FontStyle fontStyle) => new FontStyleScope(fontStyle);
 
     /// <summary>
@@ -272,17 +368,42 @@ public static class GUIScope
     /// <see cref="CustomFontManager.AddFont"/>, and goes back to the font that was in use before,
     /// custom or not, when disposed.
     /// </summary>
+    [SinceVersion(0, 35, 0)]
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]
+    public static CustomFontScope CustomFont(in string key) => new(key);
+
+    /// <inheritdoc cref="CustomFont(in string)"/>
     [SinceVersion(0, 33, 0)]
+    [Obsolete(
+        "Use the overload that returns a CustomFontScope, which C# 13 and later choose by default. "
+            + "Will be removed in 0.40.0."
+    )]
     public static IDisposable CustomFont(string key) => new CustomFontScope(key);
 
-    [SinceVersion(0, 3, 0)]
-    public static IDisposable Multiple(
+    [SinceVersion(0, 35, 0)]
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]
+    public static MultiScope Multiple(
         int? fontSize = null,
         GameFont? gameFont = null,
         Color? color = null,
         bool? wordWrap = null,
-        TextAnchor? textAnchor = null
-    ) => new MultiScope(fontSize, gameFont, color, wordWrap, textAnchor);
+        TextAnchor? textAnchor = null,
+        FontStyle? fontStyle = null
+    ) => new(fontSize, gameFont, color, wordWrap, textAnchor, fontStyle);
+
+    // Without default values, so that calls that leave out arguments aren't ambiguous before C# 13.
+    [SinceVersion(0, 3, 0)]
+    [Obsolete(
+        "Use the overload that returns a MultiScope, which C# 13 and later choose by default. "
+            + "Will be removed in 0.40.0."
+    )]
+    public static IDisposable Multiple(
+        int? fontSize,
+        GameFont? gameFont,
+        Color? color,
+        bool? wordWrap,
+        TextAnchor? textAnchor
+    ) => new MultiScope(fontSize, gameFont, color, wordWrap, textAnchor, null);
 }
 
 [SinceVersion(0, 2, 0)]

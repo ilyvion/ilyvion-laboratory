@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Coroutines can give a result. Start one with StartCoroutine<T>, such as StartCoroutine<int>(result => CountItems(map, result)), and set result.Value in the coroutine. Once it has finished, the value is in the Result of the CoroutineHandle<T> that StartCoroutine returned. Result throws an exception if the coroutine hasn't finished, failed or was cancelled; HasResult tells whether it can be read, and TryGetResult returns false instead of throwing.
 - CachedValue can be made out of date by a signal. Create a CacheSignal, set it as the InvalidatedBy of any number of CachedValues, and call its Raise method when something they depend on changes. They are updated the next time they are read, and still go out of date after their update interval if the signal isn't raised.
 - Mods can tell when the player changes the number in a NumericField. Draw it with DrawAndCheckChanged or DrawLabeledAndCheckChanged, which return true when the number was changed.
+- GUIScope.Multiple can set the font style, with its fontStyle parameter.
 
 ### Changed
 
@@ -38,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The compiler warns when the value from CachedValue.TryGetValue is used without a null check, if the type of the CachedValue is nullable, such as CachedValue<string?>.
 - ilyvion's Laboratory applies its patches with its package ID, ilyvion.laboratory, as Harmony ID. Mods that order their patches before or after the ones from ilyvion's Laboratory have to use this ID.
 - If a RimWorld or Tabula Rasa update breaks the integration with Tabula Rasa, the integration is turned off and Tabula Rasa shows its own updates again.
+- GUIScope's methods, such as GUIScope.Color, no longer allocate memory in a using statement, so windows create less garbage for the game to clean up. Mods get this when they are recompiled with C# 13 or later. The versions that return an IDisposable are obsolete and will be removed in 0.40.0; compiled mods keep working until then.
 
 ### Fixed
 
@@ -50,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - RunCoroutineImmediatelyToCompletion stops running a coroutine that was started elsewhere once nothing waits for it any more.
 - ColorExtensions.Muted keeps the transparency of the color. Graph series with a semi-transparent color got an opaque target line and an opaque legend entry when hidden before.
 - Disabled buttons without a background, drawn with IlyvionWidgets.DisableableButtonText, no longer light up as if they could be clicked when the mouse is over them.
+- Disposing a GUIScope.Multiple scope more than once no longer restores the font, color and other settings again.
 
 ## [0.34.0] - 2026-12-25
 

@@ -44,6 +44,169 @@ internal sealed class GUIScopeTests
         }
     }
 
+    [Test]
+    public static void DisposingAMultipleScopeAgainLeavesTheCurrentStateAlone()
+    {
+        var originalColor = GUI.color;
+        try
+        {
+            var scope = GUIScope.Multiple(color: Color.red);
+            scope.Dispose();
+            GUI.color = Color.green;
+
+            scope.Dispose();
+
+            Expect.AreEqual(Color.green, GUI.color);
+        }
+        finally
+        {
+            GUI.color = originalColor;
+        }
+    }
+
+    [Test]
+    public static void MultipleSetsTheFontStyleOfTheNewFontAndRestoresIt()
+    {
+        var originalFont = Text.Font;
+        try
+        {
+            Text.Font = GameFont.Medium;
+            var originalMediumStyle = Text.CurFontStyle.fontStyle;
+            Text.Font = GameFont.Small;
+            var originalSmallStyle = Text.CurFontStyle.fontStyle;
+
+            using (GUIScope.Multiple(gameFont: GameFont.Medium, fontStyle: FontStyle.BoldAndItalic))
+            {
+                Expect.AreEqual(GameFont.Medium, Text.Font);
+                Expect.AreEqual(FontStyle.BoldAndItalic, Text.CurFontStyle.fontStyle);
+            }
+
+            Expect.AreEqual(GameFont.Small, Text.Font);
+            Expect.AreEqual(originalSmallStyle, Text.CurFontStyle.fontStyle);
+
+            Text.Font = GameFont.Medium;
+            Expect.AreEqual(originalMediumStyle, Text.CurFontStyle.fontStyle);
+        }
+        finally
+        {
+            Text.Font = originalFont;
+        }
+    }
+
+    private static Type ReturnTypeOf<T>(Func<T> _) => typeof(T);
+
+    // A using boxes the scope if the call it has is compiled to a factory that returns IDisposable.
+    [Test]
+    public static void OrdinaryCallsUseTheFactoriesThatReturnStructs()
+    {
+        Expect.AreEqual(
+            typeof(GUIScope.WidgetGroupScope),
+            ReturnTypeOf(() => GUIScope.WidgetGroup(new Rect(0f, 0f, 1f, 1f)))
+        );
+        Expect.AreEqual(
+            typeof(GUIScope.TextAnchorScope),
+            ReturnTypeOf(() => GUIScope.TextAnchor(TextAnchor.MiddleCenter))
+        );
+        Expect.AreEqual(
+            typeof(GUIScope.WordWrapScope),
+            ReturnTypeOf(() => GUIScope.WordWrap(true))
+        );
+        Expect.AreEqual(typeof(GUIScope.ColorScope), ReturnTypeOf(() => GUIScope.Color(Color.red)));
+        Expect.AreEqual(
+            typeof(GUIScope.FontScope),
+            ReturnTypeOf(() => GUIScope.Font(GameFont.Tiny))
+        );
+        Expect.AreEqual(typeof(GUIScope.FontSizeScope), ReturnTypeOf(() => GUIScope.FontSize(9)));
+        Expect.AreEqual(
+            typeof(GUIScope.FontStyleScope),
+            ReturnTypeOf(() => GUIScope.FontStyle(FontStyle.Bold))
+        );
+        Expect.AreEqual(
+            typeof(GUIScope.CustomFontScope),
+            ReturnTypeOf(() => GUIScope.CustomFont("key"))
+        );
+        Expect.AreEqual(
+            typeof(GUIScope.MultiScope),
+            ReturnTypeOf(() => GUIScope.Multiple(color: Color.red))
+        );
+        Expect.AreEqual(
+            typeof(GUIScope.MultiScope),
+            ReturnTypeOf(() => GUIScope.Multiple(null, null, null, null, null))
+        );
+    }
+
+    // Mods compiled against earlier versions call these signatures.
+    [Test]
+    public static void FactoriesThatReturnIDisposableStillExist()
+    {
+        var expected = new Dictionary<string, Type[]>
+        {
+            [nameof(GUIScope.WidgetGroup)] = [typeof(Rect).MakeByRefType()],
+            [nameof(GUIScope.TextAnchor)] = [typeof(TextAnchor)],
+            [nameof(GUIScope.WordWrap)] = [typeof(bool)],
+            [nameof(GUIScope.Color)] = [typeof(Color)],
+            [nameof(GUIScope.Font)] = [typeof(GameFont)],
+            [nameof(GUIScope.FontSize)] = [typeof(int)],
+            [nameof(GUIScope.FontStyle)] = [typeof(FontStyle)],
+            [nameof(GUIScope.CustomFont)] = [typeof(string)],
+            [nameof(GUIScope.Multiple)] =
+            [
+                typeof(int?),
+                typeof(GameFont?),
+                typeof(Color?),
+                typeof(bool?),
+                typeof(TextAnchor?),
+            ],
+        };
+
+        foreach (var (name, parameterTypes) in expected)
+        {
+            var method = typeof(GUIScope).GetMethod(name, parameterTypes);
+            Expect.AreEqual(typeof(IDisposable), method?.ReturnType, name);
+        }
+    }
+
+    [Test]
+    public static void FactoryThatReturnsIDisposableStillSetsAndRestoresTheColor()
+    {
+        var originalColor = GUI.color;
+        try
+        {
+            GUI.color = Color.green;
+            var method = typeof(GUIScope).GetMethod(nameof(GUIScope.Color), [typeof(Color)]);
+
+            using (method?.Invoke(null, [Color.red]) as IDisposable)
+            {
+                Expect.AreEqual(Color.red, GUI.color);
+            }
+
+            Expect.AreEqual(Color.green, GUI.color);
+        }
+        finally
+        {
+            GUI.color = originalColor;
+        }
+    }
+
+    [Test]
+    public static void DisposingADefaultScopeDoesNothing()
+    {
+        var originalColor = GUI.color;
+        try
+        {
+            GUI.color = Color.green;
+
+            default(GUIScope.ColorScope).Dispose();
+            default(GUIScope.MultiScope).Dispose();
+
+            Expect.AreEqual(Color.green, GUI.color);
+        }
+        finally
+        {
+            GUI.color = originalColor;
+        }
+    }
+
     // Regression guard for commit 551ad5e: ScrollViewScope.Dispose() used to call
     // Widgets.EndScrollView() unconditionally, so disposing the same scope more than once
     // ended the scroll view group multiple times. TryMarkDisposed is the extracted guard that
