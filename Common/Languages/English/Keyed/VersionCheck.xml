@@ -3,7 +3,7 @@
 <LanguageData>
     <!-- {0}: the list of requirements, one per line -->
     <!-- params: {0}: requirements -->
-    <ilyvion.Laboratory.VersionCheck.Dialog.Text>Some mod(s) have indicated that they require a newer version of another mod than you are currently running. The mod(s) that required newer versions are:\n{0}\n\nIf you use Steam, you can force an update by exiting the game, and unsubscribe and resubscribe to the affected mod(s) on the workshop. If you're manually installing the mod, you can find the latest version on the mod's GitHub's releases page.\n\nYou will most likely run into errors if you keep playing with an older version than the dependent mods require.</ilyvion.Laboratory.VersionCheck.Dialog.Text>
+    <ilyvion.Laboratory.VersionCheck.Dialog.Text>Some mod(s) have indicated that they require a newer version of another mod than you are currently running. The mod(s) that require newer versions are:\n{0}\n\nIf you use Steam, you can force an update by exiting the game, and unsubscribe and resubscribe to the affected mod(s) on the workshop. If you're manually installing the mod, you can find the latest version on the mod's GitHub's releases page.\n\nYou will most likely run into errors if you keep playing with an older version than the dependent mods require.</ilyvion.Laboratory.VersionCheck.Dialog.Text>
     <!-- {0}: the mod with the requirement, {1}: the mod it requires, {2}: the required version, {3}: the installed version -->
     <!-- params: {0}: requiringModName, {1}: targetModName, {2}: requiredVersion, {3}: actualVersion -->
     <ilyvion.Laboratory.VersionCheck.Dialog.Requirement>{0} requires {1} to be at least version {2}, but you have {3}</ilyvion.Laboratory.VersionCheck.Dialog.Requirement>
