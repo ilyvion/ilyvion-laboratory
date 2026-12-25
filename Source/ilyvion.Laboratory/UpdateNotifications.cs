@@ -634,10 +634,16 @@ internal static class ListingStandardUpdateExtensions
         Text.Font = GameFont.Small;
     }
 
-    public static void DoImage(this Listing_Standard listing, Texture2D image)
+    /// <summary>
+    /// Draws <paramref name="image"/> centered at its own size, or scaled down in proportion if it
+    /// is wider than <paramref name="maxWidth"/>.
+    /// </summary>
+    public static void DoImage(this Listing_Standard listing, Texture2D image, float maxWidth)
     {
-        var rect = listing.GetRect(image.height).Rounded();
-        GUI.DrawTexture(rect, image);
+        var width = Mathf.Min(image.width, maxWidth);
+        var row = listing.GetRect(image.height * (width / image.width));
+        var rect = new Rect(row.x + ((row.width - width) / 2f), row.y, width, row.height);
+        GUI.DrawTexture(rect.Rounded(), image);
         listing.Gap(4f);
     }
 }

@@ -202,4 +202,42 @@ internal sealed class UpdateDefExtensionsTests
 
         Expect.AreEqual("TestUpdate:1.0.0", Keys(MakeDef(UpdateMode.ChangeLog)));
     }
+
+    // The game sets no mod on a def that an XML patch adds. That used to be logged as a
+    // NullReferenceException.
+    private void ExpectOneWarningWithoutAMod(UpdateMode mode)
+    {
+        var def = MakeDef(mode);
+        def.date = "2024-03-14";
+        def.modContentPack = null;
+
+        var messages = LogCapture
+            .Run(() =>
+            {
+                for (var i = 0; i < 2; i++)
+                {
+                    Expect.IsEmpty(def.ToUpdateEntriesOrNone());
+                }
+            })
+            .Where(m => m.Message.Contains(def.defName, StringComparison.Ordinal))
+            .ToList();
+
+        Expect.AreEqual(1, messages.Count, "Messages");
+        var (message, type) = messages[0];
+        Expect.AreEqual(LogType.Warning, type, message);
+        Expect.IsTrue(
+            message.Contains("doesn't belong to a mod", StringComparison.Ordinal),
+            message
+        );
+    }
+
+    [Test]
+    [WarningsAllowed("doesn't belong to a mod")]
+    public void ARegularDefWithoutAModIsLeftOutWithOneWarning() =>
+        ExpectOneWarningWithoutAMod(UpdateMode.Regular);
+
+    [Test]
+    [WarningsAllowed("doesn't belong to a mod")]
+    public void AChangeLogDefWithoutAModIsLeftOutWithOneWarning() =>
+        ExpectOneWarningWithoutAMod(UpdateMode.ChangeLog);
 }

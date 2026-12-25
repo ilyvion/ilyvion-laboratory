@@ -72,13 +72,27 @@ internal static class UpdateDefExtensions
     /// <summary>
     /// Converts a def to its <see cref="UpdateEntry"/> values. Yields exactly one entry in
     /// <see cref="UpdateMode.Regular"/> mode, or one entry per released version section of the
-    /// def's changelog file in <see cref="UpdateMode.ChangeLog"/> mode (none, with a warning
-    /// logged once per def, if that file doesn't exist).
+    /// def's changelog file in <see cref="UpdateMode.ChangeLog"/> mode. Yields none, with a warning
+    /// logged once per def, if that file doesn't exist or the def doesn't belong to a mod.
     /// </summary>
     public static IEnumerable<UpdateEntry> ToUpdateEntries(this UpdateDef def)
     {
         if (def.hasErrors)
         {
+            yield break;
+        }
+
+        // The game sets no mod on a def that an XML patch adds.
+        if (def.modContentPack == null)
+        {
+            if (!def.hasLoggedEntryProblems)
+            {
+                def.hasLoggedEntryProblems = true;
+                Logger.LogWarning(
+                    $"The update {def.defName} is not shown: it doesn't belong to a mod, "
+                        + "which happens when an XML patch adds it. Define it in the mod's Defs folder."
+                );
+            }
             yield break;
         }
 

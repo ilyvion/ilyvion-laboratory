@@ -33,7 +33,8 @@ public class UpdateDef : Def
     public string? date;
 
     /// <summary>
-    /// Banner image shown at the top of the update's details, should be 500x40.
+    /// Banner image shown at the top of the update's details, such as one of 500x40. It is shown at
+    /// its own size, or scaled down in proportion if it is wider than the details.
     /// </summary>
     [SinceVersion(0, 23, 0)]
     public string? banner;

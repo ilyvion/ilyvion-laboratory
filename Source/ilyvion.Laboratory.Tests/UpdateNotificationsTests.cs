@@ -837,6 +837,125 @@ internal sealed class UpdateNotificationsTests
         }
     }
 
+    // The width of the details without and with their scroll bar.
+    private const float DetailsWidth = 468f;
+    private const float DetailsWidthWithScrollBar = 442f;
+
+    private static Texture2D? _detailsImage;
+    private static readonly HashSet<Rect> _detailsImageRects = [];
+
+    private static void UseDetailsImage(ref Texture2D? __result)
+    {
+        if (_drawingListing)
+        {
+            __result = _detailsImage;
+        }
+    }
+
+    private static void RecordDetailsImage(Rect position, Texture image)
+    {
+        if (_drawingListing && ReferenceEquals(image, _detailsImage))
+        {
+            _ = _detailsImageRects.Add(position);
+        }
+    }
+
+    /// <summary>
+    /// Draws the details of an entry with only an image of the given size, and records where the
+    /// image is drawn in <see cref="_detailsImageRects"/>.
+    /// </summary>
+    private static IEnumerator DrawDetailsImage(int width, int height)
+    {
+        var selected = MakeEntry("selected", new DateTime(2024, 1, 1)) with
+        {
+            ContentList = [new UpdateContentItem { image = "Some/Image" }],
+        };
+
+        using var restorer = PinPopup();
+        _detailsImageRects.Clear();
+        _detailsImage = new Texture2D(width, height);
+        try
+        {
+            using (
+                new ScopedMethodHook(
+                    AccessTools.Method(typeof(LazyTexture), nameof(LazyTexture.Get)),
+                    postfix: new HarmonyMethod(
+                        typeof(UpdateNotificationsTests),
+                        nameof(UseDetailsImage)
+                    )
+                )
+            )
+            using (
+                new ScopedMethodHook(
+                    AccessTools.Method(
+                        typeof(GUI),
+                        nameof(GUI.DrawTexture),
+                        [typeof(Rect), typeof(Texture)]
+                    ),
+                    prefix: new HarmonyMethod(
+                        typeof(UpdateNotificationsTests),
+                        nameof(RecordDetailsImage)
+                    )
+                )
+            )
+            {
+                yield return DrawPopup([selected], selected);
+            }
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(_detailsImage);
+            _detailsImage = null;
+        }
+
+        Expect.IsNotEmpty(_detailsImageRects, "The image was drawn");
+    }
+
+    // Images used to be stretched to the width of the details.
+    [Test]
+    public static IEnumerator AnImageThatFitsInTheDetailsKeepsItsSizeAndIsCentered()
+    {
+        yield return DrawDetailsImage(100, 40);
+
+        foreach (var rect in _detailsImageRects)
+        {
+            Expect.AreEqual(new Vector2(100f, 40f), rect.size, "Size");
+            Expect.IsTrue(
+                Mathf.Abs(rect.center.x - (DetailsWidth / 2f)) <= 1f
+                    || Mathf.Abs(rect.center.x - (DetailsWidthWithScrollBar / 2f)) <= 1f,
+                $"{rect} is centered"
+            );
+        }
+    }
+
+    // Wide images used to be squeezed to the width of the details at their full height.
+    [Test]
+    public static IEnumerator AnImageWiderThanTheDetailsIsScaledDownInProportion()
+    {
+        yield return DrawDetailsImage(1000, 200);
+
+        foreach (var rect in _detailsImageRects)
+        {
+            Expect.LessThanOrEqualTo(rect.xMax, DetailsWidth, "Right edge");
+            Expect.GreaterThan(rect.width, 400f, "Width");
+            Expect.LessThanOrEqualTo(Mathf.Abs(rect.height - (rect.width / 5f)), 1f, $"{rect}");
+        }
+    }
+
+    // At the full width of the details, this image is too tall to fit without a scroll bar. At the
+    // width that a scroll bar leaves, it fits without one.
+    [Test]
+    public static IEnumerator AnImageDoesNotChangeSizeWithTheScrollBar()
+    {
+        yield return DrawDetailsImage(1000, 1000);
+
+        Expect.AreEqual(
+            1,
+            _detailsImageRects.Select(rect => rect.size).Distinct().Count(),
+            $"Sizes in {string.Join(", ", _detailsImageRects)}"
+        );
+    }
+
     private sealed class ListingWindow(Action draw) : Window
     {
         public override void DoWindowContents(Rect inRect) => draw();

@@ -8,6 +8,7 @@ internal sealed class UpdateDetailsView
 {
     private const float IconSize = 18f;
     private const float IconSpacing = 22f;
+    private const float ScrollBarSpace = 26f;
 
     private string? _entryKey;
     private Vector2 _scrollPosition;
@@ -23,10 +24,13 @@ internal sealed class UpdateDetailsView
 
         var details = UpdateDetails.For(entry);
         var flag = _viewRectHeight > inRect.height;
+        // Images always leave room for the scroll bar. If they shrank when it appears, the contents
+        // could then fit without it, and it would appear and disappear on every draw.
+        var maxImageWidth = inRect.width - ScrollBarSpace;
         var viewRect = new Rect(
             inRect.x,
             inRect.y,
-            inRect.width - (flag ? 26f : 0f),
+            inRect.width - (flag ? ScrollBarSpace : 0f),
             _viewRectHeight
         );
         Widgets.BeginScrollView(inRect, ref _scrollPosition, viewRect);
@@ -37,17 +41,21 @@ internal sealed class UpdateDetailsView
         var bannerImage = details.Banner?.Get();
         if (bannerImage != null)
         {
-            listing.DoImage(bannerImage);
+            listing.DoImage(bannerImage, maxImageWidth);
             listing.GapLine();
         }
-        DoContents(listing, details);
+        DoContents(listing, details, maxImageWidth);
 
         _viewRectHeight = listing.CurHeight;
         listing.End();
         Widgets.EndScrollView();
     }
 
-    private static void DoContents(Listing_Standard listing, UpdateDetails details)
+    private static void DoContents(
+        Listing_Standard listing,
+        UpdateDetails details,
+        float maxImageWidth
+    )
     {
         foreach (var item in details.Items)
         {
@@ -62,7 +70,7 @@ internal sealed class UpdateDetailsView
             var image = item.Image?.Get();
             if (image != null)
             {
-                listing.DoImage(image);
+                listing.DoImage(image, maxImageWidth);
             }
         }
     }
