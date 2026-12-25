@@ -173,6 +173,51 @@ public sealed class CacheTests : IDisposable
     }
 
     [Fact]
+    public void RemoveWhereDropsMatchingFreshAndStaleEntriesWithoutUpdatingThem()
+    {
+        var runs = 0;
+        var cache = new CachedValues<string, int>(updateInterval: 10);
+        cache.Add("removed updater", () => ++runs);
+        cache.Add("kept updater", () => ++runs);
+        cache.Update("removed stale", 1);
+        cache.Update("kept stale", 2);
+        _tick = 11;
+        cache.Update("removed fresh", 3);
+        cache.Update("kept fresh", 4);
+
+        Assert.Equal(
+            3,
+            cache.RemoveWhere(key => key.StartsWith("removed", StringComparison.Ordinal))
+        );
+
+        Assert.Equal(0, runs);
+        Assert.Equal(3, cache.Count);
+        Assert.True(cache.ContainsKey("kept updater"));
+        Assert.True(cache.ContainsKey("kept stale"));
+        Assert.False(cache.TryGetValue("kept stale", out _));
+        Assert.True(cache.TryGetValue("kept fresh", out var kept));
+        Assert.Equal(4, kept);
+    }
+
+    [Fact]
+    public void RemoveWhereWithoutMatchesKeepsEverything()
+    {
+        var cache = new CachedValues<string, int>();
+        Assert.Equal(0, cache.RemoveWhere(_ => true));
+
+        cache.Update("key", 1);
+
+        Assert.Equal(0, cache.RemoveWhere(_ => false));
+        Assert.Equal(1, cache.Count);
+    }
+
+    [Fact]
+    public void RemoveWhereRejectsANullPredicate() =>
+        Assert.Throws<ArgumentNullException>(() =>
+            new CachedValues<string, int>().RemoveWhere(null!)
+        );
+
+    [Fact]
     public void ClearDropsAllEntries()
     {
         var cache = new CachedValues<string, int>();

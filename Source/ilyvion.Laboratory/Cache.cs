@@ -72,7 +72,7 @@ internal static class CacheDefaults
 
 /// <summary>
 /// A keyed collection of <see cref="CachedValue{T}"/>s. A stale entry stays in the collection until
-/// it is removed with <see cref="Remove"/> or <see cref="Clear"/>.
+/// it is removed with <see cref="Remove"/>, <see cref="RemoveWhere"/> or <see cref="Clear"/>.
 /// </summary>
 [SinceVersion(0, 5, 0)]
 [method: SinceVersion(0, 5, 0)]
@@ -187,6 +187,39 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
     /// <returns>whether there was an entry to remove</returns>
     [SinceVersion(0, 33, 0)]
     public bool Remove(TKey key) => _cacheEntries.Remove(key);
+
+    /// <summary>
+    /// Removes the entries whose key matches <paramref name="match"/>, fresh or stale. Never runs
+    /// their updaters.
+    /// </summary>
+    /// <param name="match">Whether to remove the entry for a key.</param>
+    /// <returns>how many entries were removed</returns>
+    [SinceVersion(0, 34, 0)]
+    public int RemoveWhere(Predicate<TKey> match)
+    {
+        ArgumentNullException.ThrowIfNull(match);
+
+        // .NET Framework doesn't allow removing from a dictionary while enumerating it.
+        List<TKey>? matchingKeys = null;
+        foreach (var key in _cacheEntries.Keys)
+        {
+            if (match(key))
+            {
+                (matchingKeys ??= []).Add(key);
+            }
+        }
+
+        if (matchingKeys == null)
+        {
+            return 0;
+        }
+
+        foreach (var key in matchingKeys)
+        {
+            _ = _cacheEntries.Remove(key);
+        }
+        return matchingKeys.Count;
+    }
 
     /// <summary>Removes all entries.</summary>
     [SinceVersion(0, 33, 0)]
