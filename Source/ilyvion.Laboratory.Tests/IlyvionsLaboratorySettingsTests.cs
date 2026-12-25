@@ -29,50 +29,14 @@ internal sealed class IlyvionsLaboratorySettingsTests
         var originalCutoffDate = UpdateNotifications.CutoffDate;
         try
         {
-            byte[] saved;
-            using (var memory = new MemoryStream())
-            {
-                CustomStreamScribeSaver.InitSaving(memory, "root");
-                try
-                {
-                    saveSettings.ExposeData();
-                    Scribe.saver.FinalizeSaving();
-                }
-                finally
-                {
-                    if (Scribe.mode != LoadSaveMode.Inactive)
-                    {
-                        Scribe.ForceStop();
-                    }
-                }
-                saved = memory.ToArray();
-            }
+            var xml = ScribeRoundTrip.Save(saveSettings);
 
             UpdateNotifications.MutedMods = [];
             var loaded = new IlyvionsLaboratorySettings { ShowModUpdatesModActive = loadModActive };
-            try
-            {
-                using (var reader = new StreamReader(new MemoryStream(saved)))
-                {
-                    CustomStreamReaderScribeLoader.InitLoading(reader);
-                }
-                loaded.ExposeData();
-                Scribe.loader.FinalizeLoading();
-            }
-            finally
-            {
-                if (Scribe.mode != LoadSaveMode.Inactive)
-                {
-                    Scribe.ForceStop();
-                }
-            }
+            ScribeRoundTrip.Load(xml, loaded);
 
             _loadedMutedMods = UpdateNotifications.MutedMods;
-            return (
-                loaded,
-                UpdateNotifications.ShowModUpdates,
-                System.Text.Encoding.UTF8.GetString(saved)
-            );
+            return (loaded, UpdateNotifications.ShowModUpdates, xml);
         }
         finally
         {

@@ -20,7 +20,7 @@ internal sealed class DebugExtensionsTests
         IlyvionModTests.WithPrefs(logVerbose: false, devMode: true, () => returned = value.Dump());
 
         Expect.AreEqual(value, returned);
-        IlyvionModTests.ExpectLoggedOnce(LogPrefix, $"DUMP: {value}");
+        LogAssertions.ExpectLoggedOnce(LogPrefix, $"DUMP: {value}");
     }
 
     [Test]
@@ -36,6 +36,6 @@ internal sealed class DebugExtensionsTests
         );
 
         Expect.AreEqual(value, returned);
-        IlyvionModTests.ExpectLoggedOnce(LogPrefix, $"DUMP: dumped {value}");
+        LogAssertions.ExpectLoggedOnce(LogPrefix, $"DUMP: dumped {value}");
     }
 }

@@ -34,7 +34,7 @@ internal sealed class XPathParentTests
         var parent = new XPathParent().GetBestParentFor(defs[0], $"[tag='{tag}']", []);
 
         Expect.IsNull(parent);
-        IlyvionModTests.ExpectLoggedOnce(
+        LogAssertions.ExpectLoggedOnce(
             LogPrefix,
             "No matches found for ilyvion.XPathParent using provided XPath fragment "
                 + $"'[tag='{tag}']' for node: \"ThingDef\". "
@@ -54,7 +54,7 @@ internal sealed class XPathParentTests
         var parent = new XPathParent().GetBestParentFor(defs[0], $"[tag='{tag}']", []);
 
         Expect.IsNull(parent);
-        IlyvionModTests.ExpectLoggedOnce(
+        LogAssertions.ExpectLoggedOnce(
             LogPrefix,
             "Multiple matches found for ilyvion.XPathParent using provided XPath fragment "
                 + $"'[tag='{tag}']' for node: \"ThingDef\". "

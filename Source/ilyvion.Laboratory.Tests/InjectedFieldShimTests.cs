@@ -79,10 +79,10 @@ internal sealed class InjectedFieldShimTests
             () => InjectedFieldShim.LogResult(new() { Bound = disabled })
         );
 
-        IlyvionModTests.ExpectLoggedOnce(
+        LogAssertions.ExpectLoggedOnce(
             "[ilyvion's Laboratory][VERBOSE]",
             $"Bound {enabled} injected field(s)."
         );
-        Expect.IsEmpty(IlyvionModTests.LoggedTexts($"Bound {disabled} injected field(s)."));
+        Expect.IsEmpty(LogAssertions.LoggedTexts($"Bound {disabled} injected field(s)."));
     }
 }

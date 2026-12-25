@@ -19,37 +19,6 @@ namespace ilyvion.Laboratory.Tests;
 internal sealed class ScribeEitherTests
 {
     /// <summary>
-    /// A <see cref="Stream"/> wrapper whose dispose is a no-op, so the wrapped stream survives
-    /// Scribe's own save/load lifecycle (which closes whatever stream it was handed) and can
-    /// still be read from/written to afterwards.
-    /// </summary>
-    private sealed class NonClosingStream(Stream inner) : Stream
-    {
-        public override bool CanRead => inner.CanRead;
-        public override bool CanSeek => inner.CanSeek;
-        public override bool CanWrite => inner.CanWrite;
-        public override long Length => inner.Length;
-
-        public override long Position
-        {
-            get => inner.Position;
-            set => inner.Position = value;
-        }
-
-        public override void Flush() => inner.Flush();
-
-        public override int Read(byte[] buffer, int offset, int count) =>
-            inner.Read(buffer, offset, count);
-
-        public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
-
-        public override void SetLength(long value) => inner.SetLength(value);
-
-        public override void Write(byte[] buffer, int offset, int count) =>
-            inner.Write(buffer, offset, count);
-    }
-
-    /// <summary>
     /// A minimal cross-referenceable object usable with <see cref="LookMode.Reference"/> without
     /// needing a real <see cref="Thing"/>/map.
     /// </summary>
@@ -87,10 +56,9 @@ internal sealed class ScribeEitherTests
 
     /// <summary>
     /// Drives <see cref="Scribe_Either.Look{TLeft, TRight}"/> through a full save, then a
-    /// load/resolve-cross-refs/post-load-init cycle, entirely in memory. Mirrors the standard
-    /// IExposable pattern of registering itself (and any referenced objects) for cross-ref
-    /// resolution while loading, since that's the only way lookmodes like
-    /// <see cref="LookMode.Reference"/> get a second pass to resolve their reference.
+    /// load/resolve-cross-refs/post-load-init cycle, entirely in memory. Registers the referenced
+    /// objects for cross-ref resolution while loading, so that lookmodes like
+    /// <see cref="LookMode.Reference"/> can find them.
     /// </summary>
     private sealed class ScribeRoundTripHarness<TLeft, TRight>(
         string label,
@@ -124,7 +92,6 @@ internal sealed class ScribeEitherTests
             }
             else if (Scribe.mode == LoadSaveMode.LoadingVars)
             {
-                Scribe.loader.crossRefs.RegisterForCrossRefResolve(this);
                 foreach (var extraCrossRef in extraCrossRefs)
                 {
                     Scribe.loader.crossRefs.RegisterForCrossRefResolve((IExposable)extraCrossRef);
@@ -141,61 +108,22 @@ internal sealed class ScribeEitherTests
         {
             const string label = "either";
 
-            using var memory = new MemoryStream();
-            using (var nonClosing = new NonClosingStream(memory))
+            var saveHarness = new ScribeRoundTripHarness<TLeft, TRight>(
+                label,
+                leftLookMode,
+                rightLookMode,
+                extraCrossRefs
+            )
             {
-                CustomStreamScribeSaver.InitSaving(nonClosing, "root");
-                try
-                {
-                    var saveHarness = new ScribeRoundTripHarness<TLeft, TRight>(
-                        label,
-                        leftLookMode,
-                        rightLookMode,
-                        extraCrossRefs
-                    )
-                    {
-                        Value = value,
-                    };
-                    saveHarness.ExposeData();
-                    Scribe.saver.FinalizeSaving();
-                }
-                finally
-                {
-                    if (Scribe.mode != LoadSaveMode.Inactive)
-                    {
-                        Scribe.ForceStop();
-                    }
-                }
-            }
-
-            memory.Position = 0;
+                Value = value,
+            };
             var loadHarness = new ScribeRoundTripHarness<TLeft, TRight>(
                 label,
                 leftLookMode,
                 rightLookMode,
                 extraCrossRefs
             );
-            try
-            {
-                using (var reader = new StreamReader(memory))
-                {
-                    CustomStreamReaderScribeLoader.InitLoading(reader);
-                }
-                // CrossRefHandler.ResolveAllCrossReferences() sets Scribe.loader.curParent to this
-                // harness before re-invoking ExposeData() during ResolvingCrossRefs, so curParent
-                // must match here too during LoadingVars, or RegisterLoadIDReadFromXml/Take<T>'s
-                // (parent, pathRelToParent) keys won't line up between the two passes.
-                Scribe.loader.curParent = loadHarness;
-                loadHarness.ExposeData();
-                Scribe.loader.FinalizeLoading();
-            }
-            finally
-            {
-                if (Scribe.mode != LoadSaveMode.Inactive)
-                {
-                    Scribe.ForceStop();
-                }
-            }
+            ScribeRoundTrip.Run(saveHarness, loadHarness);
 
             return loadHarness.Value;
         }
@@ -376,7 +304,7 @@ internal sealed class ScribeEitherTests
 
         var error =
             $"Scribe_Either.Look call with a value of type '{typeof(UnresolvableLookModeValue)}' must have lookMode set explicitly.";
-        var texts = IlyvionModTests.LoggedTexts(error);
+        var texts = LogAssertions.LoggedTexts(error);
         Expect.IsNotEmpty(texts);
         Expect.All(texts, t => t == $"[ilyvion's Laboratory] {error}");
     }

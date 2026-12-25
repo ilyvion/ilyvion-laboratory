@@ -25,7 +25,7 @@ internal sealed class ScribeInitReversePatchTests
         _ = TranspilerOf(patchType).Invoke(null, [new List<CodeInstruction>(), null]);
 
         // Other tests in this fixture log the same error.
-        var logged = IlyvionModTests.LoggedTexts(error);
+        var logged = LogAssertions.LoggedTexts(error);
         Expect.IsNotEmpty(logged);
         Expect.All(logged, t => t == $"[ilyvion's Laboratory] {error}");
     }
@@ -61,7 +61,7 @@ internal sealed class ScribeInitReversePatchTests
         Expect.IsTrue(result.Select(i => i.opcode).SequenceEqual(throwingBody));
         var message =
             $"Could not reverse patch {original.DeclaringType?.Name}.{original.Name}, IL does not match expectations: {error} not found.";
-        var logged = IlyvionModTests.LoggedTexts(message);
+        var logged = LogAssertions.LoggedTexts(message);
         Expect.IsNotEmpty(logged);
         Expect.All(logged, t => t == $"[ilyvion's Laboratory] {message}");
     }

@@ -121,20 +121,6 @@ internal sealed class IlyvionModTests
     // The log merges identical messages, so each test logs a message no other run has logged.
     private static string UniqueMessage() => Guid.NewGuid().ToString();
 
-    internal static List<string> LoggedTexts(string message) =>
-        [
-            .. Log
-                .Messages.Select(m => m.text)
-                .Where(t => t.EndsWith(message, StringComparison.Ordinal)),
-        ];
-
-    internal static void ExpectLoggedOnce(string expectedPrefix, string message)
-    {
-        var texts = LoggedTexts(message);
-        Expect.AreEqual(1, texts.Count);
-        Expect.AreEqual($"{expectedPrefix} {message}", texts.FirstOrDefault());
-    }
-
     private sealed class ProducerOverridingMod(ModContentPack content) : IlyvionMod(content)
     {
         public List<string> DevMessages { get; } = [];
@@ -226,9 +212,9 @@ internal sealed class IlyvionModTests
         mod.LogWarning(warning);
         mod.LogError(error);
 
-        ExpectLoggedOnce($"[{mod.Content.Name}]", message);
-        ExpectLoggedOnce($"[{mod.Content.Name}]", warning);
-        ExpectLoggedOnce($"[{mod.Content.Name}]", error);
+        LogAssertions.ExpectLoggedOnce($"[{mod.Content.Name}]", message);
+        LogAssertions.ExpectLoggedOnce($"[{mod.Content.Name}]", warning);
+        LogAssertions.ExpectLoggedOnce($"[{mod.Content.Name}]", error);
     }
 
     [Test]
@@ -248,8 +234,8 @@ internal sealed class IlyvionModTests
             }
         );
 
-        ExpectLoggedOnce($"[{mod.Content.Name}][DEV]", message);
-        ExpectLoggedOnce($"[{mod.Content.Name}][DEV]", producedMessage);
+        LogAssertions.ExpectLoggedOnce($"[{mod.Content.Name}][DEV]", message);
+        LogAssertions.ExpectLoggedOnce($"[{mod.Content.Name}][DEV]", producedMessage);
     }
 
     [Test]
@@ -273,7 +259,7 @@ internal sealed class IlyvionModTests
             }
         );
 
-        Expect.IsEmpty(LoggedTexts(message));
+        Expect.IsEmpty(LogAssertions.LoggedTexts(message));
         Expect.IsFalse(produced);
     }
 
@@ -294,8 +280,8 @@ internal sealed class IlyvionModTests
             }
         );
 
-        ExpectLoggedOnce($"[{mod.Content.Name}][VERBOSE]", message);
-        ExpectLoggedOnce($"[{mod.Content.Name}][VERBOSE]", producedMessage);
+        LogAssertions.ExpectLoggedOnce($"[{mod.Content.Name}][VERBOSE]", message);
+        LogAssertions.ExpectLoggedOnce($"[{mod.Content.Name}][VERBOSE]", producedMessage);
     }
 
     [Test]
@@ -319,7 +305,7 @@ internal sealed class IlyvionModTests
             }
         );
 
-        Expect.IsEmpty(LoggedTexts(message));
+        Expect.IsEmpty(LogAssertions.LoggedTexts(message));
         Expect.IsFalse(produced);
     }
 
@@ -342,8 +328,8 @@ internal sealed class IlyvionModTests
         );
 
         Expect.IsTrue(hasLogged);
-        ExpectLoggedOnce($"[{mod.Content.Name}][VERBOSE]", first);
-        Expect.IsEmpty(LoggedTexts(second));
+        LogAssertions.ExpectLoggedOnce($"[{mod.Content.Name}][VERBOSE]", first);
+        Expect.IsEmpty(LogAssertions.LoggedTexts(second));
     }
 
     [Test]
@@ -355,7 +341,7 @@ internal sealed class IlyvionModTests
         WithPrefs(logVerbose: true, devMode: false, () => Logger.LogVerbose(enabled));
         WithPrefs(logVerbose: false, devMode: true, () => Logger.LogVerbose(disabled));
 
-        ExpectLoggedOnce("[ilyvion's Laboratory][VERBOSE]", enabled);
-        Expect.IsEmpty(LoggedTexts(disabled));
+        LogAssertions.ExpectLoggedOnce("[ilyvion's Laboratory][VERBOSE]", enabled);
+        Expect.IsEmpty(LogAssertions.LoggedTexts(disabled));
     }
 }

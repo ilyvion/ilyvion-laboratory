@@ -16,37 +16,6 @@ namespace ilyvion.Laboratory.Tests;
 internal sealed class ScribeCircularBufferTests
 {
     /// <summary>
-    /// A <see cref="Stream"/> wrapper whose dispose is a no-op, so the wrapped stream survives
-    /// Scribe's own save/load lifecycle (which closes whatever stream it was handed) and can
-    /// still be read from/written to afterwards.
-    /// </summary>
-    private sealed class NonClosingStream(Stream inner) : Stream
-    {
-        public override bool CanRead => inner.CanRead;
-        public override bool CanSeek => inner.CanSeek;
-        public override bool CanWrite => inner.CanWrite;
-        public override long Length => inner.Length;
-
-        public override long Position
-        {
-            get => inner.Position;
-            set => inner.Position = value;
-        }
-
-        public override void Flush() => inner.Flush();
-
-        public override int Read(byte[] buffer, int offset, int count) =>
-            inner.Read(buffer, offset, count);
-
-        public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
-
-        public override void SetLength(long value) => inner.SetLength(value);
-
-        public override void Write(byte[] buffer, int offset, int count) =>
-            inner.Write(buffer, offset, count);
-    }
-
-    /// <summary>
     /// A minimal cross-referenceable object usable with <see cref="LookMode.Reference"/> without
     /// needing a real <see cref="Thing"/>/map.
     /// </summary>
@@ -84,10 +53,6 @@ internal sealed class ScribeCircularBufferTests
             }
             else if (Scribe.mode == LoadSaveMode.LoadingVars)
             {
-                if (lookMode == LookMode.Reference)
-                {
-                    Scribe.loader.crossRefs.RegisterForCrossRefResolve(this);
-                }
                 foreach (var extraCrossRef in extraCrossRefs)
                 {
                     Scribe.loader.crossRefs.RegisterForCrossRefResolve((IExposable)extraCrossRef);
@@ -103,55 +68,16 @@ internal sealed class ScribeCircularBufferTests
         {
             const string label = "buffer";
 
-            using var memory = new MemoryStream();
-            using (var nonClosing = new NonClosingStream(memory))
+            var saveHarness = new CircularBufferRoundTripHarness<T>(label, lookMode, extraCrossRefs)
             {
-                CustomStreamScribeSaver.InitSaving(nonClosing, "root");
-                try
-                {
-                    var saveHarness = new CircularBufferRoundTripHarness<T>(
-                        label,
-                        lookMode,
-                        extraCrossRefs
-                    )
-                    {
-                        Value = value,
-                    };
-                    saveHarness.ExposeData();
-                    Scribe.saver.FinalizeSaving();
-                }
-                finally
-                {
-                    if (Scribe.mode != LoadSaveMode.Inactive)
-                    {
-                        Scribe.ForceStop();
-                    }
-                }
-            }
-
-            memory.Position = 0;
+                Value = value,
+            };
             var loadHarness = new CircularBufferRoundTripHarness<T>(
                 label,
                 lookMode,
                 extraCrossRefs
             );
-            try
-            {
-                using (var reader = new StreamReader(memory))
-                {
-                    CustomStreamReaderScribeLoader.InitLoading(reader);
-                }
-                Scribe.loader.curParent = loadHarness;
-                loadHarness.ExposeData();
-                Scribe.loader.FinalizeLoading();
-            }
-            finally
-            {
-                if (Scribe.mode != LoadSaveMode.Inactive)
-                {
-                    Scribe.ForceStop();
-                }
-            }
+            ScribeRoundTrip.Run(saveHarness, loadHarness);
 
             return loadHarness.Value;
         }
@@ -227,34 +153,8 @@ internal sealed class ScribeCircularBufferTests
         // on serialized.values.Count. Both should now recover with an empty, capacity-1 buffer.
         const string label = "buffer";
 
-        using var memory = new MemoryStream();
-        using (
-            var writer = new StreamWriter(memory, System.Text.Encoding.UTF8, 1024, leaveOpen: true)
-        )
-        {
-            writer.Write($"<root><{label}><capacity>0</capacity></{label}></root>");
-            writer.Flush();
-        }
-        memory.Position = 0;
-
         var harness = new CircularBufferRoundTripHarness<int>(label, LookMode.Value, []);
-        try
-        {
-            using (var reader = new StreamReader(memory))
-            {
-                CustomStreamReaderScribeLoader.InitLoading(reader);
-            }
-            Scribe.loader.curParent = harness;
-            harness.ExposeData();
-            Scribe.loader.FinalizeLoading();
-        }
-        finally
-        {
-            if (Scribe.mode != LoadSaveMode.Inactive)
-            {
-                Scribe.ForceStop();
-            }
-        }
+        ScribeRoundTrip.Load($"<root><{label}><capacity>0</capacity></{label}></root>", harness);
 
         Expect.IsTrue(harness.Value != null);
         if (harness.Value == null)
