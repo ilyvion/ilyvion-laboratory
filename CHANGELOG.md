@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - PatchOperationFindModById has requireAll. Set it to true to apply 'match' only when all of the listed mods are active; by default, any one of them is enough.
 - The update notes of mods that show their changelog can be translated. The mod itself or a separate translation mod can have a translated copy of the changelog in a language folder, named after the mod's UpdateDef, such as Languages/French/ChangeLogs/MyUpdateDef.md. Versions missing from it are shown untranslated.
+- Coroutines can wait for several others with ResumeWhenAll, which resumes once all of them have finished, and ResumeWhenAny, which resumes once the first of them has. The waiting coroutine fails if one that ResumeWhenAll waited for, or the first one to end with ResumeWhenAny, failed or was cancelled.
+- The dev mode debug action 'List coroutines' names all the coroutines that one waits for. Mods can get their names from CoroutineSnapshot.AwaitedDebugHandles.
 
 ### Changed
 
@@ -21,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - HttpListenerExtensions.WriteFile declares HTML, CSS, JavaScript, CSV and plain text files as UTF-8, so browsers show text in other languages correctly. To serve a file in another encoding, set the response's ContentType and use WriteBytes.
 - HttpListenerExtensions.WriteFile sends the right content type for .mjs, .map, .xml, .csv, .webp, .woff and .woff2 files.
 - HttpListenerExtensions.WriteFile throws an ArgumentNullException when the path is null.
+- Creating a ResumeWhenTrue without a predicate throws an ArgumentNullException right away.
 
 ### Fixed
 
@@ -30,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - StringExtensions.Fits returns the right size inside GUIScope.FontSize and GUIScope.FontStyle, and after leaving them.
 - Text.LineHeight and Text.SpaceBetweenLines keep the right values for a custom font that is first measured inside GUIScope.FontSize or GUIScope.FontStyle.
 - Mod updates are shown in the new language right after changing the game's language. They stayed in the previous language until the game was restarted before.
+- RunCoroutineImmediatelyToCompletion stops running a coroutine that was started elsewhere once nothing waits for it any more.
 
 ## [0.34.0] - 2026-12-25
 

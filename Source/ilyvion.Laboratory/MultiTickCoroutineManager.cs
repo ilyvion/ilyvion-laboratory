@@ -127,8 +127,9 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     /// <remarks>
     /// Coroutines that were started elsewhere, such as ones that run on game ticks, are also run
     /// while a coroutine in this run waits for them with
-    /// <see cref="ResumeWhenOtherCoroutineIsCompleted"/> or
-    /// <see cref="ResumeWhenOtherCoroutineSucceeds"/>. Other resume conditions that depend on such a
+    /// <see cref="ResumeWhenOtherCoroutineIsCompleted"/>,
+    /// <see cref="ResumeWhenOtherCoroutineSucceeds"/>, <see cref="ResumeWhenAll"/> or
+    /// <see cref="ResumeWhenAny"/>. Other resume conditions that depend on such a
     /// coroutine don't cause it to run. The coroutines it starts are only run here if they are
     /// waited for too, and none of them are cancelled when this gives up.
     /// <para>

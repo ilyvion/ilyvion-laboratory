@@ -45,6 +45,36 @@ public sealed class CoroutineSnapshotTests : CoroutineTestBase
         });
 
     [Fact]
+    public void SnapshotsNameTheUnfinishedCoroutinesThatAreWaitedFor() =>
+        WithScheduler(scheduler =>
+        {
+            static CoroutineHandle Start(string name)
+            {
+                return CoroutineScheduler.StartCoroutine(WaitsForever(), debugHandle: name);
+            }
+
+            var a = Start("a");
+            var b = Start("b");
+            var c = Start("c");
+            _ = CoroutineScheduler.StartCoroutine([new ResumeWhenAll(a, b, c)]);
+            _ = CoroutineScheduler.StartCoroutine([new ResumeWhenAny(b, c)]);
+            _ = CoroutineScheduler.StartCoroutine([b.ResumeWhenOtherCoroutineSucceeds()]);
+            scheduler.Tick();
+            a.Cancel();
+
+            var snapshots = CoroutineScheduler.GetCoroutineSnapshots();
+
+            Assert.Equal(5, snapshots.Count);
+            Assert.Empty(snapshots[0].AwaitedDebugHandles);
+            Assert.Equal(["b", "c"], snapshots[2].AwaitedDebugHandles);
+            Assert.Null(snapshots[2].AwaitedDebugHandle);
+            Assert.Equal(["b", "c"], snapshots[3].AwaitedDebugHandles);
+            Assert.Null(snapshots[3].AwaitedDebugHandle);
+            Assert.Equal(["b"], snapshots[4].AwaitedDebugHandles);
+            Assert.Equal("b", snapshots[4].AwaitedDebugHandle);
+        });
+
+    [Fact]
     public void SnapshotsCanBeTakenByARunningCoroutineAndByItsCallbacks() =>
         WithScheduler(scheduler =>
         {

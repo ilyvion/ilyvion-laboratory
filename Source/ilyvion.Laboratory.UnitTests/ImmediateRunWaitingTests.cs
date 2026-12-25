@@ -95,6 +95,41 @@ public sealed class ImmediateRunWaitingTests : CoroutineTestBase
         });
 
     [Fact]
+    public void StopsRunningAGameCoroutineOnceNothingWaitsForIt() =>
+        WithScheduler(_ =>
+        {
+            var count = 0;
+            var countWhenCancelled = 0;
+
+            Coroutine Counts()
+            {
+                while (true)
+                {
+                    count++;
+                    yield return ResumeImmediately.Singleton;
+                }
+            }
+
+            var awaited = CoroutineScheduler.StartCoroutine(Counts());
+
+            Coroutine Root()
+            {
+                var waiter = CoroutineScheduler.StartCoroutine(WaitsFor(awaited, () => { }));
+                yield return new ResumeWhenTrue(() => count >= 3);
+                waiter.Cancel();
+                countWhenCancelled = count;
+                yield return new ResumeAfterTicks(20);
+            }
+
+            Root().RunImmediatelyToCompletion(out var exceptions);
+
+            Assert.Null(exceptions);
+            Assert.False(awaited.IsCompleted);
+            // It is still run in the tick in which the waiting coroutine is cancelled.
+            Assert.InRange(count, countWhenCancelled, countWhenCancelled + 1);
+        });
+
+    [Fact]
     [WarningsExpected(CoroutineFailedLog)]
     public void ReportsTheExceptionOfAGameCoroutineItWaitsFor() =>
         WithScheduler(_ =>

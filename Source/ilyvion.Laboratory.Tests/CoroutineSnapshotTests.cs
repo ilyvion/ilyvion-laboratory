@@ -81,4 +81,25 @@ internal sealed class CoroutineSnapshotTests
             Expect.IsTrue(snapshots[2].ResumeConditionType == null);
             Expect.AreEqual("", DebugActions.DescribeWait(snapshots[2]));
         });
+
+    [Test]
+    public static void WaitingForSeveralCoroutinesIsDescribedWithTheirNames() =>
+        LeavingGameCoroutinesTests.WithGame(manager =>
+        {
+            var first = MultiTickCoroutineManager.StartCoroutine(
+                WaitsForever(),
+                debugHandle: "first"
+            );
+            var second = MultiTickCoroutineManager.StartCoroutine(
+                WaitsForever(),
+                debugHandle: "second"
+            );
+            _ = MultiTickCoroutineManager.StartCoroutine([new ResumeWhenAll(first, second)]);
+            manager.GameComponentTick();
+
+            Expect.AreEqual(
+                "ResumeWhenAll (first, second)",
+                DebugActions.DescribeWait(MultiTickCoroutineManager.GetCoroutineSnapshots()[2])
+            );
+        });
 }

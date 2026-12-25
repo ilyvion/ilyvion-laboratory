@@ -84,6 +84,10 @@ public sealed class MultiTickCoroutinesTests : CoroutineTestBase
         CoroutineScheduler.RunCoroutineImmediatelyToCompletion(NeverResumes(), out _);
     }
 
+    [Fact]
+    public void ResumeWhenTrueRejectsAMissingPredicate() =>
+        Assert.Throws<ArgumentNullException>("predicate", () => new ResumeWhenTrue(null!));
+
     private const string CoroutineFailedLog = "MoveNext caused exception on coroutine";
 
     private static Coroutine Throws(Exception exception)

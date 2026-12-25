@@ -70,13 +70,17 @@ internal static class DebugActions
 
     /// <summary>
     /// What the coroutine waits for: the name of another coroutine, or else the kind of resume
-    /// condition, with the source of its predicate if it has one. Empty if it isn't waiting.
+    /// condition, with the source of its predicate or the names of the coroutines it waits for if
+    /// it has any. Empty if it isn't waiting.
     /// </summary>
     internal static string DescribeWait(CoroutineSnapshot snapshot)
     {
-        var description = snapshot.AwaitedDebugHandle ?? snapshot.ResumeConditionType?.Name ?? "";
-        return snapshot.PredicateName == null
-            ? description
-            : $"{description} ({snapshot.PredicateName})";
+        if (snapshot.AwaitedDebugHandle is { } awaited)
+        {
+            return awaited;
+        }
+        var description = snapshot.ResumeConditionType?.Name ?? "";
+        var details = snapshot.PredicateName ?? string.Join(", ", snapshot.AwaitedDebugHandles);
+        return details.Length == 0 ? description : $"{description} ({details})";
     }
 }

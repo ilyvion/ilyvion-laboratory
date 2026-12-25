@@ -551,7 +551,7 @@ internal sealed class CoroutineScheduler
             {
                 anyPaused = true;
             }
-            else if (handle is { IsCompleted: false, AwaitedCoroutine: not { IsCompleted: false } })
+            else if (handle is { IsCompleted: false, CoroutineCondition: not { IsWaiting: true } })
             {
                 return false;
             }
@@ -560,24 +560,35 @@ internal sealed class CoroutineScheduler
     }
 
     /// <summary>
-    /// Adds the unfinished coroutines from other lists that the ones in <paramref name="coroutines"/>
-    /// wait for, directly or through each other, except the ones only paused coroutines wait for.
-    /// They also stay in their home list, which drops them the next time it is processed if they
-    /// have completed by then.
+    /// Makes the coroutines from other lists in <paramref name="coroutines"/> the unfinished ones
+    /// that the list's own coroutines wait for, directly or through each other, except the ones only
+    /// paused coroutines wait for. They also stay in their home list, which drops them the next time
+    /// it is processed if they have completed by then.
     /// </summary>
     private static void BorrowAwaitedCoroutines(List<CoroutineHandle> coroutines)
     {
+        _ = coroutines.RemoveAll(handle => handle.HomeList != coroutines);
+
         // The list grows while it is being gone through, which covers indirect waiting.
         for (var i = 0; i < coroutines.Count; i++)
         {
             if (
                 coroutines[i]
-                    is { IsPaused: false, AwaitedCoroutine: { IsCompleted: false } awaited }
-                && awaited.HomeList != coroutines
-                && !coroutines.Contains(awaited)
+                is not { IsPaused: false, CoroutineCondition: { IsWaiting: true } condition }
             )
             {
-                coroutines.Add(awaited);
+                continue;
+            }
+            foreach (var awaited in condition.AwaitedCoroutines)
+            {
+                if (
+                    !awaited.IsCompleted
+                    && awaited.HomeList != coroutines
+                    && !coroutines.Contains(awaited)
+                )
+                {
+                    coroutines.Add(awaited);
+                }
             }
         }
     }
@@ -654,10 +665,18 @@ public class CoroutineHandle
     internal List<CoroutineHandle>? HomeList { get; set; }
 
     /// <summary>
-    /// The coroutine that the resume condition last checked by <see cref="ShouldRun"/> waits for,
-    /// if any.
+    /// The resume condition last checked by <see cref="ShouldRun"/>, if it waits for other
+    /// coroutines.
     /// </summary>
-    internal CoroutineHandle? AwaitedCoroutine { get; private set; }
+    internal ICoroutineResumeCondition? CoroutineCondition { get; private set; }
+
+    private static long lastCompletionNumber;
+
+    /// <summary>
+    /// A number that is higher than those of the coroutines that completed before this one, or 0
+    /// if it hasn't completed.
+    /// </summary>
+    internal long CompletionNumber { get; private set; }
 
     /// <summary>
     /// The name that identifies the coroutine in log messages and coroutine listings: the one given
@@ -745,7 +764,7 @@ public class CoroutineHandle
         try
         {
             var resumeCondition = _coroutine.Current;
-            AwaitedCoroutine = (resumeCondition as ICoroutineResumeCondition)?.AwaitedCoroutine;
+            CoroutineCondition = resumeCondition as ICoroutineResumeCondition;
             return resumeCondition.ShouldResume();
         }
         catch (Exception e)
@@ -964,9 +983,13 @@ public class CoroutineHandle
     private void Cleanup(ref List<Exception>? exceptions)
     {
         Parent = null;
-        AwaitedCoroutine = null;
+        CoroutineCondition = null;
         Children.Clear();
         var coroutine = _coroutine;
+        if (coroutine != null)
+        {
+            CompletionNumber = Interlocked.Increment(ref lastCompletionNumber);
+        }
         _coroutine = null;
         // Disposing a running iterator doesn't run its finally blocks, so Resume() disposes it once
         // it has stopped running.
@@ -996,6 +1019,37 @@ public class CoroutineHandle
         }
 #pragma warning restore CA1031
     }
+
+    /// <summary>
+    /// Copies the given handles, which must not contain <see langword="null"/>.
+    /// </summary>
+    internal static CoroutineHandle[] CopyHandles(IEnumerable<CoroutineHandle> handles)
+    {
+        ArgumentNullException.ThrowIfNull(handles);
+
+        CoroutineHandle[] copy = [.. handles];
+        return Array.Exists(copy, handle => handle == null)
+            ? throw new ArgumentException("A coroutine to wait for is null", nameof(handles))
+            : copy;
+    }
+
+    /// <summary>
+    /// Throws the exception the coroutine failed with, or an
+    /// <see cref="OperationCanceledException"/> if it was cancelled.
+    /// </summary>
+    internal void ThrowIfFailedOrCancelled()
+    {
+        if (Exception is { } exception)
+        {
+            ExceptionDispatchInfo.Capture(exception).Throw();
+        }
+        if (IsCancelled)
+        {
+            throw new OperationCanceledException(
+                $"Coroutine {DebugHandle} was cancelled before it finished"
+            );
+        }
+    }
 }
 
 /// <summary>
@@ -1015,11 +1069,20 @@ public interface IResumeCondition
 }
 
 /// <summary>
-/// A resume condition that waits for another coroutine.
+/// A resume condition that waits for one or more other coroutines.
 /// </summary>
 internal interface ICoroutineResumeCondition : IResumeCondition
 {
-    CoroutineHandle AwaitedCoroutine { get; }
+    /// <summary>
+    /// The coroutines given to the condition, including ones that have completed.
+    /// </summary>
+    IReadOnlyList<CoroutineHandle> AwaitedCoroutines { get; }
+
+    /// <summary>
+    /// Whether the condition can't resume or fail its coroutine until one of the unfinished
+    /// <see cref="AwaitedCoroutines"/> completes.
+    /// </summary>
+    bool IsWaiting { get; }
 }
 
 /// <summary>
@@ -1062,8 +1125,12 @@ public class ResumeAfterTicks(int ticksToWait) : IResumeCondition
 public class ResumeWhenOtherCoroutineIsCompleted(CoroutineHandle handle) : ICoroutineResumeCondition
 {
     private readonly CoroutineHandle _handle = handle;
+    private readonly CoroutineHandle[] _awaitedCoroutines = [handle];
 
-    CoroutineHandle ICoroutineResumeCondition.AwaitedCoroutine => _handle;
+    IReadOnlyList<CoroutineHandle> ICoroutineResumeCondition.AwaitedCoroutines =>
+        _awaitedCoroutines;
+
+    bool ICoroutineResumeCondition.IsWaiting => !_handle.IsCompleted;
 
     [SinceVersion(0, 6, 0)]
     public bool ShouldResume() => _handle.IsCompleted;
@@ -1105,8 +1172,12 @@ public static class ResumeWhenOtherCoroutineIsCompletedExtensions
 public class ResumeWhenOtherCoroutineSucceeds(CoroutineHandle handle) : ICoroutineResumeCondition
 {
     private readonly CoroutineHandle _handle = handle;
+    private readonly CoroutineHandle[] _awaitedCoroutines = [handle];
 
-    CoroutineHandle ICoroutineResumeCondition.AwaitedCoroutine => _handle;
+    IReadOnlyList<CoroutineHandle> ICoroutineResumeCondition.AwaitedCoroutines =>
+        _awaitedCoroutines;
+
+    bool ICoroutineResumeCondition.IsWaiting => !_handle.IsCompleted;
 
     [SinceVersion(0, 31, 0)]
     public bool ShouldResume()
@@ -1115,15 +1186,8 @@ public class ResumeWhenOtherCoroutineSucceeds(CoroutineHandle handle) : ICorouti
         {
             return false;
         }
-        if (_handle.Exception is { } exception)
-        {
-            ExceptionDispatchInfo.Capture(exception).Throw();
-        }
-        return _handle.IsCancelled
-            ? throw new OperationCanceledException(
-                $"Coroutine {_handle.DebugHandle} was cancelled before it finished"
-            )
-            : true;
+        _handle.ThrowIfFailedOrCancelled();
+        return true;
     }
 }
 
@@ -1157,11 +1221,125 @@ public static class ResumeWhenOtherCoroutineSucceedsExtensions
     ) => new(coroutineHandle);
 }
 
+/// <summary>
+/// Resumes the returning coroutine after all of the given coroutines have ended. If any of them
+/// failed or was cancelled, the returning coroutine fails instead of resuming: with the exception of
+/// the first of those, in the order they were given, or with an
+/// <see cref="OperationCanceledException"/> if that one was cancelled.
+/// </summary>
+/// <remarks>
+/// A failure doesn't end the wait early, so the returning coroutine never continues or fails while
+/// one of the given coroutines is still running. Resumes immediately if no coroutines are given.
+/// </remarks>
+/// <param name="handles">The coroutines to wait for.</param>
+/// <exception cref="ArgumentNullException"><paramref name="handles"/> is null.</exception>
+/// <exception cref="ArgumentException"><paramref name="handles"/> contains null.</exception>
+[SinceVersion(0, 35, 0)]
+[method: SinceVersion(0, 35, 0)]
+public sealed class ResumeWhenAll(IEnumerable<CoroutineHandle> handles) : ICoroutineResumeCondition
+{
+    private readonly CoroutineHandle[] _handles = CoroutineHandle.CopyHandles(handles);
+
+    IReadOnlyList<CoroutineHandle> ICoroutineResumeCondition.AwaitedCoroutines => _handles;
+
+    bool ICoroutineResumeCondition.IsWaiting => IsWaiting;
+
+    private bool IsWaiting => !Array.TrueForAll(_handles, handle => handle.IsCompleted);
+
+    /// <inheritdoc cref="ResumeWhenAll(IEnumerable{CoroutineHandle})"/>
+    [SinceVersion(0, 35, 0)]
+    public ResumeWhenAll(params CoroutineHandle[] handles)
+        : this((IEnumerable<CoroutineHandle>)handles) { }
+
+    [SinceVersion(0, 35, 0)]
+    public bool ShouldResume()
+    {
+        if (IsWaiting)
+        {
+            return false;
+        }
+        foreach (var handle in _handles)
+        {
+            handle.ThrowIfFailedOrCancelled();
+        }
+        return true;
+    }
+}
+
+/// <summary>
+/// Resumes the returning coroutine after the first of the given coroutines has ended. If that one
+/// failed, the returning coroutine fails with the same exception instead of resuming; if it was
+/// cancelled, the returning coroutine fails with an <see cref="OperationCanceledException"/>.
+/// </summary>
+/// <remarks>
+/// The other coroutines keep running, and what happens to them doesn't affect the returning
+/// coroutine. Use <see cref="CoroutineHandle.Cancel()"/> to stop them. Check
+/// <see cref="CoroutineHandle.IsCompleted"/> to tell which coroutines have ended; more than one can
+/// have by the time the returning coroutine resumes.
+/// </remarks>
+[SinceVersion(0, 35, 0)]
+public sealed class ResumeWhenAny : ICoroutineResumeCondition
+{
+    private readonly CoroutineHandle[] _handles;
+
+    IReadOnlyList<CoroutineHandle> ICoroutineResumeCondition.AwaitedCoroutines => _handles;
+
+    bool ICoroutineResumeCondition.IsWaiting =>
+        !Array.Exists(_handles, handle => handle.IsCompleted);
+
+    /// <param name="handles">The coroutines to wait for.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="handles"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="handles"/> is empty or contains null.
+    /// </exception>
+    [SinceVersion(0, 35, 0)]
+    public ResumeWhenAny(params CoroutineHandle[] handles)
+        : this((IEnumerable<CoroutineHandle>)handles) { }
+
+    /// <inheritdoc cref="ResumeWhenAny(CoroutineHandle[])"/>
+    [SinceVersion(0, 35, 0)]
+    public ResumeWhenAny(IEnumerable<CoroutineHandle> handles)
+    {
+        _handles = CoroutineHandle.CopyHandles(handles);
+        if (_handles.Length == 0)
+        {
+            throw new ArgumentException("There are no coroutines to wait for", nameof(handles));
+        }
+    }
+
+    [SinceVersion(0, 35, 0)]
+    public bool ShouldResume()
+    {
+        CoroutineHandle? first = null;
+        foreach (var handle in _handles)
+        {
+            if (
+                handle.IsCompleted
+                && (first == null || handle.CompletionNumber < first.CompletionNumber)
+            )
+            {
+                first = handle;
+            }
+        }
+        first?.ThrowIfFailedOrCancelled();
+        return first != null;
+    }
+}
+
+/// <summary>
+/// Resumes the returning coroutine once <paramref name="predicate"/> returns
+/// <see langword="true"/>. If it throws, the returning coroutine fails with that exception.
+/// </summary>
+/// <param name="predicate">
+/// Called once per tick while the coroutine waits, except while the coroutine is paused.
+/// </param>
+/// <exception cref="ArgumentNullException"><paramref name="predicate"/> is null.</exception>
 [SinceVersion(0, 6, 0)]
 [method: SinceVersion(0, 6, 0)]
 public class ResumeWhenTrue(Func<bool> predicate) : IResumeCondition
 {
-    private readonly Func<bool> _predicate = predicate;
+    private readonly Func<bool> _predicate =
+        predicate ?? throw new ArgumentNullException(nameof(predicate));
 
     internal MethodInfo PredicateMethod => _predicate.Method;
 

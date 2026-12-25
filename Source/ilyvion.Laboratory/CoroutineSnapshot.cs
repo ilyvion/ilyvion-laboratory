@@ -32,10 +32,20 @@ public sealed class CoroutineSnapshot
     /// <summary>
     /// The <see cref="CoroutineHandle.DebugHandle"/> of the coroutine that this one waits for with
     /// <see cref="ResumeWhenOtherCoroutineIsCompleted"/> or
-    /// <see cref="ResumeWhenOtherCoroutineSucceeds"/>, or <see langword="null"/> if it doesn't.
+    /// <see cref="ResumeWhenOtherCoroutineSucceeds"/>, or <see langword="null"/> if it doesn't. See
+    /// <see cref="AwaitedDebugHandles"/> for the other resume conditions that wait for coroutines.
     /// </summary>
     [SinceVersion(0, 34, 0)]
     public string? AwaitedDebugHandle { get; }
+
+    /// <summary>
+    /// The <see cref="CoroutineHandle.DebugHandle"/>s of the unfinished coroutines that this one
+    /// waits for with <see cref="ResumeWhenAll"/>, <see cref="ResumeWhenAny"/>,
+    /// <see cref="ResumeWhenOtherCoroutineIsCompleted"/> or
+    /// <see cref="ResumeWhenOtherCoroutineSucceeds"/>. Empty if it doesn't wait for any.
+    /// </summary>
+    [SinceVersion(0, 35, 0)]
+    public IReadOnlyList<string> AwaitedDebugHandles { get; }
 
     /// <summary>
     /// The class and name of the method given to the <see cref="ResumeWhenTrue"/> that the
@@ -52,9 +62,18 @@ public sealed class CoroutineSnapshot
         IsStarted = handle.IsStarted;
         IsPaused = handle.IsPaused;
         ResumeConditionType = resumeCondition?.GetType();
-        AwaitedDebugHandle = (resumeCondition as ICoroutineResumeCondition)
-            ?.AwaitedCoroutine
-            .DebugHandle;
+        var coroutineCondition = resumeCondition as ICoroutineResumeCondition;
+        AwaitedDebugHandle = coroutineCondition is null or ResumeWhenAll or ResumeWhenAny
+            ? null
+            : coroutineCondition.AwaitedCoroutines[0].DebugHandle;
+        AwaitedDebugHandles = coroutineCondition is { IsWaiting: true }
+            ?
+            [
+                .. coroutineCondition
+                    .AwaitedCoroutines.Where(awaited => !awaited.IsCompleted)
+                    .Select(awaited => awaited.DebugHandle),
+            ]
+            : [];
         PredicateName = resumeCondition is ResumeWhenTrue { PredicateMethod: var method }
             ? CoroutineScheduler.GetSourceName(method)
             : null;
