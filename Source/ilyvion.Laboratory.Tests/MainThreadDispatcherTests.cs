@@ -1,0 +1,102 @@
+// MainThreadDispatcherTests.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+using DevTools.Testing;
+
+namespace ilyvion.Laboratory.Tests;
+
+[TestFixture(TestType.MainMenu)]
+internal sealed class MainThreadDispatcherTests
+{
+    private const float SecondsToWait = 10f;
+
+    private static IEnumerator WaitUntil(Func<bool> condition)
+    {
+        var giveUpAt = Time.realtimeSinceStartup + SecondsToWait;
+        while (!condition() && Time.realtimeSinceStartup < giveUpAt)
+        {
+            yield return null;
+        }
+        Expect.IsTrue(condition());
+    }
+
+    [Test]
+    public static IEnumerator ActionsQueuedOnAnotherThreadRunOnTheMainThread()
+    {
+        var ran = 0;
+        var ranOnMainThread = true;
+        void Action()
+        {
+            ran++;
+            ranOnMainThread &= UnityData.IsInMainThread;
+        }
+
+        Thread thread = new(() =>
+        {
+            MainThreadDispatcher.Enqueue(Action);
+            MainThreadDispatcher.EnqueueAlways(Action);
+        });
+        thread.Start();
+        thread.Join();
+        Expect.AreEqual(0, ran);
+
+        yield return WaitUntil(() => ran == 2);
+        Expect.IsTrue(ranOnMainThread);
+    }
+
+    // The game changes its state on another thread during a loading screen like this one.
+    [Test]
+    public static IEnumerator ActionsWaitUntilTheLoadingScreenIsGone()
+    {
+        var ran = false;
+        var ranWhileLoading = false;
+        var loaded = false;
+        LongEventHandler.QueueLongEvent(
+            () =>
+            {
+                MainThreadDispatcher.EnqueueAlways(() => ran = true);
+                // Long enough for several frames.
+                Thread.Sleep(500);
+                ranWhileLoading = Volatile.Read(ref ran);
+                Volatile.Write(ref loaded, true);
+            },
+            "LoadingLongEvent",
+            doAsynchronously: true,
+            exceptionHandler: null
+        );
+
+        yield return WaitUntil(() => ran);
+        Expect.IsTrue(loaded);
+        Expect.IsFalse(ranWhileLoading);
+    }
+
+    [Test]
+    public static void ActionsOfAGameThatWasLeftAreDropped()
+    {
+        List<string> ran = [];
+        Game? leftGame = null;
+        LeavingGameCoroutinesTests.WithGame(_ =>
+        {
+            leftGame = Current.Game;
+            MainThreadDispatcher.Enqueue(() => ran.Add("queued before leaving"));
+            MainThreadDispatcher.EnqueueAlways(() => ran.Add("always"));
+        });
+
+        LeavingGameCoroutinesTests.WithGame(_ =>
+        {
+            MainThreadDispatcher.Enqueue(() => ran.Add("finished after leaving"), leftGame);
+            MainThreadDispatcher.Enqueue(() => ran.Add("current"));
+            MainThreadDispatcher.Drain();
+        });
+
+        Expect.AreEqual("always, current", string.Join(", ", ran));
+    }
+
+    [Test]
+    public static void QueuingNullThrowsRightAway()
+    {
+        _ = Expect.Throws<ArgumentNullException>(() => MainThreadDispatcher.Enqueue(null!));
+        _ = Expect.Throws<ArgumentNullException>(() => MainThreadDispatcher.Enqueue(null!, null));
+        _ = Expect.Throws<ArgumentNullException>(() => MainThreadDispatcher.EnqueueAlways(null!));
+    }
+}
