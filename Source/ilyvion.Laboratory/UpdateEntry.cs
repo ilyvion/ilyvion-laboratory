@@ -73,7 +73,9 @@ internal static class UpdateDefExtensions
     /// Converts a def to its <see cref="UpdateEntry"/> values. Yields exactly one entry in
     /// <see cref="UpdateMode.Regular"/> mode, or one entry per released version section of the
     /// def's changelog file in <see cref="UpdateMode.ChangeLog"/> mode. Yields none, with a warning
-    /// logged once per def, if that file doesn't exist or the def doesn't belong to a mod.
+    /// logged once per def, if that file doesn't exist or the def doesn't belong to a mod. The
+    /// content of versions that a mod translates to the active language is taken from there, from the
+    /// last loaded mod if there are several.
     /// </summary>
     public static IEnumerable<UpdateEntry> ToUpdateEntries(this UpdateDef def)
     {
@@ -116,23 +118,23 @@ internal static class UpdateDefExtensions
             }
 
             var invalidDates = new List<string>();
-            var entries = ChangeLogParser.Parse(
-                File.ReadAllText(path),
-                $"{def.defName}:",
-                def.modContentPack.Name,
-                def.banner,
-                def.linkUrl,
-                def.links,
-                def.important,
-                (version, date) =>
-                    invalidDates.Add($"[{version}]: '{date}' isn't a valid yyyy-MM-dd date")
-            );
+            var entries = def.ParseChangeLog(path, invalidDates);
+
+            var translatedContent = new Dictionary<string, List<UpdateContentItem>>();
+            foreach (var translatedPath in FindTranslatedChangeLogs(def))
+            {
+                foreach (var entry in def.ParseChangeLog(translatedPath, invalidDates))
+                {
+                    translatedContent[entry.Key] = entry.ContentList;
+                }
+            }
+
             if (invalidDates.Count > 0 && !def.hasLoggedEntryProblems)
             {
                 def.hasLoggedEntryProblems = true;
                 Logger.LogWarning(
                     $"Skipped sections of the changelog of {def.defName} from "
-                        + $"{def.modContentPack.Name} ({path}):\n{string.Join("\n", invalidDates)}"
+                        + $"{def.modContentPack.Name}:\n{string.Join("\n", invalidDates)}"
                 );
             }
 
@@ -141,6 +143,9 @@ internal static class UpdateDefExtensions
                 yield return entry with
                 {
                     SourcePackageId = def.modContentPack.PackageIdPlayerFacing,
+                    ContentList = translatedContent.TryGetValue(entry.Key, out var content)
+                        ? content
+                        : entry.ContentList,
                 };
             }
 
@@ -165,5 +170,53 @@ internal static class UpdateDefExtensions
         {
             SourcePackageId = def.modContentPack.PackageIdPlayerFacing,
         };
+    }
+
+    private static List<UpdateEntry> ParseChangeLog(
+        this UpdateDef def,
+        string path,
+        List<string> invalidDates
+    ) =>
+        ChangeLogParser.Parse(
+            File.ReadAllText(path),
+            $"{def.defName}:",
+            def.modContentPack.Name,
+            def.banner,
+            def.linkUrl,
+            def.links,
+            def.important,
+            (version, date) =>
+                invalidDates.Add($"{path}: [{version}]: '{date}' isn't a valid yyyy-MM-dd date")
+        );
+
+    /// <summary>
+    /// Finds the translations of a def's changelog to the active language, in load order. Any mod
+    /// can have one, in the same language folders that the game reads translations from.
+    /// </summary>
+    private static IEnumerable<string> FindTranslatedChangeLogs(UpdateDef def)
+    {
+        if (LanguageDatabase.activeLanguage is not { } language)
+        {
+            return [];
+        }
+
+        var fileName = $"{def.defName}.md";
+        string[] languageFolders = [language.folderName, language.LegacyFolderName];
+        return LoadedModManager
+            .RunningModsListForReading.Select(mod =>
+                mod.foldersToLoadDescendingOrder.SelectMany(folder =>
+                        languageFolders.Select(languageFolder =>
+                            Path.Combine(
+                                folder,
+                                "Languages",
+                                languageFolder,
+                                "ChangeLogs",
+                                fileName
+                            )
+                        )
+                    )
+                    .FirstOrDefault(File.Exists)
+            )
+            .OfType<string>();
     }
 }

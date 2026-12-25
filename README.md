@@ -26,6 +26,21 @@ dotnet build --configuration Release --property RimWorldVersion=1.7 ilyvion.Labo
 
 Or use `scripts/build.sh`, which builds and copies the mod's files into your RimWorld `Mods` folder (see `.vscode/build_config.sh` for the target path).
 
+## Translating
+
+Translations are welcome as pull requests. Everything this mod shows to players is in these folders:
+
+- `Common/Languages/English/Keyed`
+- `Integrations/TabulaRasa/Common/Languages/English/Keyed` (only shown when Tabula Rasa is active)
+
+To add a language:
+
+1. Copy each `English` folder to a folder next to it with the name RimWorld uses for your language, such as `French` or `ChineseSimplified`.
+2. Translate the text between the tags. Leave the tags, `\n` (a line break) and placeholders like `{0}` as they are; the comments in the files say what the placeholders stand for.
+3. Optionally, translate the update notes: copy `CHANGELOG.md` to `Common/Languages/<language>/ChangeLogs/IlyvionLaboratory_ChangeLog.md` and translate the text of as many versions as you like. Keep the version headers (`## [1.2.3] - 2026-01-31`) as they are. Versions that aren't in the translation are shown in English.
+
+The changelog of any mod that announces its updates with an `UpdateDef` in `ChangeLog` mode can be translated in the same way, either in that mod or in a separate translation mod. The file is `Languages/<language>/ChangeLogs/<defName>.md`, where `<defName>` is the `defName` of the `UpdateDef`.
+
 ## License
 
 Licensed under either of

@@ -14,6 +14,7 @@ public static class UpdateNotifications
     internal static UpdateEntry? _selectedUpdate;
     private static readonly ScrollViewStatus _listScrollStatus = new();
     private static readonly UpdateDetailsView _detailsView = new();
+    private static LoadedLanguage? _cachedForLanguage;
     private static List<UpdateEntry>? AllEntriesCached { get; set; }
 
     internal static List<UpdateEntry>? AllUpdatesCached { get; set; }
@@ -85,18 +86,55 @@ public static class UpdateNotifications
     /// The unread updates that the popup shows, newest first.
     /// </summary>
     [SinceVersion(0, 23, 0)]
-    public static List<UpdateEntry> AllUpdates =>
-        AllUpdatesCached ??= FilterToShown(AllEntries, MarkedAsSeen, CutoffDate, MutedMods);
+    public static List<UpdateEntry> AllUpdates
+    {
+        get
+        {
+            InvalidateIfLanguageChanged();
+            return AllUpdatesCached ??= FilterToShown(
+                AllEntries,
+                MarkedAsSeen,
+                CutoffDate,
+                MutedMods
+            );
+        }
+    }
 
     /// <summary>
     /// Every update, newest first, including those that <see cref="AllUpdates"/> leaves out for
     /// being read, old or from a muted mod.
     /// </summary>
-    internal static List<UpdateEntry> AllEntries =>
-        AllEntriesCached ??= ComputeAllEntries(
-            DefDatabase<UpdateDef>.AllDefsListForReading,
-            ExternalSources.SelectMany(source => source.GetEntriesOrNone())
-        );
+    internal static List<UpdateEntry> AllEntries
+    {
+        get
+        {
+            InvalidateIfLanguageChanged();
+            return AllEntriesCached ??= ComputeAllEntries(
+                DefDatabase<UpdateDef>.AllDefsListForReading,
+                ExternalSources.SelectMany(source => source.GetEntriesOrNone())
+            );
+        }
+    }
+
+    /// <summary>
+    /// Forgets the updates, and closes the details panel, if they were read in another language.
+    /// The game creates new <see cref="LoadedLanguage"/>s each time it loads its languages.
+    /// </summary>
+    private static void InvalidateIfLanguageChanged()
+    {
+        var language = LanguageDatabase.activeLanguage;
+        if (language == _cachedForLanguage)
+        {
+            return;
+        }
+
+        if (_cachedForLanguage != null)
+        {
+            _selectedUpdate = null;
+            InvalidateAllUpdatesCache();
+        }
+        _cachedForLanguage = language;
+    }
 
     /// <summary>
     /// Pure merge/sort step, kept separate from <see cref="AllEntries"/> so it's testable without

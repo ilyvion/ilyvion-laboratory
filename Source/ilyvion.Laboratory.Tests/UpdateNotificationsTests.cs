@@ -406,6 +406,37 @@ internal sealed class UpdateNotificationsTests
         Expect.IsTrue(UpdateNotifications.AllUpdates.Any(entry => entry.Key == "late"));
     }
 
+    // The updates used to stay in the previous language until the game was restarted.
+    [Test]
+    public static void UpdatesAreReadAgainWhenTheLanguageChanges()
+    {
+        using var restorer = IsolateUpdateSources();
+        restorer.Set(
+            () => UpdateNotifications._selectedUpdate,
+            v => UpdateNotifications._selectedUpdate = v,
+            null
+        );
+        var key = "original";
+        UpdateNotifications.RegisterUpdateSource(() => [MakeEntry(key, new DateTime(2024, 1, 1))]);
+        var original = UpdateNotifications.AllUpdates.Single(entry => entry.Key == key);
+        UpdateNotifications._selectedUpdate = original;
+        key = "translated";
+        Expect.IsFalse(
+            UpdateNotifications.AllUpdates.Any(entry => entry.Key == key),
+            "The updates are cached"
+        );
+
+        restorer.Set(
+            () => LanguageDatabase.activeLanguage,
+            v => LanguageDatabase.activeLanguage = v,
+            new LoadedLanguage("Testish")
+        );
+
+        Expect.IsTrue(UpdateNotifications.AllUpdates.Any(entry => entry.Key == key), "AllUpdates");
+        Expect.IsTrue(UpdateNotifications.AllEntries.Any(entry => entry.Key == key), "AllEntries");
+        Expect.IsTrue(UpdateNotifications._selectedUpdate == null, "The details are closed");
+    }
+
     [Test]
     public static void RegisteringANullSourceThrows()
     {

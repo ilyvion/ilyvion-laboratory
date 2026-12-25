@@ -20,6 +20,13 @@ public class UpdateDef : Def
     /// Only used in <see cref="UpdateMode.ChangeLog"/> mode. Path to the changelog file, relative
     /// to the mod's root directory. Defaults to <c>CHANGELOG.md</c> if unset.
     /// </summary>
+    /// <remarks>
+    /// This mod or any other, such as a translation mod, can translate the changelog with a file
+    /// named after the def in a language folder: <c>Languages/French/ChangeLogs/MyUpdateDef.md</c>,
+    /// with the same version headers, dates included. Players using that language see its text for
+    /// the versions it has, and this file's for the rest. If several mods translate a version, the
+    /// last loaded one is used.
+    /// </remarks>
     [SinceVersion(0, 23, 0)]
     public string? changeLogPath;
 

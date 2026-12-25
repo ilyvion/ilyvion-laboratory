@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - PatchOperationFindModById has requireAll. Set it to true to apply 'match' only when all of the listed mods are active; by default, any one of them is enough.
+- The update notes of mods that show their changelog can be translated. The mod itself or a separate translation mod can have a translated copy of the changelog in a language folder, named after the mod's UpdateDef, such as Languages/French/ChangeLogs/MyUpdateDef.md. Versions missing from it are shown untranslated.
 
 ### Changed
 
@@ -25,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Text.LineHeight and Text.SpaceBetweenLines have the values of the game's own font while a CustomFontManager key without a registered font is in use.
 - StringExtensions.Fits returns the right size inside GUIScope.FontSize and GUIScope.FontStyle, and after leaving them.
 - Text.LineHeight and Text.SpaceBetweenLines keep the right values for a custom font that is first measured inside GUIScope.FontSize or GUIScope.FontStyle.
+- Mod updates are shown in the new language right after changing the game's language. They stayed in the previous language until the game was restarted before.
 
 ## [0.34.0] - 2026-12-25
 

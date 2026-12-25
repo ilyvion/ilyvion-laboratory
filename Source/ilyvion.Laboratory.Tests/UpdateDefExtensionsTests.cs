@@ -24,8 +24,9 @@ internal sealed class UpdateDefExtensionsTests
     public void TearDown() => Directory.Delete(rootDir, recursive: true);
 
     // The constructor needs a mod the game knows, so only the fields the conversion reads are set.
-    private ModContentPack MakeModContentPack()
+    private ModContentPack MakeModContentPack(string folder = "")
     {
+        var modDir = Path.Combine(rootDir, folder);
 #if v1_7_OR_GREATER
         var mod = (ModContentPack)RuntimeHelpers.GetUninitializedObject(typeof(ModContentPack));
 #else
@@ -34,9 +35,15 @@ internal sealed class UpdateDefExtensionsTests
                 typeof(ModContentPack)
             );
 #endif
-        mod.rootDirInt = new DirectoryInfo(rootDir);
+        mod.rootDirInt = new DirectoryInfo(modDir);
         mod.nameInt = ModName;
         mod.packageIdPlayerFacingInt = PackageId;
+        mod.foldersToLoadDescendingOrder =
+        [
+            Path.Combine(modDir, "1.7"),
+            Path.Combine(modDir, "Common"),
+            modDir,
+        ];
         return mod;
     }
 
@@ -201,6 +208,195 @@ internal sealed class UpdateDefExtensionsTests
         );
 
         Expect.AreEqual("TestUpdate:1.0.0", Keys(MakeDef(UpdateMode.ChangeLog)));
+    }
+
+    private const string TwoVersions =
+        "## [1.1.0] - 2025-02-03\n\n### Added\n\n- New.\n\n## [1.0.0] - 2025-01-01\n\n- First.\n";
+
+    private void WriteTranslatedChangeLog(string relativePath, string text)
+    {
+        _ = Directory.CreateDirectory(Path.Combine(rootDir, relativePath, ".."));
+        WriteChangeLog(relativePath, text);
+    }
+
+    /// <summary>
+    /// Makes a language active, with the test mod and then the mods in the subfolders
+    /// <paramref name="otherMods"/> loaded last, until the result is disposed.
+    /// </summary>
+    private StateRestorer UseLanguage(string folderName, params string[] otherMods)
+    {
+        var restorer = new StateRestorer();
+        var runningMods = LoadedModManager.RunningModsListForReading;
+        var count = runningMods.Count;
+        restorer.OnDispose(() => runningMods.RemoveRange(count, runningMods.Count - count));
+        runningMods.Add(MakeModContentPack());
+        runningMods.AddRange(otherMods.Select(MakeModContentPack));
+        restorer.Set(
+            () => LanguageDatabase.activeLanguage,
+            v => LanguageDatabase.activeLanguage = v,
+            new LoadedLanguage(folderName)
+        );
+        return restorer;
+    }
+
+    private static string Texts(UpdateDef def) =>
+        string.Join(",", def.ToUpdateEntries().Select(entry => entry.ContentList.Single().text));
+
+    [Test]
+    public void AChangeLogTranslatedToTheActiveLanguageReplacesTheContent()
+    {
+        WriteChangeLog("CHANGELOG.md", TwoVersions);
+        WriteTranslatedChangeLog(
+            "Languages/Testish/ChangeLogs/TestUpdate.md",
+            "## [1.1.0] - 2025-02-03\n\n### Lagt til\n\n- Ny.\n\n## [1.0.0] - 2025-01-01\n\n- Første.\n"
+        );
+        var def = MakeDef(UpdateMode.ChangeLog);
+
+        using (UseLanguage("Testish"))
+        {
+            Expect.AreEqual("- Ny.,- Første.", Texts(def));
+            var newest = def.ToUpdateEntries().First();
+            Expect.AreEqual("Lagt til", newest.ContentList.Single().header);
+            Expect.AreEqual("1.1.0", newest.Version);
+            ExpectSharedFieldsOf(def, newest);
+        }
+        using (UseLanguage("Otherish"))
+        {
+            Expect.AreEqual("- New.,- First.", Texts(def), "Another language");
+        }
+    }
+
+    [Test]
+    public void VersionsMissingFromTheTranslatedChangeLogAreShownUntranslated()
+    {
+        WriteChangeLog("CHANGELOG.md", TwoVersions);
+        WriteTranslatedChangeLog(
+            "Languages/Testish/ChangeLogs/TestUpdate.md",
+            "## [1.0.0] - 2025-01-01\n\n- Første.\n"
+        );
+        using var language = UseLanguage("Testish");
+        var def = MakeDef(UpdateMode.ChangeLog);
+
+        Expect.AreEqual("- New.,- Første.", Texts(def));
+    }
+
+    // The keys are saved when the player marks updates as read, and the dates are compared to the
+    // cutoff date, so neither may depend on the language.
+    [Test]
+    public void TheOriginalChangeLogDecidesTheVersionsAndDates()
+    {
+        WriteChangeLog("CHANGELOG.md", TwoVersions);
+        WriteTranslatedChangeLog(
+            "Languages/Testish/ChangeLogs/TestUpdate.md",
+            "## [9.0.0] - 2026-01-01\n\n- Ukjent.\n\n## [1.0.0] - 2020-12-31\n\n- Første.\n"
+        );
+        using var language = UseLanguage("Testish");
+        var def = MakeDef(UpdateMode.ChangeLog);
+
+        Expect.AreEqual("TestUpdate:1.1.0,TestUpdate:1.0.0", Keys(def));
+        var oldest = def.ToUpdateEntries().Last();
+        Expect.AreEqual("- Første.", oldest.ContentList.Single().text);
+        Expect.AreEqual(new DateTime(2025, 1, 1), oldest.Date);
+    }
+
+    [Test]
+    public void ATranslatedChangeLogIsFoundInTheModsLoadFolders()
+    {
+        WriteChangeLog("CHANGELOG.md", "## [1.0.0] - 2025-01-01\n\n- First.\n");
+        var def = MakeDef(UpdateMode.ChangeLog);
+        using var language = UseLanguage("Testish");
+
+        WriteTranslatedChangeLog(
+            "Common/Languages/Testish/ChangeLogs/TestUpdate.md",
+            "## [1.0.0] - 2025-01-01\n\n- Common.\n"
+        );
+        Expect.AreEqual("- Common.", Texts(def));
+
+        WriteTranslatedChangeLog(
+            "1.7/Languages/Testish/ChangeLogs/TestUpdate.md",
+            "## [1.0.0] - 2025-01-01\n\n- Versioned.\n"
+        );
+        Expect.AreEqual("- Versioned.", Texts(def), "The first load folder wins");
+    }
+
+    // A translation mod is usually updated after the mod it translates.
+    [Test]
+    public void ATranslationModTranslatesTheVersionsItHas()
+    {
+        WriteChangeLog("CHANGELOG.md", TwoVersions);
+        WriteTranslatedChangeLog(
+            "Translation/Languages/Testish/ChangeLogs/TestUpdate.md",
+            "## [1.0.0] - 2025-01-01\n\n- Første.\n"
+        );
+        WriteTranslatedChangeLog(
+            "Translation/Languages/Testish/ChangeLogs/OtherUpdate.md",
+            "## [1.1.0] - 2025-02-03\n\n- Fra en annen mod.\n"
+        );
+        WriteTranslatedChangeLog(
+            "Translation/CHANGELOG.md",
+            "## [1.1.0] - 2025-02-03\n\n- Oversettelsens egen.\n"
+        );
+        using var language = UseLanguage("Testish", "Translation");
+        var def = MakeDef(UpdateMode.ChangeLog);
+
+        Expect.AreEqual("- New.,- Første.", Texts(def));
+        ExpectSharedFieldsOf(def, def.ToUpdateEntries().Last());
+    }
+
+    [Test]
+    public void TranslationsFromSeveralModsAreCombinedAndTheLastLoadedModWins()
+    {
+        WriteChangeLog("CHANGELOG.md", TwoVersions);
+        WriteTranslatedChangeLog(
+            "Languages/Testish/ChangeLogs/TestUpdate.md",
+            "## [1.1.0] - 2025-02-03\n\n- Own 1.1.\n\n## [1.0.0] - 2025-01-01\n\n- Own 1.0.\n"
+        );
+        WriteTranslatedChangeLog(
+            "Translation/Languages/Testish/ChangeLogs/TestUpdate.md",
+            "## [1.0.0] - 2025-01-01\n\n- Translation 1.0.\n"
+        );
+        using var language = UseLanguage("Testish", "Translation");
+
+        Expect.AreEqual("- Own 1.1.,- Translation 1.0.", Texts(MakeDef(UpdateMode.ChangeLog)));
+    }
+
+    [Test]
+    public void ATranslatedChangeLogIsFoundUnderTheShortNameOfTheLanguage()
+    {
+        WriteChangeLog("CHANGELOG.md", "## [1.0.0] - 2025-01-01\n\n- First.\n");
+        WriteTranslatedChangeLog(
+            "Languages/Testish/ChangeLogs/TestUpdate.md",
+            "## [1.0.0] - 2025-01-01\n\n- Første.\n"
+        );
+        using var language = UseLanguage("Testish (Testisk)");
+        var def = MakeDef(UpdateMode.ChangeLog);
+
+        Expect.AreEqual("- Første.", Texts(def));
+    }
+
+    [Test]
+    [WarningsAllowed("'2025-13-01' isn't a valid yyyy-MM-dd date")]
+    public void ATranslatedVersionWithAnInvalidDateIsShownUntranslatedWithAWarning()
+    {
+        WriteChangeLog("CHANGELOG.md", "## [1.0.0] - 2025-01-01\n\n- First.\n");
+        WriteTranslatedChangeLog(
+            "Languages/Testish/ChangeLogs/TestUpdate.md",
+            "## [1.0.0] - 2025-13-01\n\n- Første.\n"
+        );
+        using var language = UseLanguage("Testish");
+        var def = MakeDef(UpdateMode.ChangeLog);
+
+        var messages = LogCapture
+            .Run(() => Expect.AreEqual("- First.", Texts(def)))
+            .Where(m => m.Message.Contains(def.defName, StringComparison.Ordinal))
+            .ToList();
+
+        Expect.AreEqual(1, messages.Count, "Messages");
+        var file = Path.Combine("Languages", "Testish", "ChangeLogs", "TestUpdate.md");
+        Expect.IsTrue(
+            messages[0].Message.Contains(file, StringComparison.Ordinal),
+            messages[0].Message
+        );
     }
 
     // The game sets no mod on a def that an XML patch adds. That used to be logged as a
