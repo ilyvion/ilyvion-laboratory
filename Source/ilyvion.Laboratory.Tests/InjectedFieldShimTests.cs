@@ -68,12 +68,12 @@ internal sealed class InjectedFieldShimTests
         var enabled = Math.Abs(Guid.NewGuid().GetHashCode() / 2) + 1;
         var disabled = enabled + 1;
 
-        IlyvionModTests.WithPrefs(
+        _ = LogCapture.Run(
             logVerbose: true,
             devMode: false,
             () => InjectedFieldShim.LogResult(new() { Bound = enabled })
         );
-        IlyvionModTests.WithPrefs(
+        _ = LogCapture.Run(
             logVerbose: false,
             devMode: true,
             () => InjectedFieldShim.LogResult(new() { Bound = disabled })

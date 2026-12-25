@@ -209,25 +209,6 @@ internal sealed class IlyvionModTests
         Expect.AreEqual(1, TestSettings.CreatedCount);
     }
 
-    // Sets the fields directly because turning Prefs.DevMode off also turns Prefs.LogVerbose off
-    // and resets other dev-only preferences.
-    internal static void WithPrefs(bool logVerbose, bool devMode, Action action)
-    {
-        var originalLogVerbose = Prefs.data.logVerbose;
-        var originalDevMode = Prefs.data.devMode;
-        try
-        {
-            Prefs.data.logVerbose = logVerbose;
-            Prefs.data.devMode = devMode;
-            action();
-        }
-        finally
-        {
-            Prefs.data.logVerbose = originalLogVerbose;
-            Prefs.data.devMode = originalDevMode;
-        }
-    }
-
     // The log merges identical messages, so each test logs a message no other run has logged.
     private static string UniqueMessage() => Guid.NewGuid().ToString();
 
@@ -249,7 +230,7 @@ internal sealed class IlyvionModTests
     {
         var mod = new ProducerOverridingMod(CreateMod().Content);
 
-        WithPrefs(
+        _ = LogCapture.Run(
             logVerbose: true,
             devMode: true,
             () =>
@@ -283,7 +264,7 @@ internal sealed class IlyvionModTests
         var mod = CreateMod();
         var allocated = -1L;
 
-        WithPrefs(
+        _ = LogCapture.Run(
             logVerbose: true,
             devMode: false,
             () => allocated = AllocatedBytesPerThousandCalls(mod.LogDevMessage)
@@ -298,7 +279,7 @@ internal sealed class IlyvionModTests
         var mod = CreateMod();
         var allocated = -1L;
 
-        WithPrefs(
+        _ = LogCapture.Run(
             logVerbose: false,
             devMode: true,
             () => allocated = AllocatedBytesPerThousandCalls(mod.LogVerboseMessage)
@@ -334,7 +315,7 @@ internal sealed class IlyvionModTests
         var message = UniqueMessage();
         var producedMessage = UniqueMessage();
 
-        WithPrefs(
+        _ = LogCapture.Run(
             logVerbose: false,
             devMode: true,
             () =>
@@ -355,7 +336,7 @@ internal sealed class IlyvionModTests
         var message = UniqueMessage();
         var produced = false;
 
-        WithPrefs(
+        _ = LogCapture.Run(
             logVerbose: true,
             devMode: false,
             () =>
@@ -380,7 +361,7 @@ internal sealed class IlyvionModTests
         var message = UniqueMessage();
         var producedMessage = UniqueMessage();
 
-        WithPrefs(
+        _ = LogCapture.Run(
             logVerbose: true,
             devMode: false,
             () =>
@@ -401,7 +382,7 @@ internal sealed class IlyvionModTests
         var message = UniqueMessage();
         var produced = false;
 
-        WithPrefs(
+        _ = LogCapture.Run(
             logVerbose: false,
             devMode: true,
             () =>
@@ -427,7 +408,7 @@ internal sealed class IlyvionModTests
         var second = UniqueMessage();
         var hasLogged = false;
 
-        WithPrefs(
+        _ = LogCapture.Run(
             logVerbose: true,
             devMode: false,
             () =>
@@ -448,8 +429,8 @@ internal sealed class IlyvionModTests
         var enabled = UniqueMessage();
         var disabled = UniqueMessage();
 
-        WithPrefs(logVerbose: true, devMode: false, () => Logger.LogVerbose(enabled));
-        WithPrefs(logVerbose: false, devMode: true, () => Logger.LogVerbose(disabled));
+        _ = LogCapture.Run(logVerbose: true, devMode: false, () => Logger.LogVerbose(enabled));
+        _ = LogCapture.Run(logVerbose: false, devMode: true, () => Logger.LogVerbose(disabled));
 
         LogAssertions.ExpectLoggedOnce("[ilyvion's Laboratory][VERBOSE]", enabled);
         Expect.IsEmpty(LogAssertions.LoggedTexts(disabled));

@@ -17,7 +17,7 @@ internal sealed class DebugExtensionsTests
         var value = Guid.NewGuid().ToString();
         string? returned = null;
 
-        IlyvionModTests.WithPrefs(logVerbose: false, devMode: true, () => returned = value.Dump());
+        _ = LogCapture.Run(logVerbose: false, devMode: true, () => returned = value.Dump());
 
         Expect.AreEqual(value, returned);
         LogAssertions.ExpectLoggedOnce(LogPrefix, $"DUMP: {value}");
@@ -29,7 +29,7 @@ internal sealed class DebugExtensionsTests
         var value = Guid.NewGuid().ToString();
         string? returned = null;
 
-        IlyvionModTests.WithPrefs(
+        _ = LogCapture.Run(
             logVerbose: false,
             devMode: true,
             () => returned = value.Dump(v => $"dumped {v}")
