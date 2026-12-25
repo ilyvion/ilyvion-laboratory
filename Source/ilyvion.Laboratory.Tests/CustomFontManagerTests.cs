@@ -205,6 +205,30 @@ internal sealed class CustomFontManagerTests
 
     private static void CountHeightCalculation() => _heightCalculations++;
 
+    private static ScopedMethodHook HeightCalculationCounter()
+    {
+        _heightCalculations = 0;
+        return new ScopedMethodHook(
+            AccessTools.Method(typeof(Text), nameof(Text.CalcHeight)),
+            prefix: new HarmonyMethod(
+                typeof(CustomFontManagerTests),
+                nameof(CountHeightCalculation)
+            )
+        );
+    }
+
+    private static GUIStyle?[] CurrentStyles()
+    {
+        var manager = CustomFontManager.Instance;
+        return
+        [
+            manager.CurrentFontStyle,
+            manager.CurrentTextFieldStyle,
+            manager.CurrentTextAreaStyle,
+            manager.CurrentTextAreaReadOnlyStyle,
+        ];
+    }
+
     // Styles can only be made while the game draws its UI.
     [Test]
     public static IEnumerator EachFontKeepsItsOwnCachedValues()
@@ -217,25 +241,11 @@ internal sealed class CustomFontManagerTests
 
         object?[] ReadValues()
         {
-            return
-            [
-                manager.CurrentFont,
-                manager.CurrentFontStyle,
-                manager.CurrentTextFieldStyle,
-                manager.CurrentTextAreaStyle,
-                manager.CurrentTextAreaReadOnlyStyle,
-            ];
+            return [manager.CurrentFont, .. CurrentStyles()];
         }
 
-        var done = false;
-        var window = new DrawingWindow(() =>
+        return DrawingWindow.RunOnce(() =>
         {
-            if (done)
-            {
-                return;
-            }
-            done = true;
-
             manager.UseFont(small);
             var smallValues = ReadValues();
             Expect.None(smallValues, value => value == null, "The small font has every value");
@@ -253,17 +263,8 @@ internal sealed class CustomFontManagerTests
                 Expect.ReferencesAreNotEqual(smallValues[i], largeValues[i], $"Value {i}");
             }
 
-            using (
-                new ScopedMethodHook(
-                    AccessTools.Method(typeof(Text), nameof(Text.CalcHeight)),
-                    prefix: new HarmonyMethod(
-                        typeof(CustomFontManagerTests),
-                        nameof(CountHeightCalculation)
-                    )
-                )
-            )
+            using (HeightCalculationCounter())
             {
-                _heightCalculations = 0;
                 manager.UseFont(small);
                 var smallAgain = ReadValues();
                 Expect.IsTrue(manager.CurrentLineHeight.HasValue);
@@ -282,26 +283,181 @@ internal sealed class CustomFontManagerTests
             manager.ClearFont();
             Expect.All(ReadValues(), value => value == null, "No custom values without a font");
         });
-        Find.WindowStack.Add(window);
-        try
-        {
-            for (var frame = 0; frame < 300 && !done; frame++)
-            {
-                yield return null;
-            }
-        }
-        finally
-        {
-            _ = Find.WindowStack.TryRemove(window, doCloseSound: false);
-        }
-
-        Expect.IsTrue(done, "The window was drawn");
     }
 
-    private sealed class DrawingWindow(Action draw) : Window
+    // Regression guard: only the size and names used to be replaced, so a key that had already been
+    // drawn with kept its old font, styles and measurements.
+    [Test]
+    [WarningsAllowed("is already registered; overwriting it")]
+    public static IEnumerator AddingAFontAgainReplacesTheValuesOfAKeyInUse()
     {
-        public override void DoWindowContents(Rect inRect) => draw();
+        var manager = CustomFontManager.Instance;
+        var key = UniqueKey();
+        manager.AddFont(key, 20, InstalledFont);
+
+        return DrawingWindow.RunOnce(() =>
+        {
+            manager.UseFont(key);
+            var oldStyles = CurrentStyles();
+            _ = manager.CurrentLineHeight;
+            _ = manager.CurrentSpaceBetweenLines;
+
+            manager.AddFont(key, 40, InstalledFont);
+
+            Expect.AreEqual(key, manager.CurrentFontKey);
+            Expect.AreEqual(40, manager.CurrentFont!.fontSize);
+            var newStyles = CurrentStyles();
+            for (var i = 0; i < newStyles.Length; i++)
+            {
+                Expect.ReferencesAreNotEqual(oldStyles[i], newStyles[i], $"Style {i}");
+                Expect.ReferencesAreEqual(
+                    manager.CurrentFont,
+                    newStyles[i]!.font,
+                    $"Font of style {i}"
+                );
+            }
+
+            using (HeightCalculationCounter())
+            {
+                _ = manager.CurrentLineHeight;
+                Expect.AreEqual(1, _heightCalculations, "Line height measured again");
+                _ = manager.CurrentSpaceBetweenLines;
+                Expect.AreEqual(3, _heightCalculations, "Space between lines measured again");
+            }
+        });
     }
+
+    [Test]
+    [WarningsAllowed("is already registered; overwriting it")]
+    public static void AddingAFontAgainLeavesTheKeyInUseAlone()
+    {
+        var manager = CustomFontManager.Instance;
+        var current = UniqueKey();
+        var other = UniqueKey();
+        manager.AddFont(current, 20, InstalledFont);
+        manager.AddFont(other, 20, InstalledFont);
+        manager.UseFont(other);
+        _ = manager.CurrentFont;
+        manager.UseFont(current);
+        var font = manager.CurrentFont;
+
+        manager.AddFont(other, 40, InstalledFont);
+
+        Expect.AreEqual(current, manager.CurrentFontKey);
+        Expect.ReferencesAreEqual(font, manager.CurrentFont);
+        manager.UseFont(other);
+        Expect.AreEqual(40, manager.CurrentFont!.fontSize);
+    }
+
+    // Regression guard: the game font's measurements used to be cached for the key, and were still
+    // used once it had a font.
+    [Test]
+    public static void UnregisteredKeyHasNoMeasurementsUntilAFontIsAdded()
+    {
+        var manager = CustomFontManager.Instance;
+        var key = UniqueKey();
+        manager.SetCurrentFontKey(key);
+
+        Expect.IsFalse(manager.CurrentLineHeight.HasValue, "Line height without a font");
+        Expect.IsFalse(manager.CurrentSpaceBetweenLines.HasValue, "Space without a font");
+
+        manager.AddFont(key, 20, InstalledFont);
+
+        Expect.IsTrue(manager.CurrentLineHeight.HasValue, "Line height with a font");
+        Expect.IsTrue(manager.CurrentSpaceBetweenLines.HasValue, "Space with a font");
+    }
+
+    // RimWorld 1.7 logs a warning of its own, which doesn't name the key.
+    private const string GameMissingFontWarning = "is not installed, using the default font";
+
+    private const string MissingFont = "ilyvion.Laboratory.Tests missing font";
+
+    private static int MissingFontWarnings(string key, Action action) =>
+        LogCapture
+            .Run(action)
+            .Count(m =>
+                m.Type == LogType.Warning
+                && m.Message.Contains(key, StringComparison.Ordinal)
+                && m.Message.Contains(MissingFont, StringComparison.Ordinal)
+            );
+
+    // Regression guard: Unity gives a font that isn't installed a size of 14, whatever size was
+    // asked for.
+    [Test]
+    [WarningsAllowed("None of the fonts", GameMissingFontWarning)]
+    public static IEnumerator FontThatIsNotInstalledIsDrawnAtTheRequestedSize()
+    {
+        var manager = CustomFontManager.Instance;
+        var small = UniqueKey();
+        var large = UniqueKey();
+        manager.AddFont(small, 14, MissingFont);
+        manager.AddFont(large, 42, MissingFont);
+
+        return DrawingWindow.RunOnce(() =>
+        {
+            var content = new GUIContent("Some text to measure");
+            manager.UseFont(small);
+            var smallSizes = CurrentStyles().Select(s => s!.CalcSize(content)).ToArray();
+            manager.UseFont(large);
+            var largeSizes = CurrentStyles().Select(s => s!.CalcSize(content)).ToArray();
+
+            for (var i = 0; i < smallSizes.Length; i++)
+            {
+                Expect.GreaterThan(largeSizes[i].x, smallSizes[i].x * 2f, $"Width of style {i}");
+                Expect.GreaterThan(largeSizes[i].y, smallSizes[i].y * 1.5f, $"Height of style {i}");
+            }
+        });
+    }
+
+    [Test]
+    [WarningsAllowed("None of the fonts", GameMissingFontWarning)]
+    public static void FontThatIsNotInstalledIsWarnedAboutOnce()
+    {
+        var manager = CustomFontManager.Instance;
+        var key = UniqueKey();
+
+        var warnings = MissingFontWarnings(
+            key,
+            () =>
+            {
+                manager.AddFont(key, 20, MissingFont);
+                manager.UseFont(key);
+                _ = manager.CurrentFont;
+                manager.ClearFont();
+                manager.UseFont(key);
+                _ = manager.CurrentFont;
+            }
+        );
+
+        Expect.AreEqual(1, warnings);
+    }
+
+    [Test]
+    public static void MissingFontWithAnInstalledAlternativeIsNotWarnedAbout()
+    {
+        var manager = CustomFontManager.Instance;
+        var key = UniqueKey();
+
+        var warnings = MissingFontWarnings(
+            key,
+            () =>
+            {
+                manager.AddFont(key, 20, MissingFont, InstalledFont);
+                manager.UseFont(key);
+                _ = manager.CurrentFont;
+            }
+        );
+
+        Expect.AreEqual(0, warnings);
+    }
+
+    [TestCase("C059", ExpectedResult = true)]
+    [TestCase("C059 Roman", ExpectedResult = true)]
+    [TestCase("c059 roman", ExpectedResult = true)]
+    [TestCase("C05", ExpectedResult = false)]
+    [TestCase("Arial", ExpectedResult = false)]
+    public static bool FontIsInstalledByItsFullOrFamilyName(string font) =>
+        CustomFontManager.AnyInstalled(["Missing", font], ["C059 Bold", "C059 Roman"]);
 
     // Compiled mods can call the constructor, so it has to stay public.
     [Test]

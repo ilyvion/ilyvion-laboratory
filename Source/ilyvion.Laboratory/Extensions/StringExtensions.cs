@@ -11,9 +11,18 @@ namespace ilyvion.Laboratory.Extensions;
 public static class StringExtensions
 {
     private static readonly LruCache<
-        (string text, float width, GameFont font, string? customFontKey),
+        (
+            string text,
+            float width,
+            GameFont font,
+            string? customFontKey,
+            int fontSize,
+            FontStyle fontStyle
+        ),
         (bool fits, Vector2 textSize)
     > _fitsCache = new(100);
+
+    internal static void ClearFitsCache() => _fitsCache.Clear();
 
     [SinceVersion(0, 3, 0)]
     public static string Bold(this TaggedString text) => text.Resolve().Bold();
@@ -27,7 +36,8 @@ public static class StringExtensions
         var customFontKey = CustomFontManager.featureEnabled
             ? CustomFontManager.Instance.CurrentFontKey
             : null;
-        var key = (text, width, Text.Font, customFontKey);
+        var style = Text.CurFontStyle;
+        var key = (text, width, Text.Font, customFontKey, style.fontSize, style.fontStyle);
         if (_fitsCache.TryGetValue(key, out var value))
         {
             textSize = value.textSize;

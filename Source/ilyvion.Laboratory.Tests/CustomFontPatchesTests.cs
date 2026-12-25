@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
 using DevTools.Testing;
+using ilyvion.Laboratory.Extensions;
+using ilyvion.Laboratory.UI;
 using ilyvion.LaboratoryMod;
 
 namespace ilyvion.Laboratory.Tests;
@@ -141,5 +143,62 @@ internal sealed class CustomFontPatchesTests
             ReferenceEquals(Text.textAreaReadOnlyStyles[font], Text.CurTextAreaReadOnlyStyle)
         );
         Expect.AreEqual(Text.LineHeightOf(Text.Font), Text.LineHeight);
+    }
+
+    // Regression guard: the measurements of the first game font read used to be kept for the key,
+    // and returned for the other game fonts too.
+    [Test]
+    public static void KeyWithoutAFontUsesTheMeasurementsOfTheCurrentGameFont()
+    {
+        var manager = EnableAndApply();
+        manager.SetCurrentFontKey(Guid.NewGuid().ToString());
+
+        using (GUIScope.Font(GameFont.Small))
+        {
+            Expect.AreEqual(Text.LineHeightOf(GameFont.Small), Text.LineHeight);
+        }
+        using (GUIScope.Font(GameFont.Medium))
+        {
+            Expect.AreEqual(Text.LineHeightOf(GameFont.Medium), Text.LineHeight);
+        }
+    }
+
+    // Regression guard: the Fits cache is keyed on the name of the custom font, and used to serve
+    // sizes measured with the font the name stood for earlier.
+    [Test]
+    [WarningsAllowed("is already registered; overwriting it")]
+    public static IEnumerator FitsMeasuresAgainWhenTheFontOfAKeyIsReplaced()
+    {
+        var manager = EnableAndApply();
+        var key = Guid.NewGuid().ToString();
+        var fonts = Font.GetOSInstalledFontNames();
+        const string text = "Will this fit? iiiiWWWW";
+        const float width = 12345f;
+
+        return DrawingWindow.RunOnce(() =>
+        {
+            manager.AddFont(key, 20, fonts[0]);
+            manager.UseFont(key);
+            _ = text.Fits(width, out var oldSize);
+
+            // Both fonts have the same size, so that only the font itself differs.
+            foreach (var font in fonts)
+            {
+                var otherKey = Guid.NewGuid().ToString();
+                manager.AddFont(otherKey, 20, font);
+                manager.UseFont(otherKey);
+                var expected = Text.CalcSize(text);
+                if (expected != oldSize)
+                {
+                    manager.AddFont(key, 20, font);
+                    manager.UseFont(key);
+                    _ = text.Fits(width, out var newSize);
+                    Expect.AreEqual(expected, newSize);
+                    return;
+                }
+            }
+
+            Test.Skip("No installed font measures differently from the first one");
+        });
     }
 }

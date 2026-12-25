@@ -1,3 +1,5 @@
+using ilyvion.Laboratory.Extensions;
+
 namespace ilyvion.Laboratory;
 
 [SinceVersion(0, 2, 0)]
@@ -66,6 +68,7 @@ public class CustomFontManager
             {
                 if (customFontParams.TryGetValue(CurrentFontKey, out var fontParams))
                 {
+                    WarnIfNoneInstalled(CurrentFontKey, fontParams.fonts);
                     field = Font.CreateDynamicFontFromOSFont(fontParams.fonts, fontParams.size);
                     customFonts.Add(CurrentFontKey, field);
                 }
@@ -76,6 +79,18 @@ public class CustomFontManager
         private set;
     }
 
+    /// <summary>
+    /// The size asked for with the current key. The styles need it because Unity ignores the size
+    /// of a font that isn't installed. 0 is the font's own size.
+    /// </summary>
+    private int CurrentFontSize =>
+        CurrentFontKey != null && customFontParams.TryGetValue(CurrentFontKey, out var fontParams)
+            ? fontParams.size
+            : 0;
+
+    private bool CurrentKeyHasFont =>
+        CurrentFontKey != null && customFontParams.ContainsKey(CurrentFontKey);
+
     internal float? CurrentLineHeight
     {
         get
@@ -85,7 +100,7 @@ public class CustomFontManager
                 return field;
             }
 
-            if (CurrentFontKey == null)
+            if (CurrentFontKey == null || !CurrentKeyHasFont)
             {
                 return null;
             }
@@ -115,7 +130,7 @@ public class CustomFontManager
                 return field;
             }
 
-            if (CurrentFontKey == null)
+            if (CurrentFontKey == null || !CurrentKeyHasFont)
             {
                 return null;
             }
@@ -161,7 +176,7 @@ public class CustomFontManager
                 var currentFont = CurrentFont;
                 if (currentFont != null)
                 {
-                    field = new(GUI.skin.label) { font = currentFont };
+                    field = new(GUI.skin.label) { font = currentFont, fontSize = CurrentFontSize };
                     customFontStyles.Add(CurrentFontKey, field);
                 }
             }
@@ -193,6 +208,7 @@ public class CustomFontManager
                     field = new(GUI.skin.textField)
                     {
                         font = currentFont,
+                        fontSize = CurrentFontSize,
                         alignment = TextAnchor.MiddleLeft,
                     };
                     customTextFieldStyles.Add(CurrentFontKey, field);
@@ -226,6 +242,7 @@ public class CustomFontManager
                     field = new(GUI.skin.textField)
                     {
                         font = currentFont,
+                        fontSize = CurrentFontSize,
                         alignment = TextAnchor.UpperLeft,
                         wordWrap = true,
                     };
@@ -260,6 +277,7 @@ public class CustomFontManager
                     field = new(GUI.skin.textField)
                     {
                         font = currentFont,
+                        fontSize = CurrentFontSize,
                         alignment = TextAnchor.UpperLeft,
                         wordWrap = true,
                     };
@@ -283,6 +301,40 @@ public class CustomFontManager
             "CustomFontManager is not active. Make sure you call CustomFontManager.EnableFeature() in your mod's constructor to enable it."
         );
 
+    /// <summary>
+    /// Whether any of <paramref name="fonts"/> is the name of an installed font, or of a family
+    /// with an installed style. A family can be used by its name even if only its styles are
+    /// listed, such as 'C059' when the list has 'C059 Roman'.
+    /// </summary>
+    internal static bool AnyInstalled(string[] fonts, string[] installedFonts) =>
+        fonts.Any(font =>
+            installedFonts.Any(installed =>
+                installed.Equals(font, StringComparison.OrdinalIgnoreCase)
+                || installed.StartsWith(font + " ", StringComparison.OrdinalIgnoreCase)
+            )
+        );
+
+    private static void WarnIfNoneInstalled(string key, string[] fonts)
+    {
+        if (!AnyInstalled(fonts, Font.GetOSInstalledFontNames()))
+        {
+            Logger.LogWarning(
+                $"None of the fonts for key '{key}' are installed ({string.Join(", ", fonts)}), so its text is drawn in a fallback font."
+            );
+        }
+    }
+
+    /// <summary>
+    /// Registers the font that <see cref="UseFont"/> uses for <paramref name="key"/>, replacing
+    /// the one registered for it before, if any.
+    /// </summary>
+    /// <param name="key">The name to use the font by.</param>
+    /// <param name="size">The size to draw the font at.</param>
+    /// <param name="fonts">
+    /// The names of the font and its alternatives, in order of preference. If the player has none
+    /// of them installed, a warning is logged when the font is first used, and text is drawn in a
+    /// fallback font.
+    /// </param>
     [SinceVersion(0, 2, 0)]
     public void AddFont(string key, int size, params string[] fonts)
     {
@@ -296,6 +348,25 @@ public class CustomFontManager
             Logger.LogWarning($"A font for key '{key}' is already registered; overwriting it.");
         }
         customFontParams[key] = (size, fonts);
+        DropCachedValues(key);
+    }
+
+    /// <summary>Drops everything made or measured with the font <paramref name="key"/> had.</summary>
+    private void DropCachedValues(string key)
+    {
+        _ = customFonts.Remove(key);
+        _ = customFontLineHeights.Remove(key);
+        _ = customFontSpaceBetweenLines.Remove(key);
+        _ = customFontStyles.Remove(key);
+        _ = customTextFieldStyles.Remove(key);
+        _ = customTextAreaStyles.Remove(key);
+        _ = customTextAreaReadOnlyStyles.Remove(key);
+        StringExtensions.ClearFitsCache();
+
+        if (key == CurrentFontKey)
+        {
+            SetCurrentFontKey(key);
+        }
     }
 
     /// <summary>

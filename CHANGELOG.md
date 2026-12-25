@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The error from TranspilerUtility.InjectCallBeforeReturn says which method's call could not be injected and why. InjectCallBeforeReturnException is now a TranspilerMismatchException, so TranspilerUtility.PatchOrOriginal logs it and keeps the original instructions.
 - Passing null to the methods of CustomBackCompatibility throws an ArgumentNullException right away, so the error points to the mod that registered the replacement and not to the loading of a save. The methods have documentation that says when replacements are used.
+- CustomFontManager logs a warning when the player has none of the fonts registered for a key, with the key and the names of the fonts.
+
+### Fixed
+
+- Custom fonts that the player doesn't have installed are drawn at the size the mod asked for. The fallback font was always drawn at size 14 before.
+- Registering another font for a CustomFontManager key that has already been drawn with replaces its font and measurements.
+- Text.LineHeight and Text.SpaceBetweenLines have the values of the game's own font while a CustomFontManager key without a registered font is in use.
+- StringExtensions.Fits returns the right size inside GUIScope.FontSize and GUIScope.FontStyle, and after leaving them.
 
 ## [0.34.0] - 2026-12-25
 
