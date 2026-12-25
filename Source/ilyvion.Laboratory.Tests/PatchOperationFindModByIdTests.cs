@@ -11,6 +11,7 @@ internal sealed class PatchOperationFindModByIdTests
 {
     private const string ActiveMod = "<li>ilyvion.laboratory</li>";
     private const string InactiveMod = "<li>ilyvion.nosuchmod</li>";
+    private const string RequireAll = "<requireAll>true</requireAll>";
 
     private static string AddOperation(string tag, string addedNode, string xpath = "Defs") =>
         $"<{tag} Class=\"PatchOperationAdd\"><xpath>{xpath}</xpath>"
@@ -19,11 +20,8 @@ internal sealed class PatchOperationFindModByIdTests
     private static readonly string Match = AddOperation("match", "Matched");
     private static readonly string NoMatch = AddOperation("nomatch", "NotMatched");
 
-    /// <summary>
-    /// Loads the operation from XML, like the game does, applies it to an empty Defs document, and
-    /// returns its result and the names of the nodes that were added.
-    /// </summary>
-    private static (bool Result, string Added) Apply(string operationXml)
+    /// <summary>Loads the operation from XML, like the game does.</summary>
+    private static PatchOperation Load(string operationXml)
     {
         var operationNode = new XmlDocument().CreateElement("Operation");
         operationNode.SetAttribute("Class", typeof(PatchOperationFindModById).FullName);
@@ -33,6 +31,16 @@ internal sealed class PatchOperationFindModByIdTests
             doPostLoad: false
         );
         Expect.IsTrue(operation is PatchOperationFindModById, "The operation was loaded");
+        return operation;
+    }
+
+    /// <summary>
+    /// Loads the operation, applies it to an empty Defs document, and returns its result and the
+    /// names of the nodes that were added.
+    /// </summary>
+    private static (bool Result, string Added) Apply(string operationXml)
+    {
+        var operation = Load(operationXml);
 
         var defs = new XmlDocument();
         var root = defs.CreateElement("Defs");
@@ -76,5 +84,47 @@ internal sealed class PatchOperationFindModByIdTests
                 $"<mods>{InactiveMod}</mods>{AddOperation("nomatch", "NotMatched", "NoSuchNode")}"
             )
         );
+    }
+
+    [Test]
+    public static void ToStringListsTheMods() =>
+        Expect.AreEqual(
+            "ilyvion.Laboratory.PatchOperationFindModById(ilyvion.nosuchmod, ilyvion.laboratory)",
+            Load($"<mods>{InactiveMod}{ActiveMod}</mods>").ToString()
+        );
+
+    [Test]
+    public static void ToStringSaysWhenThereAreNoMods()
+    {
+        const string NoMods = "ilyvion.Laboratory.PatchOperationFindModById(no mods)";
+        Expect.AreEqual(NoMods, Load(Match).ToString());
+        Expect.AreEqual(NoMods, Load($"<mods></mods>{Match}").ToString());
+    }
+
+    [Test]
+    public static void RequireAllAppliesMatchWhenAllOfTheModsAreActive() =>
+        Expect.AreEqual(
+            (true, "Matched"),
+            Apply($"<mods>{ActiveMod}<li>ludeon.rimworld</li></mods>{RequireAll}{Match}{NoMatch}")
+        );
+
+    [Test]
+    public static void RequireAllAppliesNoMatchWhenOneOfTheModsIsInactive()
+    {
+        Expect.AreEqual(
+            (true, "NotMatched"),
+            Apply($"<mods>{ActiveMod}{InactiveMod}</mods>{RequireAll}{Match}{NoMatch}")
+        );
+        Expect.AreEqual(
+            (true, "NotMatched"),
+            Apply($"<mods>{InactiveMod}{ActiveMod}</mods>{RequireAll}{Match}{NoMatch}")
+        );
+    }
+
+    [Test]
+    public static void RequireAllAppliesNoMatchWithoutAnyMods()
+    {
+        Expect.AreEqual((true, "NotMatched"), Apply(RequireAll + Match + NoMatch));
+        Expect.AreEqual((true, "NotMatched"), Apply($"<mods></mods>{RequireAll}{Match}{NoMatch}"));
     }
 }

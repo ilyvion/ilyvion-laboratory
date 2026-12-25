@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- PatchOperationFindModById has requireAll. Set it to true to apply 'match' only when all of the listed mods are active; by default, any one of them is enough.
+
 ### Changed
 
 - The error from TranspilerUtility.InjectCallBeforeReturn says which method's call could not be injected and why. InjectCallBeforeReturnException is now a TranspilerMismatchException, so TranspilerUtility.PatchOrOriginal logs it and keeps the original instructions.
 - Passing null to the methods of CustomBackCompatibility throws an ArgumentNullException right away, so the error points to the mod that registered the replacement and not to the loading of a save. The methods have documentation that says when replacements are used.
 - CustomFontManager logs a warning when the player has none of the fonts registered for a key, with the key and the names of the fonts.
+- Error messages about a PatchOperationFindModById patch without any mods say 'no mods' where the mods are listed.
 
 ### Fixed
 
