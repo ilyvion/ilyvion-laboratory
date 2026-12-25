@@ -14,6 +14,15 @@ public static class Utils
         );
 
     /// <summary>
+    /// Matches on <see cref="ModMetaData.PackageIdNonUnique"/>, which lacks the <c>_steam</c>
+    /// postfix a Workshop copy's package id gets when a local copy of the mod is also installed.
+    /// </summary>
+    internal static ModMetaData? FindActiveMod(string packageId) =>
+        ModsConfig.ActiveModsInLoadOrder.FirstOrDefault(mod =>
+            string.Equals(mod.PackageIdNonUnique, packageId, StringComparison.OrdinalIgnoreCase)
+        );
+
+    /// <summary>
     /// Round up to given precision, saturating at <see cref="int.MaxValue"/>
     /// </summary>
     /// <param name="value">input</param>

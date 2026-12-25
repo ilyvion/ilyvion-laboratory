@@ -14,6 +14,9 @@ internal sealed class IlyvionModTests
     {
         public Harmony CallPatchAll(string? harmonyId = null) => PatchAll(harmonyId);
 
+        public ModIntegration CallPatchIntegration(string packageId, string? harmonyId = null) =>
+            PatchIntegration(packageId, harmonyId: harmonyId);
+
         public void CallLoadSettingsWhenFinished() => LoadSettingsWhenFinished<TestSettings>();
     }
 
@@ -84,6 +87,113 @@ internal sealed class IlyvionModTests
         {
             harmony.UnpatchAll(harmony.Id);
         }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    internal static int BreakablePatchTarget() => 1;
+
+    private static bool _breakPatch;
+    private static int _valueWhenPatchBroke;
+
+    [HarmonyPatch(typeof(IlyvionModTests), nameof(BreakablePatchTarget))]
+    private static class BreakablePatch
+    {
+        internal static bool Prepare()
+        {
+            if (_breakPatch)
+            {
+                _valueWhenPatchBroke = PatchTarget();
+                throw new InvalidOperationException("The patch is broken");
+            }
+            return true;
+        }
+
+        internal static void Postfix(ref int __result) => __result = 2;
+    }
+
+    // Upper case, because a mod's package id is matched in any casing.
+    private const string ActiveModId = "ILYVION.LABORATORY";
+
+    [Test]
+    public static void PatchIntegrationAppliesThePatchesWhenTheModIsActive()
+    {
+        var mod = CreateMod();
+        var assemblyName = typeof(IlyvionModTests).Assembly.GetName().Name;
+        ModIntegration integration;
+        try
+        {
+            integration = mod.CallPatchIntegration(ActiveModId);
+
+            Expect.AreEqual(2, PatchTarget());
+            Expect.IsTrue(Harmony.HasAnyPatches(assemblyName), "Patches under the assembly's name");
+        }
+        finally
+        {
+            new Harmony(assemblyName).UnpatchAll(assemblyName);
+        }
+
+        Expect.AreEqual(ModIntegrationStatus.Active, integration.Status);
+        Expect.AreEqual("ilyvion's Laboratory", integration.ModName);
+        Expect.IsNull(integration.Failure);
+        Expect.IsTrue(mod.Integrations.Single() == integration, "The integration is recorded");
+    }
+
+    [Test]
+    public static void PatchIntegrationAppliesNothingWhenTheModIsNotActive()
+    {
+        var mod = CreateMod();
+
+        var integration = mod.CallPatchIntegration("ilyvion.no.such.mod", CustomHarmonyId);
+
+        Expect.AreEqual(1, PatchTarget());
+        Expect.IsFalse(Harmony.HasAnyPatches(CustomHarmonyId), "Patches");
+        Expect.AreEqual(ModIntegrationStatus.ModNotActive, integration.Status);
+        Expect.IsTrue(mod.Integrations.Single() == integration, "The integration is recorded");
+    }
+
+    [Test]
+    [ErrorsAllowed("Integration with ilyvion's Laboratory: disabled")]
+    public static void PatchIntegrationRemovesTheAppliedPatchesWhenOneFails()
+    {
+        var mod = CreateMod();
+        using var restorer = new StateRestorer();
+        restorer.Set(() => _breakPatch, v => _breakPatch = v, true);
+        restorer.OnDispose(() => new Harmony(CustomHarmonyId).UnpatchAll(CustomHarmonyId));
+        _valueWhenPatchBroke = 0;
+
+        ModIntegration? integration = null;
+        var errors = LogCapture
+            .Run(() => integration = mod.CallPatchIntegration(ActiveModId, CustomHarmonyId))
+            .Where(m => m.Type == LogType.Error)
+            .Select(m => m.Message)
+            .ToList();
+
+        Expect.AreEqual(2, _valueWhenPatchBroke, "An earlier patch was applied");
+        Expect.AreEqual(1, PatchTarget());
+        Expect.IsFalse(Harmony.HasAnyPatches(CustomHarmonyId), "Patches");
+        Expect.AreEqual(ModIntegrationStatus.Failed, integration!.Status);
+        Expect.IsNotNull(integration.Failure);
+        Expect.AreEqual(1, errors.Count, "Errors");
+        Expect.IsTrue(
+            errors[0].Contains("The patch is broken", StringComparison.Ordinal),
+            errors[0]
+        );
+        Expect.IsTrue(mod.Integrations.Single() == integration, "The integration is recorded");
+    }
+
+    [Test]
+    public static void OurOwnPatchesUseThePackageIdAsHarmonyId()
+    {
+        var content = CreateMod().Content;
+
+        var owners = Harmony
+            .GetPatchInfo(
+                AccessTools.Method(typeof(MainMenuDrawer), nameof(MainMenuDrawer.MainMenuOnGUI))
+            )
+            .Owners;
+
+        Expect.IsTrue(owners.Contains(content.PackageId), string.Join(", ", owners));
+        Expect.IsFalse(Harmony.HasAnyPatches(content.Name), "Patches under the mod's name");
     }
 
     [Test]

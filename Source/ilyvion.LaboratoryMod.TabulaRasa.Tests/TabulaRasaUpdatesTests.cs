@@ -144,6 +144,21 @@ internal sealed class TabulaRasaUpdatesTests
     }
 
     [Test]
+    public static void TheIntegrationIsRecordedAsActive()
+    {
+        var integration = LoadedModManager
+            .ModHandles.OfType<IlyvionMod>()
+            .SelectMany(mod => mod.Integrations)
+            .Single(integration => integration.PackageId == "neronix17.toolbox");
+
+        Expect.AreEqual(ModIntegrationStatus.Active, integration.Status);
+        Expect.IsTrue(
+            Harmony.HasAnyPatches("ilyvion.LaboratoryMod.TabulaRasa"),
+            "Patches under the integration's Harmony id"
+        );
+    }
+
+    [Test]
     public static IEnumerator TabulaRasasPopupIsHiddenWhileOursIsOn()
     {
         yield return DrawTabulaRasaPopup(showModUpdates: true);

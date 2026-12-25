@@ -19,6 +19,8 @@ internal sealed class IlyvionsLaboratoryMod : IlyvionMod
 
     internal IlyvionsLaboratorySettings Settings { get; }
 
+    internal Harmony Harmony { get; }
+
     public IlyvionsLaboratoryMod(ModContentPack content)
         : base(content)
     {
@@ -30,7 +32,7 @@ internal sealed class IlyvionsLaboratoryMod : IlyvionMod
 #endif
 
         // Harmony.DEBUG = true;
-        new Harmony(Content.Name).PatchAll(Assembly.GetExecutingAssembly());
+        Harmony = PatchAll();
         // Harmony.DEBUG = false;
 
         // Inject reverse patch method pointers where they are needed
@@ -74,7 +76,7 @@ internal static class LatePatching
     static LatePatching()
     {
         // Harmony.DEBUG = true;
-        CustomFontPatches.ApplyIfEnabled(new Harmony(IlyvionsLaboratoryMod._mod.Content.Name));
+        CustomFontPatches.ApplyIfEnabled(IlyvionsLaboratoryMod._mod.Harmony);
         // Harmony.DEBUG = false;
     }
 }

@@ -37,7 +37,7 @@ internal sealed record VersionMismatch(
                 continue;
             }
 
-            var targetMod = FindActiveMod(def.modId);
+            var targetMod = Utils.FindActiveMod(def.modId);
             if (
                 targetMod == null
                 || !TryGetVersion(def, targetMod, out var version, out var versionText)
@@ -86,15 +86,6 @@ internal sealed record VersionMismatch(
 
         return [.. mismatches.Values];
     }
-
-    /// <summary>
-    /// Matches on <see cref="ModMetaData.PackageIdNonUnique"/>, which lacks the <c>_steam</c>
-    /// postfix a Workshop copy's package id gets when a local copy of the mod is also installed.
-    /// </summary>
-    private static ModMetaData? FindActiveMod(string modId) =>
-        ModsConfig.ActiveModsInLoadOrder.FirstOrDefault(mod =>
-            string.Equals(mod.PackageIdNonUnique, modId, StringComparison.OrdinalIgnoreCase)
-        );
 
     // Verse.ModMetaData.ModVersion doesn't exist prior to 1.4, so under 1.3 only our own version
     // is known.

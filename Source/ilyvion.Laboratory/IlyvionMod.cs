@@ -31,6 +31,87 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         return harmony;
     }
 
+    private readonly List<ModIntegration> _integrations = [];
+
+    /// <summary>
+    /// The outcome of each call to <see cref="PatchIntegration"/>, in call order.
+    /// </summary>
+    internal IReadOnlyList<ModIntegration> Integrations => _integrations;
+
+    /// <summary>
+    /// Applies every Harmony patch in an integration's assembly if the mod it integrates with is
+    /// active, and logs the outcome. If a patch can't be applied, logs the error and removes the
+    /// integration's other patches, without throwing.
+    /// </summary>
+    /// <param name="packageId">
+    /// The package id of the mod to integrate with, in any casing and without a <c>_steam</c>
+    /// postfix.
+    /// </param>
+    /// <param name="assembly">
+    /// The assembly with the patches; defaults to the one that declares this mod class.
+    /// </param>
+    /// <param name="harmonyId">
+    /// The Harmony id to patch with; defaults to the assembly's name. Use an id that nothing else
+    /// patches with: a failure removes every patch applied with it.
+    /// </param>
+    /// <returns>Whether the integration is active, and if not, why.</returns>
+    [SinceVersion(0, 35, 0)]
+    protected ModIntegration PatchIntegration(
+        string packageId,
+        Assembly? assembly = null,
+        string? harmonyId = null
+    )
+    {
+        ArgumentNullException.ThrowIfNull(packageId);
+
+        var integration = ApplyIntegration(packageId, assembly ?? GetType().Assembly, harmonyId);
+        _integrations.Add(integration);
+        return integration;
+    }
+
+    private ModIntegration ApplyIntegration(string packageId, Assembly assembly, string? harmonyId)
+    {
+        if (Utils.FindActiveMod(packageId) is not { } mod)
+        {
+            LogMessage($"Integration with {packageId}: skipped, the mod isn't active");
+            return new(packageId, packageId, ModIntegrationStatus.ModNotActive);
+        }
+
+        var harmony = new Harmony(harmonyId ?? assembly.GetName().Name);
+        try
+        {
+            harmony.PatchAll(assembly);
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - a broken integration must not break the rest of the mod
+        catch (Exception e)
+        {
+            LogException(
+                $"Integration with {mod.Name}: disabled, its patches could not be applied",
+                e
+            );
+            RemovePatches(harmony, mod.Name);
+            return new(packageId, mod.Name, ModIntegrationStatus.Failed, e);
+        }
+#pragma warning restore CA1031
+
+        LogMessage($"Integration with {mod.Name}: active");
+        return new(packageId, mod.Name, ModIntegrationStatus.Active);
+    }
+
+    private void RemovePatches(Harmony harmony, string modName)
+    {
+        try
+        {
+            harmony.UnpatchAll(harmony.Id);
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - a broken integration must not break the rest of the mod
+        catch (Exception e)
+        {
+            LogException($"Integration with {modName}: some patches could not be removed", e);
+        }
+#pragma warning restore CA1031
+    }
+
     /// <summary>
     /// Loads the mod's settings once the game has finished its current long event. Settings read
     /// for the first time while a save is loading fail, because the Scribe can only load one

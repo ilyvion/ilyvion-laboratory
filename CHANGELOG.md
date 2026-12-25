@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The dev mode debug action 'List coroutines' names all the coroutines that one waits for. Mods can get their names from CoroutineSnapshot.AwaitedDebugHandles.
 - OwnerCache keeps one cached value for each object, such as a pawn or a map, and updates it when it is out of date. The value goes away together with the object, so mods don't have to clean it up.
 - CachedValue can hold null as a result, such as when a search found nothing. Set allowNull in its constructor to allow it; by default, reading a null still throws an InvalidOperationException.
+- Mods can apply the patches of an integration with another mod with IlyvionMod.PatchIntegration. It applies them only when the other mod is active and logs whether the integration is active. If one of the patches fails, it logs the error and removes the integration's other patches, and the rest of the mod keeps working.
 
 ### Changed
 
@@ -28,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Creating a ResumeWhenTrue without a predicate throws an ArgumentNullException right away.
 - Waiting for a null CoroutineHandle with ResumeWhenOtherCoroutineIsCompleted or ResumeWhenOtherCoroutineSucceeds throws an ArgumentNullException right away, so the error points to the code that passed it.
 - The compiler warns when the value from CachedValue.TryGetValue is used without a null check, if the type of the CachedValue is nullable, such as CachedValue<string?>.
+- ilyvion's Laboratory applies its patches with its package ID, ilyvion.laboratory, as Harmony ID. Mods that order their patches before or after the ones from ilyvion's Laboratory have to use this ID.
+- If a RimWorld or Tabula Rasa update breaks the integration with Tabula Rasa, the integration is turned off and Tabula Rasa shows its own updates again.
 
 ### Fixed
 
