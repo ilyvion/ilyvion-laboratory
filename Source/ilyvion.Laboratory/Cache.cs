@@ -232,8 +232,9 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
 }
 
 /// <summary>
-/// A value that stays fresh for a number of ticks after it was last updated. A value from another
-/// game is always stale, so an instance can be kept across games.
+/// A value that stays fresh for a number of ticks after it was last updated, or until its
+/// <see cref="InvalidatedBy"/> signal is raised. A value from another game is always stale, so an
+/// instance can be kept across games.
 /// </summary>
 /// <remarks>
 /// Reading a fresh value that is <see langword="null"/> throws an
@@ -251,6 +252,38 @@ public class CachedValue<T>
 
     // The game _lastUpdateTick belongs to.
     private int _gameId;
+
+    // The signal's raise count that _cached is up to date with.
+    private int _signalCount;
+
+    /// <summary>
+    /// A signal that makes the value stale when it is raised, even within the update interval. The
+    /// value still goes stale after the update interval when the signal isn't raised.
+    /// </summary>
+    /// <remarks>
+    /// Only raises after this is set count. A raise while the updater runs makes the value it
+    /// produces stale, but <see cref="Update(T)"/> makes the value fresh regardless of any raise
+    /// before the call.
+    /// </remarks>
+    [SinceVersion(0, 35, 0)]
+    public CacheSignal? InvalidatedBy
+    {
+        get;
+        set
+        {
+            // Replacing a signal that was raised must not make the value fresh again.
+            if (IsSignalRaised)
+            {
+                Invalidate();
+            }
+            field = value;
+            _signalCount = CurrentSignalCount;
+        }
+    }
+
+    private int CurrentSignalCount => InvalidatedBy?.RaiseCount ?? 0;
+
+    private bool IsSignalRaised => _signalCount != CurrentSignalCount;
 
     [SinceVersion(0, 5, 0)]
     [Obsolete(
@@ -341,6 +374,7 @@ public class CachedValue<T>
     {
         if (
             _lastUpdateTick.HasValue
+            && !IsSignalRaised
             && _gameId == CacheClock.GetCurrentGameId()
             && CacheClock.CurrentTick() - _lastUpdateTick.Value <= _updateInterval
         )
@@ -372,16 +406,26 @@ public class CachedValue<T>
         _cached = value;
         _lastUpdateTick = CacheClock.CurrentTick();
         _gameId = CacheClock.GetCurrentGameId();
+        _signalCount = CurrentSignalCount;
         return _cached;
     }
 
     [SinceVersion(0, 5, 0)]
-    public T Update() =>
-        _updater != null
-            ? Update(_updater())
-            : throw new InvalidOperationException(
+    public T Update()
+    {
+        if (_updater == null)
+        {
+            throw new InvalidOperationException(
                 $"Calling {nameof(Update)}() on a {nameof(CachedValue<>)} without an updater"
             );
+        }
+
+        // Read before the updater runs, which can miss a change signalled while it does.
+        var signalCount = CurrentSignalCount;
+        var value = Update(_updater());
+        _signalCount = signalCount;
+        return value;
+    }
 
     [SinceVersion(0, 5, 0)]
     public void Invalidate() => _lastUpdateTick = null;

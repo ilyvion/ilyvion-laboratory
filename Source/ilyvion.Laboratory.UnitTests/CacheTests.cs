@@ -405,6 +405,120 @@ public sealed class CacheTests : IDisposable
     }
 
     [Fact]
+    public void RaisedSignalMakesEveryValueThatFollowsItStale()
+    {
+        var runs = 0;
+        var signal = new CacheSignal();
+        var withUpdater = new CachedValue<int>(() => ++runs) { InvalidatedBy = signal };
+        var stored = new CachedValue<int>(42, updated: true) { InvalidatedBy = signal };
+        var unrelated = new CachedValue<int>(43, updated: true)
+        {
+            InvalidatedBy = new CacheSignal(),
+        };
+        Assert.Equal(1, withUpdater.Value);
+        Assert.Equal(1, withUpdater.Value);
+        Assert.True(stored.TryGetValue(out _));
+
+        signal.Raise();
+        signal.Raise();
+
+        Assert.Equal(1, runs);
+        Assert.Equal(2, withUpdater.Value);
+        Assert.Equal(2, withUpdater.Value);
+        Assert.False(stored.TryGetValue(out _));
+        Assert.Equal(43, unrelated.Value);
+
+        _ = stored.Update(44);
+        Assert.Equal(44, stored.Value);
+    }
+
+    [Fact]
+    public void ValueWithASignalStillGoesStaleAfterTheUpdateInterval()
+    {
+        var runs = 0;
+        var cached = new CachedValue<int>(() => ++runs, updateInterval: 10)
+        {
+            InvalidatedBy = new CacheSignal(),
+        };
+        Assert.Equal(1, cached.Value);
+
+        _tick = 10;
+        Assert.Equal(1, cached.Value);
+
+        _tick = 11;
+        Assert.Equal(2, cached.Value);
+    }
+
+    [Fact]
+    public void SignalRaisedWhileTheUpdaterRunsMakesItsValueStale()
+    {
+        var runs = 0;
+        var signal = new CacheSignal();
+        var cached = new CachedValue<int>(() =>
+        {
+            if (++runs == 1)
+            {
+                signal.Raise();
+            }
+            return runs;
+        })
+        {
+            InvalidatedBy = signal,
+        };
+
+        Assert.Equal(1, cached.Value);
+        Assert.Equal(2, cached.Value);
+        Assert.Equal(2, cached.Value);
+    }
+
+    [Fact]
+    public void ValueStaysStaleWhenTheUpdaterFailsAfterASignal()
+    {
+        var runs = 0;
+        var signal = new CacheSignal();
+        var cached = new CachedValue<int>(() =>
+            ++runs == 2 ? throw new NotSupportedException() : runs
+        )
+        {
+            InvalidatedBy = signal,
+        };
+        Assert.Equal(1, cached.Value);
+
+        signal.Raise();
+
+        _ = Assert.Throws<NotSupportedException>(() => cached.Value);
+        Assert.Equal(3, cached.Value);
+    }
+
+    [Fact]
+    public void OnlyRaisesAfterTheSignalIsSetCount()
+    {
+        var signal = new CacheSignal();
+        signal.Raise();
+        var cached = new CachedValue<int>(42, updated: true) { InvalidatedBy = signal };
+
+        Assert.True(cached.TryGetValue(out _));
+    }
+
+    [Fact]
+    public void ReplacingOrRemovingTheSignalKeepsAFreshValueFreshAndAStaleOneStale()
+    {
+        var signal = new CacheSignal();
+        var fresh = new CachedValue<int>(1, updated: true) { InvalidatedBy = signal };
+        fresh.InvalidatedBy = null;
+        var replaced = new CachedValue<int>(2, updated: true) { InvalidatedBy = signal };
+        var removed = new CachedValue<int>(3, updated: true) { InvalidatedBy = signal };
+
+        signal.Raise();
+        replaced.InvalidatedBy = new CacheSignal();
+        removed.InvalidatedBy = null;
+
+        Assert.Equal(1, fresh.Value);
+        Assert.False(replaced.TryGetValue(out _));
+        Assert.False(removed.TryGetValue(out _));
+    }
+
+    [Fact]
     public void ObsoleteInitialValueConstructorTreatsTheValueAsFresh()
     {
 #pragma warning disable CS0618 // Verifies the behavior existing callers get

@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CircularBuffer implements IReadOnlyList and has a Count property, so mods can pass it to code that expects a read-only list or collection.
 - Mods can hand over work from another thread to the main thread with MainThreadDispatcher, in the main menu as well as in a game. Actions wait until loading screens are gone. By default, an action is dropped if the player has left or loaded a game since it was queued; EnqueueAlways runs it anyway.
 - Coroutines can give a result. Start one with StartCoroutine<T>, such as StartCoroutine<int>(result => CountItems(map, result)), and set result.Value in the coroutine. Once it has finished, the value is in the Result of the CoroutineHandle<T> that StartCoroutine returned. Result throws an exception if the coroutine hasn't finished, failed or was cancelled; HasResult tells whether it can be read, and TryGetResult returns false instead of throwing.
+- CachedValue can be made out of date by a signal. Create a CacheSignal, set it as the InvalidatedBy of any number of CachedValues, and call its Raise method when something they depend on changes. They are updated the next time they are read, and still go out of date after their update interval if the signal isn't raised.
 
 ### Changed
 
