@@ -17,6 +17,9 @@
         <Publicize Include="Assembly-CSharp:Verse.Widgets.LineTexAA" />
         <Publicize Include="Assembly-CSharp:Verse.ScribeSaver.writer" />
     </ItemGroup>
+    <ItemGroup Condition="'$(RimWorldVersion)' != '1.3'">
+        <Publicize Include="Assembly-CSharp:Verse.CameraDriver.panner" />
+    </ItemGroup>
     <ItemGroup Condition="'$(RimWorldVersion)' == '1.7'">
         <Publicize Include="UnityStubs:UnityEngine.GUI.blendMaterial" />
     </ItemGroup>

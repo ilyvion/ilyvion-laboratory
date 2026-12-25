@@ -42,6 +42,7 @@
         <ProjectReference Include="..\ilyvion.LaboratoryMod\ilyvion.LaboratoryMod.csproj">
             <Private>false</Private>
         </ProjectReference>
+        <Publicize Include="Assembly-CSharp:Verse.CameraDriver.panner" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.packageIdLowerCase" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.appendPackageIdSteamPostfix" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.meta" />
