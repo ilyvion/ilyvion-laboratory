@@ -158,6 +158,60 @@ public sealed class ChangeLogParserTests
         );
     }
 
+    private static List<UpdateEntry> ParseText(string changeLogText) =>
+        ChangeLogParser.Parse(changeLogText, "Test:", "Test mod", null, null, null, false);
+
+    // Regression guard: only bullets written with '-' used to be read.
+    [Theory]
+    [InlineData("-")]
+    [InlineData("*")]
+    [InlineData("+")]
+    public static void ParseAcceptsEveryBulletCharacter(string bullet)
+    {
+        var entries = ParseText(
+            $"## [1.0.0] - 2025-01-01\n\n### Added\n\n{bullet} First.\n  More.\n{bullet} **Second**."
+        );
+
+        var content = Assert.Single(Assert.Single(entries).ContentList);
+        Assert.Equal("Added", content.header);
+        Assert.Equal("- First.\nMore.\n- **Second**.", content.text);
+    }
+
+    // Regression guard: the bullets below these headers used to be added to the version above.
+    [Theory]
+    [InlineData("## 1.1.0 - 2025-01-01", "1.1.0")]
+    [InlineData("## 1.1.0 2025-01-01", "1.1.0")]
+    [InlineData("## v1.1.0-beta.1 - 2025-01-01", "v1.1.0-beta.1")]
+    [InlineData("## [1.1.0] - 2025-01-01 [YANKED]", "1.1.0")]
+    [InlineData("## 1.1.0 - 2025-01-01 [yanked]", "1.1.0")]
+    public static void ParseAcceptsOtherVersionHeaders(string header, string version)
+    {
+        var entries = ParseText($"## [1.2.0] - 2025-02-01\n\n- Newer.\n\n{header}\n\n- Older.\n");
+
+        Assert.Equal(["Test:1.2.0", $"Test:{version}"], entries.Select(entry => entry.Key));
+        Assert.Equal("- Newer.", Assert.Single(entries[0].ContentList).text);
+        Assert.Equal("- Older.", Assert.Single(entries[1].ContentList).text);
+        Assert.Equal(version, entries[1].Version);
+        Assert.Equal(new DateTime(2025, 1, 1), entries[1].Date);
+    }
+
+    // Regression guard: the bullets below these headers used to be added to the version above.
+    [Theory]
+    [InlineData("## Unreleased")]
+    [InlineData("## 1.1.0")]
+    [InlineData("## Older versions")]
+    [InlineData("## [1.1.0] - January 2025")]
+    public static void ParseEndsAVersionAtAnyOtherHeaderOfTheSameLevel(string header)
+    {
+        var entries = ParseText(
+            $"## [1.2.0] - 2025-02-01\n\n- Newer.\n\n{header}\n\n- Other.\n\n## [1.0.0] - 2025-01-01\n\n- Older.\n"
+        );
+
+        Assert.Equal(["Test:1.2.0", "Test:1.0.0"], entries.Select(entry => entry.Key));
+        Assert.Equal("- Newer.", Assert.Single(entries[0].ContentList).text);
+        Assert.Equal("- Older.", Assert.Single(entries[1].ContentList).text);
+    }
+
     [Fact]
     public static void ParseCarriesTheSameSourceFieldsOntoEveryEntry()
     {

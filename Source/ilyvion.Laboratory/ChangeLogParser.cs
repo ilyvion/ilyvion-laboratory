@@ -10,9 +10,13 @@ namespace ilyvion.Laboratory;
 internal static class ChangeLogParser
 {
     private static readonly Regex VersionHeaderPattern = new(
-        @"^##\s*\[(?<version>[^\]]+)\]\s*-?\s*(?<date>\d{4}-\d{2}-\d{2})?\s*$",
-        RegexOptions.Compiled
+        @"^##(?:\s*\[(?<version>[^\]]+)\]|\s+(?<version>v?\d\S*))"
+            + @"\s*-?\s*(?<date>\d{4}-\d{2}-\d{2})?\s*(?:\[YANKED\]\s*)?$",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     );
+
+    // Any second-level header ends the version above it, whether or not it names a version itself.
+    private static readonly Regex SectionEndPattern = new(@"^##(?:\s|\[|$)", RegexOptions.Compiled);
 
     private static readonly Regex SubsectionHeaderPattern = new(
         @"^###\s+(?<header>.+?)\s*$",
@@ -20,7 +24,7 @@ internal static class ChangeLogParser
     );
 
     private static readonly Regex BulletPattern = new(
-        @"^\s*-\s+(?<text>.+?)\s*$",
+        @"^\s*[-*+]\s+(?<text>.+?)\s*$",
         RegexOptions.Compiled
     );
 
@@ -65,7 +69,7 @@ internal static class ChangeLogParser
             i++;
 
             var sectionStart = i;
-            while (i < lines.Length && !VersionHeaderPattern.IsMatch(lines[i]))
+            while (i < lines.Length && !SectionEndPattern.IsMatch(lines[i]))
             {
                 i++;
             }

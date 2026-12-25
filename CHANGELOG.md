@@ -48,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GraphRenderer's Series can be replaced by an array of another length. ShownSeries is resized to match, with added series shown. This caused an error when the graph was drawn before.
 - GraphRenderer's default 'No data' and 'Legend' texts follow the game's language when it changes.
 - GraphRenderer shows its tooltips and marks the closest entry when it was created before this mod had loaded its textures. This caused errors when hovering over the graph before.
+- Text between double underscores (__bold__) in update notifications is shown as bold. It was shown as italic text with underscores around it before.
+- Update notifications that are read from a changelog file show list items that start with * or +, which were left out before.
+- Update notifications that are read from a changelog file recognize versions without brackets (## 1.2.0 - 2025-01-01) and versions marked as [YANKED]. Their changes were added to the version above them before, as were those below any other ## header, which are now left out.
 
 ## [0.33.0] - 2026-12-24
 

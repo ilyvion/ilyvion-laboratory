@@ -84,9 +84,12 @@ internal static class MarkdownLite
 
     // The content is made of other characters, whole "*italic*" spans and single asterisks, so that
     // in "***both***" the inner asterisks belong to the content. The group is atomic to keep
-    // unclosed bold text with many asterisks from backtracking exponentially.
+    // unclosed bold text with many asterisks from backtracking exponentially. The underscore form
+    // works the same way, except that underscores inside a word are part of the word.
     private static readonly Regex BoldPattern = new(
-        @"\*\*((?>[^*]|\*(?!\s)[^*]+\*(?=\*\*|[^*]|$)|(?<!\*)\*(?!\*))+?)\*\*",
+        @"\*\*(?<text>(?>[^*]|\*(?!\s)[^*]+\*(?=\*\*|[^*]|$)|(?<!\*)\*(?!\*))+?)\*\*"
+            + @"|(?<![^\W_])__(?<text>(?>[^_]|(?<=[^\W_])_+(?=[^\W_])"
+            + @"|_(?!\s)(?>[^_]|(?<=[^\W_])_+(?=[^\W_]))+_(?=__|\W|$)|(?<!_)_(?!_))+?)__(?![^\W_])",
         RegexOptions.Compiled
     );
 
@@ -239,7 +242,7 @@ internal static class MarkdownLite
         {
             text = BoldPattern.Replace(
                 text,
-                m => Protect("<b>", ProtectEmphasis(m.Groups[1].Value), "</b>")
+                m => Protect("<b>", ProtectEmphasis(m.Groups["text"].Value), "</b>")
             );
             return ItalicPattern.Replace(
                 text,

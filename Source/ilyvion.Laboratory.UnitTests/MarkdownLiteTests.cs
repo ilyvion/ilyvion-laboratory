@@ -73,6 +73,44 @@ public sealed class MarkdownLiteTests
         string expected
     ) => Assert.Equal(expected, MarkdownLite.ToRichText(markdown));
 
+    // Regression guard: "__bold__" used to be shown as italic text between underscores.
+    [Theory]
+    [InlineData("__bold__", "<b>bold</b>")]
+    [InlineData("(__one__), __two__.", "(<b>one</b>), <b>two</b>.")]
+    [InlineData("__some_def_name__", "<b>some_def_name</b>")]
+    [InlineData("__some__def__name__", "<b>some__def__name</b>")]
+    [InlineData("_italic_ __bold__ _italic_", "<i>italic</i> <b>bold</b> <i>italic</i>")]
+    public static void ConvertsUnderscoreBold(string markdown, string expected) =>
+        Assert.Equal(expected, MarkdownLite.ToRichText(markdown));
+
+    [Theory]
+    [InlineData("some__def__name")]
+    [InlineData("some__def__ name")]
+    [InlineData("Some __def")]
+    public static void DoubleUnderscoresThatDoNotSurroundWordsAreUnchanged(string text) =>
+        Assert.Equal(text, MarkdownLite.ToRichText(text));
+
+    [Theory]
+    [InlineData("__a _b_ c__", "<b>a <i>b</i> c</b>")]
+    [InlineData("__a *b* c__", "<b>a <i>b</i> c</b>")]
+    [InlineData("_a __b__ c_", "<i>a <b>b</b> c</i>")]
+    [InlineData("*a __b__ c*", "<i>a <b>b</b> c</i>")]
+    [InlineData("___a___", "<b><i>a</i></b>")]
+    [InlineData("___a_ b__", "<b><i>a</i> b</b>")]
+    [InlineData("___a__ b_", "<i><b>a</b> b</i>")]
+    [InlineData("__a _b___", "<b>a <i>b</i></b>")]
+    [InlineData("__a _some_def___", "<b>a <i>some_def</i></b>")]
+    [InlineData("_a __b___", "<i>a <b>b</b></i>")]
+    public static void ConvertsUnderscoreBoldCombinedWithItalic(string markdown, string expected) =>
+        Assert.Equal(expected, MarkdownLite.ToRichText(markdown));
+
+    [Fact]
+    public static void ConvertsALinkInsideUnderscoreBold() =>
+        Assert.Equal(
+            "<b>See <color=#8caaee>label</color></b>",
+            MarkdownLite.ToRichText("__See [label](https://example.com/some__file__name)__")
+        );
+
     [Fact]
     public static void ConvertsInlineCodeToColoredText() =>
         Assert.Equal("<color=#8caaee>code</color>", MarkdownLite.ToRichText("`code`"));
