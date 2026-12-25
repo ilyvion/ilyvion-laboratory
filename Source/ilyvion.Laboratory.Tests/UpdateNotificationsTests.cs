@@ -5,6 +5,8 @@ using DevTools.Testing;
 
 namespace ilyvion.Laboratory.Tests;
 
+// The game warns at startup about a class with a static texture field that lacks the attribute.
+[StaticConstructorOnStartup]
 [TestFixture(TestType.MainMenu)]
 internal sealed class UpdateNotificationsTests
 {
