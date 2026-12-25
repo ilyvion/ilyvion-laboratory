@@ -657,7 +657,8 @@ public class GraphRenderer(GraphSeries[] series)
                     {
                         var y = mapping.Y(currentValue.Value);
                         var start = new Vector2(mapping.X(currentValueStartIndex!.Value), y);
-                        var end = new Vector2(mapping.X(i) - 1, y);
+                        // A line shorter than a pixel can fall between pixel centers and not show.
+                        var end = new Vector2(Mathf.Max(mapping.X(i) - 1, start.x + 1), y);
 
                         IlyvionWidgets.AddDashes(
                             _targetLines,

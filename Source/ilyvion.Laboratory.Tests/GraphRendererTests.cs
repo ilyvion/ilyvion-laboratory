@@ -318,6 +318,52 @@ internal sealed class GraphRendererTests
     }
 
     [Test]
+    public static IEnumerator TargetStretchesOfEntriesNarrowerThanTwoPixelsAreAPixelLong() =>
+        RecordAlternatingTarget(pixelsPerEntry: 1.6f);
+
+    [Test]
+    public static IEnumerator TargetStretchesOfEntriesNarrowerThanAPixelAreAPixelLong() =>
+        RecordAlternatingTarget(pixelsPerEntry: 0.6f);
+
+    /// <summary>
+    /// Checks the lines of a target that changes on every entry. A line shorter than a pixel can
+    /// fall between pixel centers, and then nothing is drawn.
+    /// </summary>
+    private static IEnumerator RecordAlternatingTarget(float pixelsPerEntry)
+    {
+        var series = new GraphSeries { Label = "Series", Color = Color.red };
+        var entries = 0;
+        return RecordGraph(
+            new([series]),
+            (renderer, rect) =>
+            {
+                entries = Mathf.CeilToInt(rect.width / pixelsPerEntry);
+                renderer.DrawTargetLine = true;
+                renderer.DrawGraph(
+                    rect,
+                    [
+                        [.. Enumerable.Repeat(8, entries)],
+                    ],
+                    [
+                        [.. Enumerable.Range(0, entries).Select(i => i % 2 == 0 ? 4 : 6)],
+                    ]
+                );
+            },
+            (lines, _, _) =>
+            {
+                var stretches = lines.Where(l => l.Color == series.MutedColor).ToList();
+                Expect.AreEqual(entries - 1, stretches.Count, "Stretches drawn");
+                // The tolerance is for the rounding of the coordinates.
+                Expect.GreaterThan(
+                    stretches.Min(s => s.End.x - s.Start.x),
+                    0.999f,
+                    "Length of the shortest stretch"
+                );
+            }
+        );
+    }
+
+    [Test]
     public static void ReplacingSeriesKeepsShownSeriesTheSameLength()
     {
         var renderer = new GraphRenderer(NewSeries(2));
