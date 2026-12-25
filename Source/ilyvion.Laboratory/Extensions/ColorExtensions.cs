@@ -9,6 +9,8 @@ public static class ColorExtensions
         Color.RGBToHSV(color, out var H, out var S, out var V);
         S /= factor;
         V /= factor;
-        return Color.HSVToRGB(H, S, V);
+        var muted = Color.HSVToRGB(H, S, V);
+        muted.a = color.a;
+        return muted;
     }
 }

@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Text.LineHeight and Text.SpaceBetweenLines keep the right values for a custom font that is first measured inside GUIScope.FontSize or GUIScope.FontStyle.
 - Mod updates are shown in the new language right after changing the game's language. They stayed in the previous language until the game was restarted before.
 - RunCoroutineImmediatelyToCompletion stops running a coroutine that was started elsewhere once nothing waits for it any more.
+- ColorExtensions.Muted keeps the transparency of the color. Graph series with a semi-transparent color got an opaque target line and an opaque legend entry when hidden before.
 
 ## [0.34.0] - 2026-12-25
 

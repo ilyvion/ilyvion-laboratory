@@ -21,6 +21,15 @@ internal sealed class ColorExtensionsTests
     public static void MutedWithAFactorOfOneKeepsTheColor() =>
         ExpectRgb(0.2f, 0.4f, 0.8f, new Color(0.2f, 0.4f, 0.8f).Muted(1f));
 
+    [Test]
+    public static void MutedKeepsTheAlpha()
+    {
+        var muted = new Color(1f, 0f, 0f, 0.4f).Muted();
+
+        ExpectRgb(0.5f, 0.25f, 0.25f, muted);
+        Expect.AreApproximatelyEqual(0.4f, muted.a);
+    }
+
     private static void ExpectRgb(float r, float g, float b, Color actual)
     {
         Expect.AreApproximatelyEqual(r, actual.r);
