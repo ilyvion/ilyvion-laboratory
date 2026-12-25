@@ -102,7 +102,7 @@ internal sealed class ScribeCircularBufferTests
             return;
         }
         Expect.AreEqual(5, loaded.Capacity);
-        Expect.AreEqual(3, loaded.Count());
+        Expect.AreEqual(3, loaded.Count);
         Expect.IsTrue(loaded.Contains(1));
         Expect.IsTrue(loaded.Contains(2));
         Expect.IsTrue(loaded.Contains(3));
@@ -132,7 +132,7 @@ internal sealed class ScribeCircularBufferTests
         {
             return;
         }
-        Expect.AreEqual(2, loaded.Count());
+        Expect.AreEqual(2, loaded.Count);
         Expect.IsTrue(ReferenceEquals(loaded[0], first));
         Expect.IsTrue(ReferenceEquals(loaded[1], second));
     }

@@ -34,6 +34,59 @@ public sealed class CircularBufferTests
         _ = Assert.ThrowsAny<Exception>(() => buffer[-1] = 0);
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(2)]
+    public static void IndexesOutsideTheElementsThrowAnArgumentException(int index)
+    {
+        var buffer = new CircularBuffer<int>(3, [1, 2]);
+
+        _ = Assert.Throws<ArgumentException>(() => _ = buffer[index]);
+        _ = Assert.Throws<ArgumentException>(() => buffer[index] = 0);
+    }
+
+    [Fact]
+    public static void IndexingAnEmptyBufferThrowsAnArgumentException()
+    {
+        var buffer = new CircularBuffer<int>(3);
+
+        _ = Assert.Throws<ArgumentException>(() => _ = buffer[0]);
+        _ = Assert.Throws<ArgumentException>(() => buffer[0] = 0);
+    }
+
+    [Fact]
+    public static void AWrappedBufferCanBeReadAsAReadOnlyList()
+    {
+        var buffer = new CircularBuffer<int>(3, [1, 2, 3]);
+        buffer.PushBack(4);
+
+        var list = Assert.IsAssignableFrom<IReadOnlyList<int>>(buffer);
+
+        Assert.Equal(3, list.Count);
+        Assert.Equal(2, list[0]);
+        Assert.Equal(3, list[1]);
+        Assert.Equal(4, list[2]);
+    }
+
+    [Fact]
+    public static void CountIsTheNumberOfElementsAndNotTheCapacity()
+    {
+        var buffer = new CircularBuffer<int>(3);
+        List<int> counts = [buffer.Count];
+
+        buffer.PushBack(1);
+        buffer.PushFront(0);
+        counts.Add(buffer.Count);
+
+        buffer.PopBack();
+        counts.Add(buffer.Count);
+
+        buffer.Clear();
+        counts.Add(buffer.Count);
+
+        Assert.Equal([0, 2, 1, 0], counts);
+    }
+
     [Fact]
     public static void PushFrontAddsBeforeTheOtherElements()
     {

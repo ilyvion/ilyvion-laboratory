@@ -15,7 +15,7 @@ namespace ilyvion.Laboratory.Collections;
 // http://www.boost.org/doc/libs/1_53_0/libs/circular_buffer/doc/circular_buffer.html
 // because I liked their interface.
 [SinceVersion(0, 3, 0)]
-public sealed class CircularBuffer<T> : IEnumerable<T>
+public sealed class CircularBuffer<T> : IReadOnlyList<T>
 {
     private readonly T?[] _buffer;
 
@@ -48,7 +48,7 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// Buffer capacity. Must be positive.
     /// </param>
     /// <param name='items'>
-    /// Items to fill buffer with. Items length must be less than capacity.
+    /// Items to fill buffer with. Items length must not exceed capacity.
     /// Suggestion: use Skip(x).Take(y).ToArray() to build this argument from
     /// any enumerable.
     /// </param>
@@ -106,6 +106,12 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     public int Size { get; private set; }
 
     /// <summary>
+    /// The number of elements that the buffer has. Same as <see cref="Size"/>.
+    /// </summary>
+    [SinceVersion(0, 35, 0)]
+    public int Count => Size;
+
+    /// <summary>
     /// Element at the front of the buffer - this[0].
     /// </summary>
     /// <returns>The value of the element of type T at the front of the buffer.</returns>
@@ -133,7 +139,7 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// valid interval is [0;Size[
     /// </summary>
     /// <param name="index">Index of element to access.</param>
-    /// <exception cref="IndexOutOfRangeException">Thrown when index is outside of [; Size[ interval.</exception>
+    /// <exception cref="ArgumentException">Thrown when index is outside of [0;Size[ interval.</exception>
     [SinceVersion(0, 3, 0)]
     public T this[int index]
     {
@@ -252,7 +258,6 @@ public sealed class CircularBuffer<T> : IEnumerable<T>
     /// <summary>
     /// Clears the contents of the array. Size = 0, Capacity is unchanged.
     /// </summary>
-    /// <exception cref="NotImplementedException"></exception>
     [SinceVersion(0, 3, 0)]
     public void Clear()
     {

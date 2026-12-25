@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can apply the patches of an integration with another mod with IlyvionMod.PatchIntegration. It applies them only when the other mod is active and logs whether the integration is active. If one of the patches fails, it logs the error and removes the integration's other patches, and the rest of the mod keeps working.
 - Coroutines can limit how long they wait with WithTimeout, which works on every resume condition. If the condition isn't met within the given number of ticks, the waiting coroutine fails with a TimeoutException.
 - Coroutines can wait for work on another thread with ResumeWhenTaskCompleted, which resumes once a Task has ended. The waiting coroutine fails if the task failed or was cancelled.
+- CircularBuffer implements IReadOnlyList and has a Count property, so mods can pass it to code that expects a read-only list or collection.
 
 ### Changed
 
