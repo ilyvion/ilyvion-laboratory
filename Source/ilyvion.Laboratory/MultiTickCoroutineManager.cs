@@ -129,13 +129,18 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     /// while a coroutine in this run waits for them with
     /// <see cref="ResumeWhenOtherCoroutineIsCompleted"/>,
     /// <see cref="ResumeWhenOtherCoroutineSucceeds"/>, <see cref="ResumeWhenAll"/> or
-    /// <see cref="ResumeWhenAny"/>. Other resume conditions that depend on such a
-    /// coroutine don't cause it to run. The coroutines it starts are only run here if they are
+    /// <see cref="ResumeWhenAny"/>, with or without a timeout. Other resume conditions that depend on
+    /// such a coroutine don't cause it to run. The coroutines it starts are only run here if they are
     /// waited for too, and none of them are cancelled when this gives up.
     /// <para>
     /// Paused coroutines stay paused. If one keeps this run from completing, and everything else in
-    /// the run waits for other coroutines, so that nothing in it could call
+    /// the run waits for other coroutines without a timeout, so that nothing in it could call
     /// <see cref="CoroutineHandle.Unpause"/>, this gives up at once.
+    /// </para>
+    /// <para>
+    /// Ticks pass here as fast as the coroutines can be run, and this gives up after 100,000 of them.
+    /// A task that a coroutine waits for with <see cref="ResumeWhenTaskCompleted"/> may need longer
+    /// than that, or than a timeout, so it should have ended before this is called.
     /// </para>
     /// </remarks>
     /// <param name="coroutine">The coroutine to run.</param>

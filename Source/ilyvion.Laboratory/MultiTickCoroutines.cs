@@ -540,7 +540,8 @@ internal sealed class CoroutineScheduler
 
     /// <summary>
     /// Whether at least one of the unfinished coroutines in <paramref name="coroutines"/> is paused
-    /// and all the others wait for another coroutine, so that none of them can run and unpause it.
+    /// and all the others wait for another coroutine without a timeout, so that none of them can run
+    /// and unpause it.
     /// </summary>
     private static bool IsStuckOnPausedCoroutines(List<CoroutineHandle> coroutines)
     {
@@ -551,7 +552,13 @@ internal sealed class CoroutineScheduler
             {
                 anyPaused = true;
             }
-            else if (handle is { IsCompleted: false, CoroutineCondition: not { IsWaiting: true } })
+            else if (
+                handle is
+                {
+                    IsCompleted: false,
+                    CoroutineCondition: not { IsWaiting: true, HasTimeout: false }
+                }
+            )
             {
                 return false;
             }
@@ -1079,10 +1086,15 @@ internal interface ICoroutineResumeCondition : IResumeCondition
     IReadOnlyList<CoroutineHandle> AwaitedCoroutines { get; }
 
     /// <summary>
-    /// Whether the condition can't resume or fail its coroutine until one of the unfinished
-    /// <see cref="AwaitedCoroutines"/> completes.
+    /// Whether the condition can't resume or fail its coroutine, other than by timing out, until one
+    /// of the unfinished <see cref="AwaitedCoroutines"/> completes.
     /// </summary>
     bool IsWaiting { get; }
+
+    /// <summary>
+    /// Whether the condition fails its coroutine by itself after some time.
+    /// </summary>
+    bool HasTimeout { get; }
 }
 
 /// <summary>
@@ -1135,6 +1147,8 @@ public class ResumeWhenOtherCoroutineIsCompleted(CoroutineHandle handle) : ICoro
 
     bool ICoroutineResumeCondition.IsWaiting => !_handle.IsCompleted;
 
+    bool ICoroutineResumeCondition.HasTimeout => false;
+
     [SinceVersion(0, 6, 0)]
     public bool ShouldResume() => _handle.IsCompleted;
 }
@@ -1184,6 +1198,8 @@ public class ResumeWhenOtherCoroutineSucceeds(CoroutineHandle handle) : ICorouti
         _awaitedCoroutines;
 
     bool ICoroutineResumeCondition.IsWaiting => !_handle.IsCompleted;
+
+    bool ICoroutineResumeCondition.HasTimeout => false;
 
     [SinceVersion(0, 31, 0)]
     public bool ShouldResume()
@@ -1250,6 +1266,8 @@ public sealed class ResumeWhenAll(IEnumerable<CoroutineHandle> handles) : ICorou
 
     bool ICoroutineResumeCondition.IsWaiting => IsWaiting;
 
+    bool ICoroutineResumeCondition.HasTimeout => false;
+
     private bool IsWaiting => !Array.TrueForAll(_handles, handle => handle.IsCompleted);
 
     /// <inheritdoc cref="ResumeWhenAll(IEnumerable{CoroutineHandle})"/>
@@ -1292,6 +1310,8 @@ public sealed class ResumeWhenAny : ICoroutineResumeCondition
 
     bool ICoroutineResumeCondition.IsWaiting =>
         !Array.Exists(_handles, handle => handle.IsCompleted);
+
+    bool ICoroutineResumeCondition.HasTimeout => false;
 
     /// <param name="handles">The coroutines to wait for.</param>
     /// <exception cref="ArgumentNullException"><paramref name="handles"/> is null.</exception>
@@ -1351,4 +1371,102 @@ public class ResumeWhenTrue(Func<bool> predicate) : IResumeCondition
 
     [SinceVersion(0, 6, 0)]
     public bool ShouldResume() => _predicate();
+}
+
+/// <summary>
+/// Resumes the returning coroutine once the given task has ended. If the task failed, the returning
+/// coroutine fails with the task's exception instead of resuming; if it was cancelled, the returning
+/// coroutine fails with an <see cref="OperationCanceledException"/>.
+/// </summary>
+/// <remarks>
+/// Use this to wait for work on another thread, such as work started with
+/// <see cref="Task.Run(Action)"/>. The coroutine itself continues on the main thread, where it can
+/// use the task's result; the task must not touch the game's state. Cancelling the coroutine doesn't
+/// cancel the task.
+/// </remarks>
+/// <param name="task">
+/// The task to wait for. If it fails with more than one exception, the returning coroutine fails
+/// with the first.
+/// </param>
+/// <exception cref="ArgumentNullException"><paramref name="task"/> is null.</exception>
+[SinceVersion(0, 35, 0)]
+[method: SinceVersion(0, 35, 0)]
+public sealed class ResumeWhenTaskCompleted(Task task) : IResumeCondition
+{
+    private readonly Task _task = task ?? throw new ArgumentNullException(nameof(task));
+
+    [SinceVersion(0, 35, 0)]
+    public bool ShouldResume()
+    {
+        if (!_task.IsCompleted)
+        {
+            return false;
+        }
+        // Throws the task's own exception, where Wait() would wrap it in an AggregateException.
+        _task.GetAwaiter().GetResult();
+        return true;
+    }
+}
+
+[SinceVersion(0, 35, 0)]
+public static class ResumeConditionExtensions
+{
+    /// <summary>
+    /// Limits how long a coroutine waits for <paramref name="condition"/>. If it isn't met in time,
+    /// the returning coroutine fails with a <see cref="TimeoutException"/> instead of resuming.
+    /// </summary>
+    /// <remarks>
+    /// The time only passes while the condition is being checked, so not while the coroutine is
+    /// paused. Coroutines and tasks that the condition waits for aren't cancelled when the time runs
+    /// out. The returned condition is for a single wait: the time left isn't reset when it is
+    /// returned from a coroutine again.
+    /// </remarks>
+    /// <param name="condition">The condition to wait for.</param>
+    /// <param name="ticks">
+    /// The number of ticks to wait, counted like those of <see cref="ResumeAfterTicks"/>. A condition
+    /// that is met just as the time runs out resumes the coroutine.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="condition"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ticks"/> is negative.</exception>
+    [SinceVersion(0, 35, 0)]
+    public static IResumeCondition WithTimeout(this IResumeCondition condition, int ticks)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        ArgumentOutOfRangeException.ThrowIfNegative(ticks);
+        return new ResumeWithTimeout(condition, ticks);
+    }
+}
+
+/// <summary>
+/// The condition made by <see cref="ResumeConditionExtensions.WithTimeout"/>.
+/// </summary>
+internal sealed class ResumeWithTimeout(IResumeCondition condition, int ticks)
+    : ICoroutineResumeCondition
+{
+    private readonly ICoroutineResumeCondition? _coroutineCondition =
+        condition as ICoroutineResumeCondition;
+    private readonly int _ticks = ticks;
+    private int _ticksLeft = ticks;
+
+    /// <summary>
+    /// The condition that the timeout is for.
+    /// </summary>
+    internal IResumeCondition Condition { get; } = condition;
+
+    public IReadOnlyList<CoroutineHandle> AwaitedCoroutines =>
+        _coroutineCondition?.AwaitedCoroutines ?? [];
+
+    public bool IsWaiting => _coroutineCondition is { IsWaiting: true };
+
+    public bool HasTimeout => true;
+
+    public bool ShouldResume() =>
+        Condition.ShouldResume()
+        || (
+            _ticksLeft-- <= 0
+                ? throw new TimeoutException(
+                    $"{Condition.GetType().Name} was not met within {_ticks} ticks"
+                )
+                : false
+        );
 }

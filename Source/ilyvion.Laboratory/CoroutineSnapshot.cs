@@ -24,7 +24,8 @@ public sealed class CoroutineSnapshot
 
     /// <summary>
     /// The type of the resume condition that the coroutine waits for, or <see langword="null"/> if
-    /// it hasn't started or is running.
+    /// it hasn't started or is running. For a condition with a timeout, this is the type of the
+    /// condition that <see cref="ResumeConditionExtensions.WithTimeout"/> was called on.
     /// </summary>
     [SinceVersion(0, 34, 0)]
     public Type? ResumeConditionType { get; }
@@ -58,6 +59,10 @@ public sealed class CoroutineSnapshot
     internal CoroutineSnapshot(CoroutineHandle handle)
     {
         var resumeCondition = handle.CurrentResumeCondition;
+        while (resumeCondition is ResumeWithTimeout { Condition: var condition })
+        {
+            resumeCondition = condition;
+        }
         DebugHandle = handle.DebugHandle;
         IsStarted = handle.IsStarted;
         IsPaused = handle.IsPaused;
