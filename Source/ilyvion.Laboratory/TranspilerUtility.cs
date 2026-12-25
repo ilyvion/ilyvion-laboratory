@@ -18,8 +18,12 @@ public static class TranspilerUtility
     /// <c>ret</c>.
     /// </summary>
     /// <exception cref="InjectCallBeforeReturnException">
-    /// The last instruction is not <c>ret</c>, or no instruction before it matches
-    /// <paramref name="matchInstruction"/>.
+    /// There are no instructions, the last one is not <c>ret</c>, or no instruction before it
+    /// matches <paramref name="matchInstruction"/>. The message says which.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="instructions"/>, <paramref name="methodToCall"/> or
+    /// <paramref name="matchInstruction"/> is null.
     /// </exception>
     [SinceVersion(0, 27, 0)]
     public static IEnumerable<CodeInstruction> InjectCallBeforeReturn(
@@ -29,13 +33,28 @@ public static class TranspilerUtility
         IEnumerable<CodeInstruction>? additionalInstructionsBeforeCall = null
     )
     {
+        ArgumentNullException.ThrowIfNull(instructions);
+        ArgumentNullException.ThrowIfNull(methodToCall);
         ArgumentNullException.ThrowIfNull(matchInstruction);
 
         var codeMatcher = new CodeMatcher(instructions);
+
+        InjectCallBeforeReturnException Mismatch(string reason)
+        {
+            return new InjectCallBeforeReturnException(
+                codeMatcher.Instructions(),
+                $"could not inject a call to {methodToCall.FullDescription()}: {reason}."
+            );
+        }
+
+        if (codeMatcher.Length == 0)
+        {
+            throw Mismatch("there are no instructions");
+        }
         _ = codeMatcher.End();
         if (codeMatcher.Instruction.opcode != OpCodes.Ret)
         {
-            throw new InjectCallBeforeReturnException(codeMatcher.Instructions());
+            throw Mismatch($"the last instruction is {codeMatcher.Instruction.opcode}, not ret");
         }
         while (codeMatcher.Pos > 0)
         {
@@ -52,7 +71,7 @@ public static class TranspilerUtility
             }
         }
 
-        throw new InjectCallBeforeReturnException(codeMatcher.Instructions());
+        throw Mismatch("no matching instruction before the final ret");
     }
 
     /// <summary>

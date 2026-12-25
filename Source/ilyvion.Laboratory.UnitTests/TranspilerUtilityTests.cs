@@ -80,6 +80,77 @@ public sealed class TranspilerUtilityTests
 
         Assert.NotNull(caught);
         Assert.Equal(2, caught!.Instructions.Count());
+        Assert.Contains(nameof(Target), caught.Message, StringComparison.Ordinal);
+        Assert.Contains("no matching instruction", caught.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public static void InjectingIntoNoInstructionsThrows()
+    {
+        var exception = Assert.Throws<InjectCallBeforeReturnException>(() =>
+            TranspilerUtility.InjectCallBeforeReturn([], TargetMethod, _ => true)
+        );
+
+        Assert.Empty(exception.Instructions);
+        Assert.Contains("there are no instructions", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public static void InjectingWithNullArgumentsThrows()
+    {
+        CodeInstruction[] instructions =
+        [
+            new CodeInstruction(OpCodes.Nop),
+            new CodeInstruction(OpCodes.Ret),
+        ];
+
+        Assert.Equal(
+            "instructions",
+            Assert
+                .Throws<ArgumentNullException>(() =>
+                    TranspilerUtility.InjectCallBeforeReturn(null!, TargetMethod, _ => true)
+                )
+                .ParamName
+        );
+        Assert.Equal(
+            "methodToCall",
+            Assert
+                .Throws<ArgumentNullException>(() =>
+                    TranspilerUtility.InjectCallBeforeReturn(instructions, null!, _ => true)
+                )
+                .ParamName
+        );
+    }
+
+    [Fact]
+    public static void PatchOrOriginalLogsAFailedInjection()
+    {
+        var logged = new List<string>();
+
+        var result = TranspilerUtility
+            .PatchOrOriginal(
+                [new CodeInstruction(OpCodes.Nop), new CodeInstruction(OpCodes.Ret)],
+                "patch Target",
+                logged.Add,
+                codeMatcher =>
+                    _ = TranspilerUtility.InjectCallBeforeReturn(
+                        codeMatcher.Instructions(),
+                        TargetMethod,
+                        i => i.opcode == OpCodes.Pop
+                    )
+            )
+            .ToList();
+
+        Assert.Equal(2, result.Count);
+        Assert.Contains("no matching instruction", Assert.Single(logged), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public static void InjectionExceptionWithoutADetailStillHasAMessage()
+    {
+        var exception = new InjectCallBeforeReturnException([]);
+
+        Assert.Contains("inject", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -102,6 +173,12 @@ public sealed class TranspilerUtilityTests
         }
 
         Assert.NotNull(caught);
+        Assert.Contains(nameof(Target), caught!.Message, StringComparison.Ordinal);
+        Assert.Contains(
+            "the last instruction is throw, not ret",
+            caught.Message,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]

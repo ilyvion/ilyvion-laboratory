@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The error from TranspilerUtility.InjectCallBeforeReturn says which method's call could not be injected and why. InjectCallBeforeReturnException is now a TranspilerMismatchException, so TranspilerUtility.PatchOrOriginal logs it and keeps the original instructions.
+- Passing null to the methods of CustomBackCompatibility throws an ArgumentNullException right away, so the error points to the mod that registered the replacement and not to the loading of a save. The methods have documentation that says when replacements are used.
+
 ## [0.34.0] - 2026-12-25
 
 ### Added
