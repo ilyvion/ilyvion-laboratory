@@ -55,4 +55,70 @@ public sealed class VersionCheckTests
         bool expected
     ) =>
         Assert.Equal(expected, VersionCheck.IsNewerThanMax(new Version(version), new Version(max)));
+
+    [Theory]
+    [InlineData("1.2.3", "1.2.3")]
+    [InlineData("1.2.0-beta.1", "1.2.0")]
+    public static void ModVersionIsParsedAndKeptAsText(string modVersion, string expected)
+    {
+        var known = VersionCheck.TryResolveModVersion(
+            "some.mod",
+            modVersion,
+            out var version,
+            out var versionText
+        );
+
+        Assert.True(known);
+        Assert.Equal(new Version(expected), version);
+        Assert.Equal(modVersion, versionText);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not-a-version")]
+    public static void MissingOrUnparseableModVersionIsNotKnown(string? modVersion)
+    {
+        var known = VersionCheck.TryResolveModVersion(
+            "some.mod",
+            modVersion,
+            out var version,
+            out var versionText
+        );
+
+        Assert.False(known);
+        Assert.Null(version);
+        Assert.Equal(modVersion, versionText);
+    }
+
+    // The game doesn't give any mod's version on RimWorld 1.3.
+    [Theory]
+    [InlineData("ilyvion.laboratory")]
+    [InlineData("ilyvion.Laboratory")]
+    public static void OurOwnVersionIsKnownWhenTheGameDoesNotGiveIt(string packageId)
+    {
+        var known = VersionCheck.TryResolveModVersion(
+            packageId,
+            null,
+            out var version,
+            out var versionText
+        );
+
+        Assert.True(known);
+        Assert.Equal(VersionCheck.OurVersion, version);
+        Assert.Equal(VersionCheck.OurVersion.ToString(), versionText);
+    }
+
+    [Fact]
+    public static void OurOwnVersionIsTheOneTheGameGives()
+    {
+        _ = VersionCheck.TryResolveModVersion(
+            VersionCheck.OurModId,
+            "0.1.0",
+            out var version,
+            out _
+        );
+
+        Assert.Equal(new Version(0, 1, 0), version);
+    }
 }

@@ -40,12 +40,18 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
 
     /// <summary>
     /// Applies every Harmony patch in an integration's assembly if the mod it integrates with is
-    /// active, and logs the outcome. If a patch can't be applied, logs the error and removes the
-    /// integration's other patches, without throwing.
+    /// active and new enough, and logs the outcome. If a patch can't be applied, logs the error and
+    /// removes the integration's other patches, without throwing.
     /// </summary>
     /// <param name="packageId">
     /// The package id of the mod to integrate with, in any casing and without a <c>_steam</c>
     /// postfix.
+    /// </param>
+    /// <param name="minVersion">
+    /// The oldest version of the other mod the integration works with; <see langword="null"/> for
+    /// any. A pre-release counts as the version it precedes. The patches are also applied if the
+    /// other mod's version isn't known, which on RimWorld 1.3 is so for every mod except ilyvion's
+    /// Laboratory.
     /// </param>
     /// <param name="assembly">
     /// The assembly with the patches; defaults to the one that declares this mod class.
@@ -58,23 +64,53 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     [SinceVersion(0, 35, 0)]
     protected ModIntegration PatchIntegration(
         string packageId,
+        Version? minVersion = null,
         Assembly? assembly = null,
         string? harmonyId = null
     )
     {
         ArgumentNullException.ThrowIfNull(packageId);
 
-        var integration = ApplyIntegration(packageId, assembly ?? GetType().Assembly, harmonyId);
+        var integration = ApplyIntegration(
+            packageId,
+            minVersion,
+            assembly ?? GetType().Assembly,
+            harmonyId
+        );
         _integrations.Add(integration);
         return integration;
     }
 
-    private ModIntegration ApplyIntegration(string packageId, Assembly assembly, string? harmonyId)
+    private ModIntegration ApplyIntegration(
+        string packageId,
+        Version? minVersion,
+        Assembly assembly,
+        string? harmonyId
+    )
     {
         if (Utils.FindActiveMod(packageId) is not { } mod)
         {
             LogMessage($"Integration with {packageId}: skipped, the mod isn't active");
             return new(packageId, packageId, ModIntegrationStatus.ModNotActive);
+        }
+
+        if (minVersion != null)
+        {
+            if (!VersionCheck.TryGetVersionOf(mod, out var version, out var versionText))
+            {
+                LogMessage(
+                    $"Integration with {mod.Name}: can't check that the mod is at least version "
+                        + $"{minVersion}, its version isn't known"
+                );
+            }
+            else if (VersionCheck.IsOlderThanRequired(version, minVersion))
+            {
+                LogWarning(
+                    $"Integration with {mod.Name}: skipped, it needs at least version {minVersion} "
+                        + $"of the mod, but {versionText} is installed"
+                );
+                return new(packageId, mod.Name, ModIntegrationStatus.ModTooOld);
+            }
         }
 
         var harmony = new Harmony(harmonyId ?? assembly.GetName().Name);

@@ -14,6 +14,55 @@ public static class VersionCheck
     ) => Version.TryParse(modVersion?.Split('-')[0], out version);
 
     /// <summary>
+    /// Gets the version of an installed mod.
+    /// </summary>
+    /// <param name="mod">The mod to get the version of.</param>
+    /// <param name="version">The version, without a pre-release suffix.</param>
+    /// <param name="versionText">
+    /// The version as the mod gives it, even if it can't be parsed; <see langword="null"/> if it
+    /// isn't known.
+    /// </param>
+    /// <returns>Whether the version is known and can be parsed.</returns>
+    internal static bool TryGetVersionOf(
+        ModMetaData mod,
+        [NotNullWhen(true)] out Version? version,
+        [NotNullWhen(true)] out string? versionText
+    ) => TryResolveModVersion(mod.PackageIdNonUnique,
+#if v1_3
+            // ModMetaData.ModVersion doesn't exist prior to 1.4.
+            null,
+#else
+            mod.ModVersion,
+#endif
+            out version, out versionText);
+
+    /// <summary>
+    /// <see cref="TryGetVersionOf"/> for a mod with the given package id and version, where a
+    /// <paramref name="modVersion"/> of <see langword="null"/> means that the game doesn't know the
+    /// version. ilyvion's Laboratory's own version is known even then.
+    /// </summary>
+    internal static bool TryResolveModVersion(
+        string packageId,
+        string? modVersion,
+        [NotNullWhen(true)] out Version? version,
+        [NotNullWhen(true)] out string? versionText
+    )
+    {
+        if (
+            modVersion == null
+            && string.Equals(packageId, OurModId, StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            version = OurVersion;
+            versionText = version.ToString();
+            return true;
+        }
+
+        versionText = modVersion;
+        return TryParseModVersion(modVersion, out version) && versionText != null;
+    }
+
+    /// <summary>
     /// Whether <paramref name="version"/> is older than <paramref name="requiredVersion"/>, with
     /// the components <paramref name="version"/> lacks counting as 0: 1.2 isn't older than 1.2.0.
     /// </summary>

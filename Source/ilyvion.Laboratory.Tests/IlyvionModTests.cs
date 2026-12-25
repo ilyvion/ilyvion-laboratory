@@ -14,8 +14,11 @@ internal sealed class IlyvionModTests
     {
         public Harmony CallPatchAll(string? harmonyId = null) => PatchAll(harmonyId);
 
-        public ModIntegration CallPatchIntegration(string packageId, string? harmonyId = null) =>
-            PatchIntegration(packageId, harmonyId: harmonyId);
+        public ModIntegration CallPatchIntegration(
+            string packageId,
+            string? harmonyId = null,
+            Version? minVersion = null
+        ) => PatchIntegration(packageId, minVersion, harmonyId: harmonyId);
 
         public void CallLoadSettingsWhenFinished() => LoadSettingsWhenFinished<TestSettings>();
     }
@@ -149,6 +152,100 @@ internal sealed class IlyvionModTests
         Expect.IsFalse(Harmony.HasAnyPatches(CustomHarmonyId), "Patches");
         Expect.AreEqual(ModIntegrationStatus.ModNotActive, integration.Status);
         Expect.IsTrue(mod.Integrations.Single() == integration, "The integration is recorded");
+    }
+
+    /// <summary>
+    /// Integrates with an active mod of version <paramref name="installedVersion"/> that has to be
+    /// at least version 1.2.0.
+    /// </summary>
+    /// <returns>
+    /// The integration, what <see cref="PatchTarget"/> returned with it, and what it logged.
+    /// </returns>
+    private static (
+        ModIntegration Integration,
+        int PatchedValue,
+        List<string> Messages
+    ) IntegrateWithVersion(string? installedVersion)
+    {
+        using var restorer = new StateRestorer();
+        var meta = Utils.FindActiveMod(ActiveModId)!.meta;
+        restorer.Set(() => meta.modVersion, v => meta.modVersion = v, installedVersion);
+        restorer.OnDispose(() => new Harmony(CustomHarmonyId).UnpatchAll(CustomHarmonyId));
+
+        var mod = CreateMod();
+        ModIntegration? integration = null;
+        var messages = LogCapture
+            .Run(() =>
+                integration = mod.CallPatchIntegration(
+                    ActiveModId,
+                    CustomHarmonyId,
+                    new Version(1, 2, 0)
+                )
+            )
+            .Select(m => m.Message)
+            .ToList();
+
+        Expect.IsTrue(mod.Integrations.Single() == integration, "The integration is recorded");
+        return (integration!, PatchTarget(), messages);
+    }
+
+    [Test]
+    [WarningsAllowed("Integration with ilyvion's Laboratory: skipped")]
+    public static void PatchIntegrationAppliesNothingWhenTheModIsTooOld()
+    {
+        var (integration, patchedValue, messages) = IntegrateWithVersion("1.1.9-beta.1");
+
+        Expect.AreEqual(ModIntegrationStatus.ModTooOld, integration.Status);
+        Expect.AreEqual("ilyvion's Laboratory", integration.ModName);
+        Expect.IsNull(integration.Failure);
+        Expect.AreEqual(1, patchedValue);
+        Expect.IsTrue(
+            messages.Any(m =>
+                m.Contains(
+                    "at least version 1.2.0 of the mod, but 1.1.9-beta.1 is installed",
+                    StringComparison.Ordinal
+                )
+            ),
+            string.Join("\n", messages)
+        );
+    }
+
+    [TestCase("1.2")]
+    [TestCase("1.2.0-beta.1")]
+    [TestCase("2.0.0")]
+    public static void PatchIntegrationAppliesThePatchesWhenTheModIsNewEnough(
+        string installedVersion
+    )
+    {
+        var (integration, patchedValue, messages) = IntegrateWithVersion(installedVersion);
+
+        Expect.AreEqual(ModIntegrationStatus.Active, integration.Status);
+        Expect.AreEqual(2, patchedValue);
+        Expect.IsFalse(
+            messages.Any(m => m.Contains("can't check", StringComparison.Ordinal)),
+            string.Join("\n", messages)
+        );
+    }
+
+    [TestCase("")]
+    [TestCase("not-a-version")]
+    public static void PatchIntegrationAppliesThePatchesWhenTheVersionIsNotKnown(
+        string installedVersion
+    )
+    {
+        var (integration, patchedValue, messages) = IntegrateWithVersion(installedVersion);
+
+        Expect.AreEqual(ModIntegrationStatus.Active, integration.Status);
+        Expect.AreEqual(2, patchedValue);
+        Expect.IsTrue(
+            messages.Any(m =>
+                m.Contains(
+                    "can't check that the mod is at least version 1.2.0",
+                    StringComparison.Ordinal
+                )
+            ),
+            string.Join("\n", messages)
+        );
     }
 
     [Test]

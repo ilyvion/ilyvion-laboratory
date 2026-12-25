@@ -16,6 +16,12 @@ public enum ModIntegrationStatus
     ModNotActive,
 
     /// <summary>
+    /// The other mod is active, but older than the integration needs, so no patches were applied.
+    /// </summary>
+    [SinceVersion(0, 35, 0)]
+    ModTooOld,
+
+    /// <summary>
     /// The other mod is active and all of the integration's patches were applied.
     /// </summary>
     [SinceVersion(0, 35, 0)]

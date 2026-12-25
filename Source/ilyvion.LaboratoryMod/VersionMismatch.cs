@@ -87,8 +87,9 @@ internal sealed record VersionMismatch(
         return [.. mismatches.Values];
     }
 
-    // Verse.ModMetaData.ModVersion doesn't exist prior to 1.4, so under 1.3 only our own version
-    // is known.
+    /// <summary>
+    /// <see cref="VersionCheck.TryGetVersionOf"/>, with a warning that names the def if it fails.
+    /// </summary>
     private static bool TryGetVersion(
         VersionCheckDef def,
         ModMetaData targetMod,
@@ -96,35 +97,24 @@ internal sealed record VersionMismatch(
         [NotNullWhen(true)] out string? versionText
     )
     {
-#if v1_3
-        if (targetMod.PackageIdNonUnique == VersionCheck.OurModId)
+        if (VersionCheck.TryGetVersionOf(targetMod, out version, out versionText))
         {
-            version = VersionCheck.OurVersion;
-            versionText = version.ToString();
             return true;
         }
 
+#if v1_3
         Laboratory.Logger.LogWarning(
             $"VersionCheckDef '{def.defName}' (from '{def.modName}') checks the version of "
                 + $"mod '{def.modId}', but checking the version of another mod isn't supported "
                 + "on RimWorld 1.3; skipping this version check."
         );
-        version = null;
-        versionText = null;
-        return false;
 #else
-        versionText = targetMod.ModVersion;
-        if (VersionCheck.TryParseModVersion(versionText, out version))
-        {
-            return true;
-        }
-
         Laboratory.Logger.LogWarning(
             $"VersionCheckDef '{def.defName}' (from '{def.modName}') checks the version "
                 + $"of mod '{def.modId}', but that mod's version ('{versionText}') "
                 + "isn't a parseable version; skipping this version check."
         );
-        return false;
 #endif
+        return false;
     }
 }
