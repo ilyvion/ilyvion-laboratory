@@ -10,7 +10,6 @@ namespace ilyvion.Laboratory.UI;
 
 [SinceVersion(0, 3, 0)]
 [method: SinceVersion(0, 3, 0)]
-[HotSwappable]
 public class GraphRenderer(GraphSeries[] series)
 {
     private const float Spacing = 6f;
@@ -967,7 +966,6 @@ public class GraphException : Exception
 }
 
 #if DEBUG
-[HotSwappable]
 internal class GraphTest_Dialog : Window
 {
     private readonly GraphRenderer _emptyGraphRenderer = new([]);

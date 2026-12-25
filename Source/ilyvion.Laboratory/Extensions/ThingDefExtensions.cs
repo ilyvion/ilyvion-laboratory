@@ -4,7 +4,6 @@
 namespace ilyvion.Laboratory.Extensions;
 
 [SinceVersion(0, 3, 0)]
-[HotSwappable]
 public static class ThingDefExtensions
 {
     [SinceVersion(0, 3, 0)]
