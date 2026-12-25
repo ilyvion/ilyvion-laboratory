@@ -13,4 +13,11 @@
         <Publicize Include="Assembly-CSharp:Verse.XmlInheritance+XmlInheritanceNode" />
         <Publicize Include="Assembly-CSharp:Verse.XmlInheritance.unresolvedNodes" />
     </ItemGroup>
+    <!-- RimWorld 1.3 doesn't have this class, and 1.4 has it in another namespace. -->
+    <ItemGroup Condition="'$(RimWorldVersion)' == '1.4'">
+        <Publicize Include="Assembly-CSharp:Verse.DebugTabMenu_Settings.AddNode" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(RimWorldVersion)' != '1.3' And '$(RimWorldVersion)' != '1.4'">
+        <Publicize Include="Assembly-CSharp:LudeonTK.DebugTabMenu_Settings.AddNode" />
+    </ItemGroup>
 </Project>

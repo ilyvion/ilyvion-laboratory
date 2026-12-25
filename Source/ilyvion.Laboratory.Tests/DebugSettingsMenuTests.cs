@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
 using DevTools.Testing;
+using ilyvion.LaboratoryMod;
 using LudeonTK;
 
 namespace ilyvion.Laboratory.Tests;
@@ -21,9 +22,10 @@ internal sealed class DebugSettingsMenuTests
             .ToList();
         Expect.AreEqual(1, nodes.Count);
         Expect.AreEqual(
-            nameof(IlyvionDebugViewSettings._shouldDrawUIHelpers),
+            nameof(IlyvionDebugViewSettings.showUIHelpers),
             nodes[0].settingsField.Name
         );
+        Expect.AreEqual("Show UI Helpers", nodes[0].label);
         Expect.AreEqual(IlyvionDebugActionAttribute.IlyvionLaboratoryCategory, nodes[0].category);
         // The game's own settings are still there.
         Expect.IsTrue(
@@ -32,13 +34,34 @@ internal sealed class DebugSettingsMenuTests
 
         using var restorer = new StateRestorer();
         restorer.Set(
-            () => IlyvionDebugViewSettings._shouldDrawUIHelpers,
-            v => IlyvionDebugViewSettings._shouldDrawUIHelpers = v,
+            () => IlyvionDebugViewSettings.showUIHelpers,
+            v => IlyvionDebugViewSettings.showUIHelpers = v,
             false
         );
         nodes[0].action();
         Expect.IsTrue(IlyvionDebugViewSettings.ShouldDrawUIHelpers);
         nodes[0].action();
         Expect.IsFalse(IlyvionDebugViewSettings.ShouldDrawUIHelpers);
+    }
+
+    [Test]
+    public static void TheActionsTabHasTheLaboratorysDebugActions()
+    {
+        var menu = new DebugTabMenu_Actions(null, null, null);
+
+        var actions = menu.InitActions(new DebugActionNode("Root"));
+
+        // The language and update actions are there twice: for the main menu and for a game.
+        Expect.AreEqual(
+            "Hot reload languages, Hot reload languages, List coroutines, "
+                + "Show mod updates, Show mod updates",
+            string.Join(
+                ", ",
+                actions
+                    .children.Where(n => n.action?.Method.DeclaringType == typeof(DebugActions))
+                    .Select(n => n.label)
+                    .OrderBy(label => label, StringComparer.Ordinal)
+            )
+        );
     }
 }

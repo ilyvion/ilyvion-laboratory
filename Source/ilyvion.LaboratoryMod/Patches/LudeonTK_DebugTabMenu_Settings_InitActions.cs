@@ -11,14 +11,10 @@ internal static class LudeonTK_DebugTabMenu_Settings_InitActions
 {
     private static void Postfix(DebugTabMenu_Settings __instance)
     {
-        var fields = typeof(IlyvionDebugViewSettings).GetFields(AccessTools.all);
-
-        var addNodeMethod = Traverse
-            .Create(__instance)
-            .Method("AddNode", paramTypes: [typeof(FieldInfo), typeof(string)]);
-        foreach (var fi in fields)
+        // The game makes each setting's label from its field's name.
+        foreach (var fi in typeof(IlyvionDebugViewSettings).GetFields(AccessTools.all))
         {
-            _ = addNodeMethod.GetValue(fi, IlyvionDebugActionAttribute.IlyvionLaboratoryCategory);
+            __instance.AddNode(fi, IlyvionDebugActionAttribute.IlyvionLaboratoryCategory);
         }
     }
 }

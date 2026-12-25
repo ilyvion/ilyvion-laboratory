@@ -1,4 +1,3 @@
-using System.Xml;
 using ilyvion.Laboratory.ParentNameHandlers;
 using Logger = ilyvion.Laboratory.Logger;
 using XmlInheritanceNode = Verse.XmlInheritance.XmlInheritanceNode;
@@ -6,7 +5,7 @@ using XmlInheritanceNode = Verse.XmlInheritance.XmlInheritanceNode;
 namespace ilyvion.LaboratoryMod;
 
 [HarmonyPatch(typeof(XmlInheritance), nameof(XmlInheritance.GetBestParentFor))]
-internal static class XmlInheritance_GetResolvedNodeFor_Patches
+internal static class Verse_XmlInheritance_GetBestParentFor
 {
     private const string CustomPrefix = "::";
 
@@ -56,7 +55,7 @@ internal static class XmlInheritance_GetResolvedNodeFor_Patches
             var resolvedNode = handler.GetBestParentFor(
                 node.xmlNode,
                 restOfParentName,
-                XmlInheritance_TryRegister_Patches.allRegisteredNodes
+                Verse_XmlInheritance_TryRegister.allRegisteredNodes
             );
             if (resolvedNode == null)
             {
@@ -69,7 +68,7 @@ internal static class XmlInheritance_GetResolvedNodeFor_Patches
 
             // The game doesn't register or resolve a node with neither a Name nor a ParentName. It
             // inherits nothing, so it is its own resolved node.
-            __result = XmlInheritance_TryRegister_Patches.inheritanceNodes.TryGetValue(
+            __result = Verse_XmlInheritance_TryRegister.inheritanceNodes.TryGetValue(
                 resolvedNode,
                 out var registeredNode
             )
@@ -123,36 +122,5 @@ internal static class XmlInheritance_GetResolvedNodeFor_Patches
             return null;
         }
         return customParentNameHandler;
-    }
-}
-
-[HarmonyPatch(typeof(XmlInheritance), nameof(XmlInheritance.TryRegister))]
-internal static class XmlInheritance_TryRegister_Patches
-{
-    internal static List<XmlNode> allRegisteredNodes = [];
-
-    /// <summary>The game's inheritance node of each XML node it has registered.</summary>
-    internal static readonly Dictionary<XmlNode, XmlInheritanceNode> inheritanceNodes = [];
-
-    private static void Prefix(XmlNode node) => allRegisteredNodes.Add(node);
-
-    private static void Postfix(XmlNode node)
-    {
-        // The game adds a node it registers to the end of this list, and skips some nodes.
-        var unresolvedNodes = XmlInheritance.unresolvedNodes;
-        if (unresolvedNodes.Count > 0 && unresolvedNodes[^1].xmlNode == node)
-        {
-            inheritanceNodes[node] = unresolvedNodes[^1];
-        }
-    }
-}
-
-[HarmonyPatch(typeof(XmlInheritance), nameof(XmlInheritance.Clear))]
-internal static class XmlInheritance_Clear_Patches
-{
-    private static void Postfix()
-    {
-        XmlInheritance_TryRegister_Patches.allRegisteredNodes.Clear();
-        XmlInheritance_TryRegister_Patches.inheritanceNodes.Clear();
     }
 }

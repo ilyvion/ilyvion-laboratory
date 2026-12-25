@@ -13,6 +13,8 @@ Other mods compile against this library, and players update it independently of 
 
 If a change can't be made without breaking consumers, stop and ask the user.
 
+Only `0ilyvion.Laboratory.dll` is API. Nothing in `ilyvion.LaboratoryMod.dll` or `ilyvion.LaboratoryMod.TabulaRasa.dll` is, so make every type in them `internal`.
+
 ### The API check in the build
 
 Building `ilyvion.Laboratory.csproj` compares its public API with the last release's (`ApiCheck.targets`), and fails with a `CP…` error on a removed or changed member, a new member that implementers of an interface must add, or a renamed parameter. It doesn't see changes in behavior, Defs or translation keys, or in the other assemblies.

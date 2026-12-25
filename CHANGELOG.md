@@ -54,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update notifications that are read from a changelog file recognize versions without brackets (## 1.2.0 - 2025-01-01) and versions marked as [YANKED]. Their changes were added to the version above them before, as were those below any other ## header, which are now left out.
 - Images in update notifications keep their proportions. They were stretched or squeezed to the width of the text before. An image that is too wide is scaled down to fit, and a smaller one is shown at its own size.
 - An UpdateDef that an XML patch adds, which can't be shown, logs a warning that says why and what to do. It logged a NullReferenceException before.
+- The library's setting in the dev mode debug settings is labelled 'Show UI Helpers', in the style of the game's own settings, rather than '_should Draw UI Helpers'.
 
 ## [0.33.0] - 2026-12-24
 

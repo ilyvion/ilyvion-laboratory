@@ -74,7 +74,7 @@ internal sealed class CustomParentNameTests
     public static void SetUp()
     {
         XmlInheritance.Clear();
-        XmlInheritance_GetResolvedNodeFor_Patches._customParentNameHandlers.Clear();
+        Verse_XmlInheritance_GetBestParentFor._customParentNameHandlers.Clear();
         RecordingHandler.Created = 0;
         RecordingHandler.Calls = [];
     }
@@ -83,7 +83,7 @@ internal sealed class CustomParentNameTests
     public static void TearDown()
     {
         XmlInheritance.Clear();
-        XmlInheritance_GetResolvedNodeFor_Patches._customParentNameHandlers.Clear();
+        Verse_XmlInheritance_GetBestParentFor._customParentNameHandlers.Clear();
         RecordingHandler.Calls = [];
     }
 
