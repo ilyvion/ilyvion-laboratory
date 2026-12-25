@@ -9,9 +9,6 @@ namespace ilyvion.Laboratory.Tests;
 [TestFixture(TestType.MainMenu)]
 internal sealed class CoroutineSnapshotTests
 {
-    [TearDown]
-    public static void TearDown() => CacheClock.ResetCurrentTick();
-
     private static Coroutine WaitsForever()
     {
         yield return new ResumeWhenTrue(() => false);
@@ -83,89 +80,5 @@ internal sealed class CoroutineSnapshotTests
             Expect.IsFalse(snapshots[2].IsStarted);
             Expect.IsTrue(snapshots[2].ResumeConditionType == null);
             Expect.AreEqual("", DebugActions.DescribeWait(snapshots[2]));
-        });
-
-    private static bool Never() => false;
-
-    private static Coroutine WaitsForPredicate(Func<bool> predicate)
-    {
-        yield return new ResumeWhenTrue(predicate);
-    }
-
-    [Test]
-    public static void PredicatesAreNamedAfterTheirMethod() =>
-        LeavingGameCoroutinesTests.WithGame(manager =>
-        {
-            var captured = false;
-            bool Local()
-            {
-                return captured;
-            }
-
-            _ = MultiTickCoroutineManager.StartCoroutine(WaitsForPredicate(Never));
-            _ = MultiTickCoroutineManager.StartCoroutine(WaitsForPredicate(Local));
-            _ = MultiTickCoroutineManager.StartCoroutine(WaitsForPredicate(() => captured));
-            manager.GameComponentTick();
-
-            Expect.AreEqual(
-                "CoroutineSnapshotTests.Never, CoroutineSnapshotTests.Local, "
-                    + $"CoroutineSnapshotTests.{nameof(PredicatesAreNamedAfterTheirMethod)}",
-                string.Join(
-                    ", ",
-                    MultiTickCoroutineManager
-                        .GetCoroutineSnapshots()
-                        .Select(snapshot => snapshot.PredicateName)
-                )
-            );
-        });
-
-    [Test]
-    public static void SnapshotsCanBeTakenByARunningCoroutineAndByItsCallbacks() =>
-        LeavingGameCoroutinesTests.WithGame(manager =>
-        {
-            List<CoroutineSnapshot> taken = [];
-            void TakeSnapshot()
-            {
-                taken.Add(MultiTickCoroutineManager.GetCoroutineSnapshots().Single());
-            }
-
-            Coroutine TakesSnapshots()
-            {
-                yield return ResumeImmediately.Singleton;
-                TakeSnapshot();
-            }
-
-            _ = MultiTickCoroutineManager.StartCoroutine(TakesSnapshots(), TakeSnapshot);
-            manager.GameComponentTick();
-            manager.GameComponentTick();
-
-            Expect.AreEqual(2, taken.Count);
-            foreach (var snapshot in taken)
-            {
-                Expect.IsTrue(snapshot.IsStarted);
-                Expect.IsTrue(snapshot.ResumeConditionType == null);
-            }
-        });
-
-    [Test]
-    public static void CoroutinesWithoutANameAreNamedAfterTheirMethod() =>
-        LeavingGameCoroutinesTests.WithGame(manager =>
-        {
-            var captured = 0;
-            Coroutine Local()
-            {
-                captured++;
-                yield return ResumeImmediately.Singleton;
-            }
-
-            ExpectName("CoroutineSnapshotTests.WaitsForever(", WaitsForever());
-            ExpectName("CoroutineSnapshotTests.Local(", Local());
-            ExpectName("List`1(", Enumerable.Empty<IResumeCondition>().ToList());
-
-            static void ExpectName(string expectedStart, Coroutine coroutine)
-            {
-                var name = MultiTickCoroutineManager.StartCoroutine(coroutine).DebugHandle;
-                Expect.IsTrue(name.StartsWith(expectedStart, StringComparison.Ordinal), name);
-            }
         });
 }

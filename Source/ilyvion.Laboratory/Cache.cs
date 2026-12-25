@@ -401,7 +401,7 @@ public class MultiTickCachedValue<T>(
             )
             {
                 // The handle is shared, so the update can't belong to the coroutine requesting it.
-                _updaterCoroutineHandle = MultiTickCoroutineManager.StartCoroutineWithoutParent(
+                _updaterCoroutineHandle = CoroutineScheduler.StartCoroutineWithoutParent(
                     UpdateValueCoroutine(),
                     // Also called after a failure, so a failed update is retried after the interval.
                     () => _lastUpdateTick = CacheClock.CurrentTick(),
@@ -430,7 +430,7 @@ public class MultiTickCachedValue<T>(
     private IEnumerable<IResumeCondition> UpdateValueCoroutine()
     {
         AnyBoxed<T?> newCount = new(default);
-        var updaterHandle = MultiTickCoroutineManager.StartCoroutine(_updaterCoroutine(newCount));
+        var updaterHandle = CoroutineScheduler.StartCoroutine(_updaterCoroutine(newCount));
         yield return updaterHandle.ResumeWhenOtherCoroutineIsCompleted();
 
         if (updaterHandle.Exception is { } exception)

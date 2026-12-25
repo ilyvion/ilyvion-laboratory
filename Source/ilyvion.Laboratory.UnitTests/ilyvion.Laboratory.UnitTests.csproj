@@ -65,6 +65,11 @@
         <!-- They import the game's namespaces. -->
         <Compile Remove="..\..\..\rimworld-utils\globalusings.cs" />
         <Using Include="HarmonyLib" />
+        <Using Include="ilyvion.Laboratory.Coroutines" />
+        <Using
+            Include="System.Collections.Generic.IEnumerable&lt;ilyvion.Laboratory.Coroutines.IResumeCondition&gt;"
+            Alias="Coroutine"
+        />
         <Using Include="System.Collections" />
         <Using Include="System.Globalization" />
         <Using Include="System.Reflection" />

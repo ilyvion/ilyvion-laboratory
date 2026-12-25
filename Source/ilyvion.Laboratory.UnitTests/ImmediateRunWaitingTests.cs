@@ -1,14 +1,11 @@
 // ImmediateRunWaitingTests.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
-using DevTools.Testing;
-
-namespace ilyvion.Laboratory.Tests;
+namespace ilyvion.Laboratory.UnitTests;
 
 // Regression guard: an immediate run that waited for a coroutine started outside it never stepped
 // that coroutine, so it spun until it gave up.
-[TestFixture(TestType.MainMenu)]
-internal sealed class ImmediateRunWaitingTests
+public sealed class ImmediateRunWaitingTests : CoroutineTestBase
 {
     private const string AbortedLog =
         @"RunCoroutineImmediatelyToCompletion aborted after \d+ iterations";
@@ -20,9 +17,9 @@ internal sealed class ImmediateRunWaitingTests
         onResumed();
     }
 
-    [Test]
-    public static void CompletesAGameCoroutineAndTheCoroutinesItWaitsFor() =>
-        LeavingGameCoroutinesTests.WithGame(manager =>
+    [Fact]
+    public void CompletesAGameCoroutineAndTheCoroutinesItWaitsFor() =>
+        WithScheduler(scheduler =>
         {
             List<string> events = [];
 
@@ -44,31 +41,25 @@ internal sealed class ImmediateRunWaitingTests
                 events.Add("parent");
             }
 
-            var ticked = MultiTickCoroutineManager.StartCoroutine(
-                Parent(),
-                () => events.Add("finished")
-            );
-            manager.GameComponentTick();
-            Expect.IsFalse(ticked.IsCompleted);
+            var ticked = CoroutineScheduler.StartCoroutine(Parent(), () => events.Add("finished"));
+            scheduler.Tick();
+            Assert.False(ticked.IsCompleted);
 
             WaitsFor(ticked, () => events.Add("waiter"))
                 .RunImmediatelyToCompletion(out var exceptions);
 
-            Expect.IsNull(exceptions);
-            Expect.AreEqual(
-                "grandchild, child, parent, finished, waiter",
-                string.Join(", ", events)
-            );
+            Assert.Null(exceptions);
+            Assert.Equal("grandchild, child, parent, finished, waiter", string.Join(", ", events));
 
             // The completed coroutines are dropped from the game's list without running again.
-            manager.GameComponentTick();
-            manager.GameComponentTick();
-            Expect.AreEqual(5, events.Count);
+            scheduler.Tick();
+            scheduler.Tick();
+            Assert.Equal(5, events.Count);
         });
 
-    [Test]
-    public static void OnlyRunsTheGameCoroutinesItWaitsFor() =>
-        LeavingGameCoroutinesTests.WithGame(manager =>
+    [Fact]
+    public void OnlyRunsTheGameCoroutinesItWaitsFor() =>
+        WithScheduler(scheduler =>
         {
             var unrelatedRan = false;
             var backgroundRan = false;
@@ -82,31 +73,31 @@ internal sealed class ImmediateRunWaitingTests
             Coroutine StartsBackground()
             {
                 yield return ResumeImmediately.Singleton;
-                _ = MultiTickCoroutineManager.StartCoroutineWithoutParent(
+                _ = CoroutineScheduler.StartCoroutineWithoutParent(
                     Runs(() => backgroundRan = true)
                 );
             }
 
-            _ = MultiTickCoroutineManager.StartCoroutine(Runs(() => unrelatedRan = true));
-            var awaited = MultiTickCoroutineManager.StartCoroutine(StartsBackground());
+            _ = CoroutineScheduler.StartCoroutine(Runs(() => unrelatedRan = true));
+            var awaited = CoroutineScheduler.StartCoroutine(StartsBackground());
 
             WaitsFor(awaited, () => { }).RunImmediatelyToCompletion(out var exceptions);
 
-            Expect.IsNull(exceptions);
-            Expect.IsTrue(awaited.IsCompleted);
-            Expect.IsFalse(unrelatedRan);
-            Expect.IsFalse(backgroundRan);
+            Assert.Null(exceptions);
+            Assert.True(awaited.IsCompleted);
+            Assert.False(unrelatedRan);
+            Assert.False(backgroundRan);
 
-            manager.GameComponentTick();
-            manager.GameComponentTick();
-            Expect.IsTrue(unrelatedRan);
-            Expect.IsTrue(backgroundRan);
+            scheduler.Tick();
+            scheduler.Tick();
+            Assert.True(unrelatedRan);
+            Assert.True(backgroundRan);
         });
 
-    [Test]
-    [WarningsAllowed(CoroutineFailedLog)]
-    public static void ReportsTheExceptionOfAGameCoroutineItWaitsFor() =>
-        LeavingGameCoroutinesTests.WithGame(_ =>
+    [Fact]
+    [WarningsExpected(CoroutineFailedLog)]
+    public void ReportsTheExceptionOfAGameCoroutineItWaitsFor() =>
+        WithScheduler(_ =>
         {
             InvalidOperationException failure = new("expected");
 
@@ -116,17 +107,17 @@ internal sealed class ImmediateRunWaitingTests
                 throw failure;
             }
 
-            var awaited = MultiTickCoroutineManager.StartCoroutine(Throws());
+            var awaited = CoroutineScheduler.StartCoroutine(Throws());
 
             WaitsFor(awaited, () => { }).RunImmediatelyToCompletion(out var exceptions);
 
-            Expect.IsTrue(exceptions is { Count: 1 } && exceptions[0] == failure);
+            Assert.True(exceptions is { Count: 1 } && exceptions[0] == failure);
         });
 
     // The game's list is being processed when the immediate run steps a coroutine that is in it.
-    [Test]
-    public static void ARunInsideAGameCoroutineCompletesAnotherGameCoroutine() =>
-        LeavingGameCoroutinesTests.WithGame(manager =>
+    [Fact]
+    public void ARunInsideAGameCoroutineCompletesAnotherGameCoroutine() =>
+        WithScheduler(scheduler =>
         {
             var awaitedRuns = 0;
             var laterRuns = 0;
@@ -139,7 +130,7 @@ internal sealed class ImmediateRunWaitingTests
                 count();
             }
 
-            var awaited = MultiTickCoroutineManager.StartCoroutine(Counts(() => awaitedRuns++));
+            var awaited = CoroutineScheduler.StartCoroutine(Counts(() => awaitedRuns++));
 
             Coroutine RunsImmediately()
             {
@@ -148,23 +139,23 @@ internal sealed class ImmediateRunWaitingTests
                 yield return ResumeImmediately.Singleton;
             }
 
-            var runner = MultiTickCoroutineManager.StartCoroutine(RunsImmediately());
-            var later = MultiTickCoroutineManager.StartCoroutine(Counts(() => laterRuns++));
+            var runner = CoroutineScheduler.StartCoroutine(RunsImmediately());
+            var later = CoroutineScheduler.StartCoroutine(Counts(() => laterRuns++));
 
             for (var i = 0; i < 4; i++)
             {
-                manager.GameComponentTick();
+                scheduler.Tick();
             }
 
-            Expect.IsTrue(awaitedCompletedInRun);
-            Expect.AreEqual(1, awaitedRuns);
-            Expect.AreEqual(1, laterRuns);
-            Expect.IsTrue(runner.IsCompleted);
-            Expect.IsTrue(later.IsCompleted);
+            Assert.True(awaitedCompletedInRun);
+            Assert.Equal(1, awaitedRuns);
+            Assert.Equal(1, laterRuns);
+            Assert.True(runner.IsCompleted);
+            Assert.True(later.IsCompleted);
         });
 
-    [Test]
-    public static void ANestedRunCompletesACoroutineOfTheOuterRun()
+    [Fact]
+    public void ANestedRunCompletesACoroutineOfTheOuterRun()
     {
         var runs = 0;
         var completedInNestedRun = false;
@@ -177,7 +168,7 @@ internal sealed class ImmediateRunWaitingTests
 
         Coroutine Outer()
         {
-            var awaited = MultiTickCoroutineManager.StartCoroutine(Counts());
+            var awaited = CoroutineScheduler.StartCoroutine(Counts());
             WaitsFor(awaited, () => { }).RunImmediatelyToCompletion(out _);
             completedInNestedRun = awaited.IsCompleted;
             yield return ResumeImmediately.Singleton;
@@ -185,15 +176,15 @@ internal sealed class ImmediateRunWaitingTests
 
         Outer().RunImmediatelyToCompletion(out var exceptions);
 
-        Expect.IsNull(exceptions);
-        Expect.IsTrue(completedInNestedRun);
-        Expect.AreEqual(1, runs);
+        Assert.Null(exceptions);
+        Assert.True(completedInNestedRun);
+        Assert.Equal(1, runs);
     }
 
-    [Test]
-    [ErrorsAllowed(AbortedLog)]
-    public static void GivingUpLeavesTheGameCoroutinesRunning() =>
-        LeavingGameCoroutinesTests.WithGame(manager =>
+    [Fact]
+    [ErrorsExpected(AbortedLog)]
+    public void GivingUpLeavesTheGameCoroutinesRunning() =>
+        WithScheduler(scheduler =>
         {
             var canResume = false;
             var childFinished = false;
@@ -210,28 +201,26 @@ internal sealed class ImmediateRunWaitingTests
                 yield return Child().ResumeWhenOtherCoroutineSucceeds();
             }
 
-            var awaited = MultiTickCoroutineManager.StartCoroutine(Parent());
+            var awaited = CoroutineScheduler.StartCoroutine(Parent());
 
             WaitsFor(awaited, () => waiterResumed = true).RunImmediatelyToCompletion(out _);
 
-            Expect.IsFalse(waiterResumed);
-            Expect.IsFalse(awaited.IsCompleted);
+            Assert.False(waiterResumed);
+            Assert.False(awaited.IsCompleted);
 
             canResume = true;
-            manager.GameComponentTick();
-            manager.GameComponentTick();
-            manager.GameComponentTick();
-            Expect.IsTrue(childFinished);
-            Expect.IsTrue(
-                awaited is { IsCompleted: true, IsCancelled: false, HasException: false }
-            );
+            scheduler.Tick();
+            scheduler.Tick();
+            scheduler.Tick();
+            Assert.True(childFinished);
+            Assert.True(awaited is { IsCompleted: true, IsCancelled: false, HasException: false });
         });
 
     // The coroutine can't continue until the run returns, so stepping it would end it early.
-    [Test]
-    [ErrorsAllowed(AbortedLog)]
-    public static void WaitingForTheCoroutineThatStartedTheRunGivesUpWithoutEndingIt() =>
-        LeavingGameCoroutinesTests.WithGame(manager =>
+    [Fact]
+    [ErrorsExpected(AbortedLog)]
+    public void WaitingForTheCoroutineThatStartedTheRunGivesUpWithoutEndingIt() =>
+        WithScheduler(scheduler =>
         {
             CoroutineHandle? self = null;
             var finishedCalls = 0;
@@ -244,21 +233,18 @@ internal sealed class ImmediateRunWaitingTests
                 reachedEnd = true;
             }
 
-            self = MultiTickCoroutineManager.StartCoroutine(
-                WaitsForItself(),
-                () => finishedCalls++
-            );
-            manager.GameComponentTick();
-            manager.GameComponentTick();
+            self = CoroutineScheduler.StartCoroutine(WaitsForItself(), () => finishedCalls++);
+            scheduler.Tick();
+            scheduler.Tick();
 
-            Expect.IsTrue(reachedEnd);
-            Expect.AreEqual(1, finishedCalls);
+            Assert.True(reachedEnd);
+            Assert.Equal(1, finishedCalls);
         });
 
-    [Test]
-    [ErrorsAllowed(AbortedLog)]
-    public static void WaitingForACoroutineInItsFinishedCallbackCallsTheCallbackOnce() =>
-        LeavingGameCoroutinesTests.WithGame(manager =>
+    [Fact]
+    [ErrorsExpected(AbortedLog)]
+    public void WaitingForACoroutineInItsFinishedCallbackCallsTheCallbackOnce() =>
+        WithScheduler(scheduler =>
         {
             CoroutineHandle? self = null;
             var finishedCalls = 0;
@@ -268,7 +254,7 @@ internal sealed class ImmediateRunWaitingTests
                 yield return ResumeImmediately.Singleton;
             }
 
-            self = MultiTickCoroutineManager.StartCoroutine(
+            self = CoroutineScheduler.StartCoroutine(
                 Done(),
                 () =>
                 {
@@ -278,10 +264,10 @@ internal sealed class ImmediateRunWaitingTests
                     }
                 }
             );
-            manager.GameComponentTick();
-            manager.GameComponentTick();
+            scheduler.Tick();
+            scheduler.Tick();
 
-            Expect.AreEqual(1, finishedCalls);
-            Expect.IsTrue(self.IsCompleted);
+            Assert.Equal(1, finishedCalls);
+            Assert.True(self.IsCompleted);
         });
 }

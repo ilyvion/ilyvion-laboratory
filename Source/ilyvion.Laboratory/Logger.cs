@@ -53,7 +53,21 @@ internal static class Logger
         }
     }
 
-    public static void LogWarning(string msg) => Log.Warning($"[ilyvion's Laboratory] {msg}");
+    // Tests that run without the game substitute these, since the game's log needs it.
+    internal static Action<string> WarningOutput { get; set; } = WriteWarning;
+    internal static Action<string> ErrorOutput { get; set; } = WriteError;
 
-    public static void LogError(string msg) => Log.Error($"[ilyvion's Laboratory] {msg}");
+    internal static void ResetOutputs()
+    {
+        WarningOutput = WriteWarning;
+        ErrorOutput = WriteError;
+    }
+
+    private static void WriteWarning(string msg) => Log.Warning(msg);
+
+    private static void WriteError(string msg) => Log.Error(msg);
+
+    public static void LogWarning(string msg) => WarningOutput($"[ilyvion's Laboratory] {msg}");
+
+    public static void LogError(string msg) => ErrorOutput($"[ilyvion's Laboratory] {msg}");
 }

@@ -56,7 +56,7 @@ public sealed class CoroutineSnapshot
             ?.AwaitedCoroutine
             .DebugHandle;
         PredicateName = resumeCondition is ResumeWhenTrue { PredicateMethod: var method }
-            ? MultiTickCoroutineManager.GetSourceName(method)
+            ? CoroutineScheduler.GetSourceName(method)
             : null;
     }
 }

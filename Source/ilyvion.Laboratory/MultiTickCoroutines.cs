@@ -8,36 +8,34 @@ namespace ilyvion.Laboratory.Coroutines;
 // tick-by-tick basis instead of a frame-by-frame basis.
 
 /// <summary>
-/// GameComponent responsible for orchestrating the execution of multi-tick coroutines. The main
-/// purpose of these coroutines is to spread a heavy task across multiple ticks to reduce the
-/// performance cost of the task.
+/// Runs the coroutines of one game. <see cref="MultiTickCoroutineManager"/> owns the current game's
+/// scheduler and drives it. Uses no game types outside <see cref="GetCurrentScheduler"/>'s default,
+/// so that it can be tested without the game.
 /// </summary>
-/// <remarks>
-/// It's important to keep in mind that coroutine state is not saved across games, so if the
-/// task cannot be interrupted safely, you must either have your own mechanism for safe resumption
-/// upon a game load, or find another mechanism for executing your task.
-/// <para>
-/// When the player leaves the game, its coroutines are cancelled, which runs the
-/// <see langword="finally"/> blocks of suspended ones, including paused ones. Coroutines started after that, while the game
-/// is being left, never run, and their handles are already cancelled when they are returned.
-/// </para>
-/// <para>
-/// Coroutines make no progress while the game is paused, unless they are started with
-/// <see cref="StartCoroutine(IEnumerable{IResumeCondition}, bool, Action, Action{Exception}, string)"/>.
-/// </para>
-/// </remarks>
-#pragma warning disable CS9113 // Parameter is unread.
-[SinceVersion(0, 6, 0)]
-[method: SinceVersion(0, 6, 0)]
-public class MultiTickCoroutineManager(Game _) : GameComponent
-#pragma warning restore CS9113 // Parameter is unread.
+internal sealed class CoroutineScheduler
 {
+    /// <summary>
+    /// Gets the scheduler of the current game, or <see langword="null"/> if there is no game.
+    /// Tests can substitute a scheduler of their own.
+    /// </summary>
+    internal static Func<CoroutineScheduler?> GetCurrentScheduler { get; set; } =
+        GetCurrentGamesScheduler;
+
+    internal static void ResetGetCurrentScheduler() =>
+        GetCurrentScheduler = GetCurrentGamesScheduler;
+
+    private static CoroutineScheduler? GetCurrentGamesScheduler() =>
+        Current.Game?.GetComponent<MultiTickCoroutineManager>()?.Scheduler;
+
     private readonly List<CoroutineHandle> _coroutines = [];
 
-    // Whether the player is leaving this manager's game.
+    // Whether the player is leaving this scheduler's game.
     private bool _isLeavingGame;
 
-    public override void GameComponentTick()
+    /// <summary>
+    /// Runs the coroutines that are due, as one game tick.
+    /// </summary>
+    internal void Tick()
     {
         // Consumers check for failures through the handle or failed callback of each coroutine.
         List<Exception>? exceptions = null;
@@ -49,9 +47,6 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
 
     // Real time that has passed since the last step taken while the game is paused.
     private float _pausedTime;
-
-    public override void GameComponentUpdate() =>
-        Update(Find.TickManager is { Paused: true }, Time.unscaledDeltaTime);
 
     /// <summary>
     /// Runs the coroutines that also run while the game is paused, if it is and it is time to.
@@ -68,7 +63,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
 
         // Carrying over some time keeps uneven frame times from lowering the rate, and the limit
         // keeps a long frame from being followed by a burst of steps.
-        _pausedTime = Mathf.Min(_pausedTime + elapsedTime, 2f * PausedStepInterval);
+        _pausedTime = Math.Min(_pausedTime + elapsedTime, 2f * PausedStepInterval);
         if (_pausedTime < PausedStepInterval)
         {
             return;
@@ -80,19 +75,9 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     }
 
     /// <summary>
-    /// Cancels every coroutine of the current game, if there is one, and keeps new ones from being
-    /// started in it. Must be called while the game's maps and world are still intact. Does nothing
-    /// outside the main thread, since <see langword="finally"/> blocks must not run there.
+    /// Cancels every coroutine, and cancels ones started from now on before they run.
     /// </summary>
-    internal static void Notify_LeavingCurrentGame()
-    {
-        if (UnityData.IsInMainThread)
-        {
-            Current.Game?.GetComponent<MultiTickCoroutineManager>()?.CancelAllAndRefuseNew();
-        }
-    }
-
-    private void CancelAllAndRefuseNew()
+    internal void CancelAllAndRefuseNew()
     {
         if (_isLeavingGame)
         {
@@ -108,22 +93,13 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
         }
     }
 
-    /// <summary>
-    /// Gets the state of each unfinished coroutine of the current game, in the order they were
-    /// started. Empty when there is no game.
-    /// </summary>
-    /// <remarks>
-    /// Coroutines run by
-    /// <see cref="RunCoroutineImmediatelyToCompletion(IEnumerable{IResumeCondition}, out List{Exception})"/>,
-    /// and the ones they start, aren't included.
-    /// </remarks>
-    [SinceVersion(0, 34, 0)]
-    public static IReadOnlyList<CoroutineSnapshot> GetCoroutineSnapshots()
+    /// <inheritdoc cref="MultiTickCoroutineManager.GetCoroutineSnapshots"/>
+    internal static IReadOnlyList<CoroutineSnapshot> GetCoroutineSnapshots()
     {
         List<CoroutineSnapshot> snapshots = [];
-        if (Current.Game?.GetComponent<MultiTickCoroutineManager>() is { } manager)
+        if (GetCurrentScheduler() is { } scheduler)
         {
-            foreach (var handle in manager._coroutines)
+            foreach (var handle in scheduler._coroutines)
             {
                 if (!handle.IsCompleted)
                 {
@@ -187,7 +163,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     private static CoroutineHandle? currentlyRunningCoroutine;
 
     // The list new coroutines started via StartCoroutine() while a coroutine is being resumed
-    // should be added to. This is the home list of the coroutine being resumed (the manager's own
+    // should be added to. This is the home list of the coroutine being resumed (the scheduler's own
     // per-game list, or the local list used by RunCoroutineImmediatelyToCompletion), so a coroutine
     // started as a child of one being force-completed gets force-completed too, instead of being
     // scheduled onto the normal per-tick list where it would never run while the
@@ -364,51 +340,15 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     }
 
     /// <summary>
-    /// Starts a coroutine that is resumed on game ticks, and so makes no progress while the game is
-    /// paused.
+    /// Starts a coroutine as a child of the one being run, if any, on the list that one is on, or
+    /// else in the current game.
     /// </summary>
-    /// <remarks>
-    /// A coroutine started by one that also runs while the game is paused does so too. For work
-    /// that a window waits for, which players often open while the game is paused, use
-    /// <see cref="StartCoroutine(IEnumerable{IResumeCondition}, bool, Action, Action{Exception}, string)"/>.
-    /// </remarks>
-    [SinceVersion(0, 6, 0)]
-    public static CoroutineHandle StartCoroutine(
+    internal static CoroutineHandle StartCoroutine(
         IEnumerable<IResumeCondition> coroutine,
         Action? coroutineFinishedCallback = null,
         Action<Exception>? coroutineFailedCallback = null,
-        string? debugHandle = null
-    ) =>
-        StartCoroutine(
-            coroutine,
-            currentlyRunningCoroutine,
-            coroutineFinishedCallback,
-            coroutineFailedCallback,
-            debugHandle
-        );
-
-    /// <summary>
-    /// Starts a coroutine that, if <paramref name="runWhileGamePaused"/> is
-    /// <see langword="true"/>, also makes progress while the game is paused.
-    /// </summary>
-    /// <remarks>
-    /// While the game is paused, such a coroutine is resumed at most once per frame and about 60
-    /// times a second, and each of these times counts as a tick for <see cref="ResumeAfterTicks"/>,
-    /// although <see cref="TickManager.TicksGame"/> stays the same. The coroutines it starts also
-    /// run while the game is paused, but one it waits for that was started elsewhere does so only
-    /// if it was started that way itself.
-    /// <para>
-    /// Use this for work that only reads the game's state, such as counting things for a window.
-    /// Players don't expect anything in the game to change while it is paused.
-    /// </para>
-    /// </remarks>
-    [SinceVersion(0, 33, 0)]
-    public static CoroutineHandle StartCoroutine(
-        IEnumerable<IResumeCondition> coroutine,
-        bool runWhileGamePaused,
-        Action? coroutineFinishedCallback = null,
-        Action<Exception>? coroutineFailedCallback = null,
-        string? debugHandle = null
+        string? debugHandle = null,
+        bool runWhileGamePaused = false
     ) =>
         StartCoroutine(
             coroutine,
@@ -474,17 +414,16 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
         // started as a child of one being force-completed via RunCoroutineImmediatelyToCompletion
         // would only ever get ticked on the normal per-game schedule, which never advances while
         // the immediate-completion loop is spinning, hanging it forever.
-        if (currentCoroutineList == null && Current.Game == null)
-        {
-            throw new InvalidOperationException(
+        var scheduler = GetCurrentScheduler();
+        var targetList =
+            currentCoroutineList
+            ?? scheduler?._coroutines
+            ?? throw new InvalidOperationException(
                 $"Cannot start coroutine {debugHandle}: there is no active game to attach it to. "
                     + "Start coroutines only while a game is loaded, or use "
                     + $"{nameof(RunCoroutineImmediatelyToCompletion)} instead."
             );
-        }
-        var manager = Current.Game?.GetComponent<MultiTickCoroutineManager>();
-        var targetList = currentCoroutineList ?? manager!._coroutines;
-        if (manager is { _isLeavingGame: true } && targetList == manager._coroutines)
+        if (scheduler is { _isLeavingGame: true } && targetList == scheduler._coroutines)
         {
             Logger.LogDebug(
                 $"Cancelling coroutine {debugHandle} since its game is being left",
@@ -503,7 +442,7 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
             return handle;
         }
         Logger.LogDebug(
-            $"Adding CoroutineHandle for {debugHandle} to MultiTickCoroutineManager",
+            $"Adding CoroutineHandle for {debugHandle} to CoroutineScheduler",
             "Coroutines"
         );
         handle.HomeList = targetList;
@@ -518,41 +457,8 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
     /// </summary>
     private const int MaxImmediateCompletionIterations = 100_000;
 
-    [SinceVersion(0, 6, 0)]
-    [Obsolete(
-        "This overload gives no way to tell whether the coroutine failed. Use the overload that "
-            + "takes an 'out List<Exception>? exceptions' argument. Will be removed in 0.38.0."
-    )]
-    public static void RunCoroutineImmediatelyToCompletion(
-        IEnumerable<IResumeCondition> coroutine
-    ) => RunCoroutineImmediatelyToCompletion(coroutine, out var _);
-
-    /// <summary>
-    /// Runs a coroutine, and every coroutine it and they start, to completion before returning.
-    /// </summary>
-    /// <remarks>
-    /// Coroutines that were started elsewhere, such as ones that run on game ticks, are also run
-    /// while a coroutine in this run waits for them with
-    /// <see cref="ResumeWhenOtherCoroutineIsCompleted"/> or
-    /// <see cref="ResumeWhenOtherCoroutineSucceeds"/>. Other resume conditions that depend on such a
-    /// coroutine don't cause it to run. The coroutines it starts are only run here if they are
-    /// waited for too, and none of them are cancelled when this gives up.
-    /// <para>
-    /// Paused coroutines stay paused. If one keeps this run from completing, and everything else in
-    /// the run waits for other coroutines, so that nothing in it could call
-    /// <see cref="CoroutineHandle.Unpause"/>, this gives up at once.
-    /// </para>
-    /// </remarks>
-    /// <param name="coroutine">The coroutine to run.</param>
-    /// <param name="exceptions">
-    /// The exceptions thrown by <paramref name="coroutine"/>, the other coroutines run by this call,
-    /// and their resume conditions and finished and failed callbacks, in the order they were
-    /// thrown, or <see langword="null"/> if none threw. This includes exceptions the coroutines
-    /// handled among themselves. Giving up on coroutines that never complete is logged as an error
-    /// and only adds the exceptions thrown by their <see langword="finally"/> blocks.
-    /// </param>
-    [SinceVersion(0, 30, 0)]
-    public static void RunCoroutineImmediatelyToCompletion(
+    /// <inheritdoc cref="MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(IEnumerable{IResumeCondition}, out List{Exception})"/>
+    internal static void RunCoroutineImmediatelyToCompletion(
         IEnumerable<IResumeCondition> coroutine,
         out List<Exception>? exceptions
     )
@@ -686,14 +592,14 @@ public static class MultiTickCoroutineManagerExtensions
             + "takes an 'out List<Exception>? exceptions' argument. Will be removed in 0.38.0."
     )]
     public static void RunImmediatelyToCompletion(this IEnumerable<IResumeCondition> coroutine) =>
-        MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(coroutine, out _);
+        CoroutineScheduler.RunCoroutineImmediatelyToCompletion(coroutine, out _);
 
     /// <inheritdoc cref="MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(IEnumerable{IResumeCondition}, out List{Exception})"/>
     [SinceVersion(0, 30, 0)]
     public static void RunImmediatelyToCompletion(
         this IEnumerable<IResumeCondition> coroutine,
         out List<Exception>? exceptions
-    ) => MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(coroutine, out exceptions);
+    ) => CoroutineScheduler.RunCoroutineImmediatelyToCompletion(coroutine, out exceptions);
 }
 
 [SinceVersion(0, 6, 0)]
@@ -1173,7 +1079,7 @@ public static class ResumeWhenOtherCoroutineIsCompletedExtensions
         Action<Exception>? coroutineFailedCallback = null,
         string? debugHandle = null
     ) =>
-        MultiTickCoroutineManager
+        CoroutineScheduler
             .StartCoroutine(
                 coroutine,
                 coroutineFinishedCallback,
@@ -1235,7 +1141,7 @@ public static class ResumeWhenOtherCoroutineSucceedsExtensions
         Action<Exception>? coroutineFailedCallback = null,
         string? debugHandle = null
     ) =>
-        MultiTickCoroutineManager
+        CoroutineScheduler
             .StartCoroutine(
                 coroutine,
                 coroutineFinishedCallback,

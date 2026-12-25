@@ -1,33 +1,20 @@
 // MultiTickCachedValueTests.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
-using DevTools.Testing;
+namespace ilyvion.Laboratory.UnitTests;
 
-namespace ilyvion.Laboratory.Tests;
-
-[TestFixture(TestType.MainMenu)]
-internal sealed class MultiTickCachedValueTests
+public sealed class MultiTickCachedValueTests : CoroutineTestBase
 {
-    private static int _tick;
-    private static object _game = new();
+    private int _tick;
+    private object _game = new();
 
-    [SetUp]
-    public static void SetUp()
+    public MultiTickCachedValueTests()
     {
-        _tick = 0;
-        _game = new();
         CacheClock.CurrentTick = () => _tick;
         CacheClock.CurrentGame = () => _game;
     }
 
-    [TearDown]
-    public static void TearDown()
-    {
-        CacheClock.ResetCurrentTick();
-        CacheClock.ResetCurrentGame();
-    }
-
-    private static void SwitchToNewGame(int tick)
+    private void SwitchToNewGame(int tick)
     {
         _game = new();
         _tick = tick;
@@ -37,27 +24,11 @@ internal sealed class MultiTickCachedValueTests
     private const string UpdateFailedLog = "MultiTickCachedValue's updater";
 
     // Runs action and returns the warnings it logged.
-    private static List<string> CaptureWarnings(Action action)
+    private List<string> CaptureWarnings(Action action)
     {
-        List<string> warnings = [];
-        void Handler(string message, string stackTrace, LogType type)
-        {
-            if (type == LogType.Warning)
-            {
-                warnings.Add(message);
-            }
-        }
-
-        Application.logMessageReceived += Handler;
-        try
-        {
-            action();
-        }
-        finally
-        {
-            Application.logMessageReceived -= Handler;
-        }
-        return warnings;
+        var previousCount = LoggedWarnings.Count;
+        action();
+        return LoggedWarnings.GetRange(previousCount, LoggedWarnings.Count - previousCount);
     }
 
     // Runs an update to completion and returns its handle, or null if no update was needed.
@@ -78,8 +49,8 @@ internal sealed class MultiTickCachedValueTests
         return handle.Value;
     }
 
-    [Test]
-    public static void MultiTickUpdateStoresTheUpdatersValueUntilTheIntervalHasPassed()
+    [Fact]
+    public void MultiTickUpdateStoresTheUpdatersValueUntilTheIntervalHasPassed()
     {
         var runs = 0;
 
@@ -90,25 +61,25 @@ internal sealed class MultiTickCachedValueTests
         }
 
         MultiTickCachedValue<int> cached = new(42, Updater, updateInterval: 10);
-        Expect.AreEqual(42, cached.Value);
+        Assert.Equal(42, cached.Value);
 
         var handle = RunUpdate(cached);
-        Expect.IsTrue(handle is { IsCompleted: true, HasException: false });
-        Expect.AreEqual(1, cached.Value);
+        Assert.True(handle is { IsCompleted: true, HasException: false });
+        Assert.Equal(1, cached.Value);
 
         _tick = 10;
-        Expect.IsNull(RunUpdate(cached));
+        Assert.Null(RunUpdate(cached));
 
         _tick = 11;
-        Expect.IsNotNull(RunUpdate(cached));
-        Expect.AreEqual(2, cached.Value);
+        Assert.NotNull(RunUpdate(cached));
+        Assert.Equal(2, cached.Value);
     }
 
     // Regression guard: a failed updater leaves its box at default, which used to be
     // stored as the new value.
-    [Test]
-    [WarningsAllowed(UpdateFailedLog)]
-    public static void FailedMultiTickUpdateKeepsTheValueAndReportsTheFailure()
+    [Fact]
+    [WarningsExpected(UpdateFailedLog)]
+    public void FailedMultiTickUpdateKeepsTheValueAndReportsTheFailure()
     {
         InvalidOperationException failure = new("expected");
 
@@ -122,15 +93,15 @@ internal sealed class MultiTickCachedValueTests
 
         var handle = RunUpdate(cached);
 
-        Expect.AreEqual(42, cached.Value);
-        Expect.ReferencesAreEqual(failure, handle?.Exception?.InnerException);
-        Expect.IsTrue(cached.IsFailed);
-        Expect.ReferencesAreEqual(handle?.Exception, cached.LastFailure);
+        Assert.Equal(42, cached.Value);
+        Assert.Same(failure, handle?.Exception?.InnerException);
+        Assert.True(cached.IsFailed);
+        Assert.Same(handle?.Exception, cached.LastFailure);
     }
 
-    [Test]
-    [WarningsAllowed(UpdateFailedLog, CoroutineFailedLog)]
-    public static void FailedMultiTickUpdatesAreLoggedOnceUntilAnUpdateSucceeds()
+    [Fact]
+    [WarningsExpected(UpdateFailedLog, CoroutineFailedLog)]
+    public void FailedMultiTickUpdatesAreLoggedOnceUntilAnUpdateSucceeds()
     {
         var fail = true;
         InvalidOperationException failure = new("expected");
@@ -160,28 +131,27 @@ internal sealed class MultiTickCachedValueTests
             _ = RunUpdate(cached, force: true);
             _ = RunUpdate(cached, force: true);
         });
-        Expect.AreEqual(1, warnings.Count, string.Join("\n", warnings));
-        Expect.IsTrue(warnings[0].Contains(UpdateFailedLog, StringComparison.Ordinal));
-        Expect.IsTrue(cached.IsFailed);
+        Assert.Contains(UpdateFailedLog, Assert.Single(warnings), StringComparison.Ordinal);
+        Assert.True(cached.IsFailed);
 
         fail = false;
         _ = RunUpdate(cached, force: true);
-        Expect.AreEqual(7, cached.Value);
-        Expect.IsFalse(cached.IsFailed);
-        Expect.IsNull(cached.LastFailure);
+        Assert.Equal(7, cached.Value);
+        Assert.False(cached.IsFailed);
+        Assert.Null(cached.LastFailure);
 
         fail = true;
         warnings = CaptureWarnings(() => RunUpdate(cached, force: true));
-        Expect.AreEqual(1, warnings.Count, string.Join("\n", warnings));
+        _ = Assert.Single(warnings);
 
         // Coroutines outside a cached value's update still log their failures.
         warnings = CaptureWarnings(() => FailingChild().RunImmediatelyToCompletion(out _));
-        Expect.IsTrue(warnings.Any(w => w.Contains(CoroutineFailedLog, StringComparison.Ordinal)));
+        Assert.Contains(warnings, w => w.Contains(CoroutineFailedLog, StringComparison.Ordinal));
     }
 
-    [Test]
-    [WarningsAllowed(UpdateFailedLog)]
-    public static void FailedMultiTickUpdateKeepsTheValueWhenNullIsAllowed()
+    [Fact]
+    [WarningsExpected(UpdateFailedLog)]
+    public void FailedMultiTickUpdateKeepsTheValueWhenNullIsAllowed()
     {
         static Coroutine Updater(AnyBoxed<string?> box)
         {
@@ -193,13 +163,13 @@ internal sealed class MultiTickCachedValueTests
 
         var handle = RunUpdate(cached);
 
-        Expect.AreEqual("initial", cached.Value);
-        Expect.IsTrue(handle is { HasException: true });
+        Assert.Equal("initial", cached.Value);
+        Assert.True(handle is { HasException: true });
     }
 
-    [Test]
-    [WarningsAllowed(UpdateFailedLog)]
-    public static void FailedMultiTickUpdateDiscardsAValueSetBeforeTheFailure()
+    [Fact]
+    [WarningsExpected(UpdateFailedLog)]
+    public void FailedMultiTickUpdateDiscardsAValueSetBeforeTheFailure()
     {
         static Coroutine Updater(AnyBoxed<int> box)
         {
@@ -212,12 +182,12 @@ internal sealed class MultiTickCachedValueTests
 
         _ = RunUpdate(cached);
 
-        Expect.AreEqual(42, cached.Value);
+        Assert.Equal(42, cached.Value);
     }
 
-    [Test]
-    [WarningsAllowed(UpdateFailedLog)]
-    public static void FailedMultiTickUpdateIsRetriedAfterTheIntervalOrWhenForced()
+    [Fact]
+    [WarningsExpected(UpdateFailedLog)]
+    public void FailedMultiTickUpdateIsRetriedAfterTheIntervalOrWhenForced()
     {
         var runs = 0;
 
@@ -235,21 +205,21 @@ internal sealed class MultiTickCachedValueTests
 
         _ = RunUpdate(cached);
         _tick = 10;
-        Expect.IsNull(RunUpdate(cached));
-        Expect.AreEqual(1, runs);
+        Assert.Null(RunUpdate(cached));
+        Assert.Equal(1, runs);
 
         _tick = 11;
         _ = RunUpdate(cached);
-        Expect.AreEqual(2, runs);
-        Expect.AreEqual(42, cached.Value);
+        Assert.Equal(2, runs);
+        Assert.Equal(42, cached.Value);
 
         _ = RunUpdate(cached, force: true);
-        Expect.AreEqual(3, cached.Value);
+        Assert.Equal(3, cached.Value);
     }
 
-    [Test]
-    [WarningsAllowed(UpdateFailedLog)]
-    public static void MultiTickUpdateProducingADisallowedNullKeepsTheValue()
+    [Fact]
+    [WarningsExpected(UpdateFailedLog)]
+    public void MultiTickUpdateProducingADisallowedNullKeepsTheValue()
     {
         static Coroutine Updater(AnyBoxed<string?> box)
         {
@@ -261,8 +231,8 @@ internal sealed class MultiTickCachedValueTests
 
         var handle = RunUpdate(cached);
 
-        Expect.AreEqual("initial", cached.Value);
-        Expect.AreEqual(
+        Assert.Equal("initial", cached.Value);
+        Assert.Equal(
             "MultiTickCachedValue's updater must return a non-null value",
             handle?.Exception?.Message
         );
@@ -270,8 +240,8 @@ internal sealed class MultiTickCachedValueTests
 
     // Regression guard: an update cancelled before its first tick used to block every
     // later update.
-    [Test]
-    public static void MultiTickUpdateCancelledBeforeItStartsCanBeStartedAgain()
+    [Fact]
+    public void MultiTickUpdateCancelledBeforeItStartsCanBeStartedAgain()
     {
         var runs = 0;
 
@@ -290,22 +260,22 @@ internal sealed class MultiTickCachedValueTests
         }
 
         CancelUpdate().RunImmediatelyToCompletion(out _);
-        Expect.AreEqual(42, cached.Value);
+        Assert.Equal(42, cached.Value);
 
         _ = RunUpdate(cached, force: true);
-        Expect.AreEqual(1, cached.Value);
+        Assert.Equal(1, cached.Value);
 
         CancelUpdate().RunImmediatelyToCompletion(out _);
         // The value is still fresh, so there is no update to return a handle for.
-        Expect.IsNull(RunUpdate(cached));
+        Assert.Null(RunUpdate(cached));
 
         _tick = 11;
-        Expect.IsNotNull(RunUpdate(cached));
-        Expect.AreEqual(2, cached.Value);
+        Assert.NotNull(RunUpdate(cached));
+        Assert.Equal(2, cached.Value);
     }
 
-    [Test]
-    public static void MultiTickUpdateCancelledWhileRunningCanBeStartedAgain()
+    [Fact]
+    public void MultiTickUpdateCancelledWhileRunningCanBeStartedAgain()
     {
         var starts = 0;
 
@@ -322,22 +292,22 @@ internal sealed class MultiTickCachedValueTests
         {
             var handle = cached.ForceUpdate();
             yield return ResumeImmediately.Singleton;
-            Expect.IsTrue(handle is { IsStarted: true, IsCompleted: false });
+            Assert.True(handle is { IsStarted: true, IsCompleted: false });
             handle.Cancel();
         }
 
         CancelRunningUpdate().RunImmediatelyToCompletion(out _);
-        Expect.AreEqual(1, starts);
-        Expect.AreEqual(42, cached.Value);
+        Assert.Equal(1, starts);
+        Assert.Equal(42, cached.Value);
 
         _ = RunUpdate(cached, force: true);
-        Expect.AreEqual(2, cached.Value);
+        Assert.Equal(2, cached.Value);
     }
 
     // Regression guard: the update used to be cancelled along with the coroutine that
     // requested it, so others waiting on it resumed with the old value.
-    [Test]
-    public static void MultiTickUpdateOutlivesTheCancelledCoroutineThatRequestedIt()
+    [Fact]
+    public void MultiTickUpdateOutlivesTheCancelledCoroutineThatRequestedIt()
     {
         static Coroutine Updater(AnyBoxed<int> box)
         {
@@ -365,25 +335,25 @@ internal sealed class MultiTickCachedValueTests
 
         Coroutine Root()
         {
-            var requester = MultiTickCoroutineManager.StartCoroutine(Requester());
-            _ = MultiTickCoroutineManager.StartCoroutine(Waiter());
+            var requester = CoroutineScheduler.StartCoroutine(Requester());
+            _ = CoroutineScheduler.StartCoroutine(Waiter());
             yield return new ResumeAfterTicks(1);
-            Expect.IsTrue(requestedUpdate is { IsStarted: true, IsCompleted: false });
+            Assert.True(requestedUpdate is { IsStarted: true, IsCompleted: false });
             requester.Cancel();
-            Expect.IsTrue(requester.IsCancelled);
+            Assert.True(requester.IsCancelled);
         }
 
         Root().RunImmediatelyToCompletion(out var exceptions);
 
-        Expect.IsNull(exceptions);
-        Expect.IsNotNull(awaitedUpdate);
-        Expect.ReferencesAreEqual(requestedUpdate, awaitedUpdate);
-        Expect.IsTrue(awaitedUpdate is { IsCompleted: true, IsCancelled: false });
-        Expect.AreEqual(1, valueSeenByWaiter);
+        Assert.Null(exceptions);
+        Assert.NotNull(awaitedUpdate);
+        Assert.Same(requestedUpdate, awaitedUpdate);
+        Assert.True(awaitedUpdate is { IsCompleted: true, IsCancelled: false });
+        Assert.Equal(1, valueSeenByWaiter);
     }
 
-    [Test]
-    public static void CancellingAMultiTickUpdatesHandleCancelsItsUpdaterAndIsVisibleToWaiters()
+    [Fact]
+    public void CancellingAMultiTickUpdatesHandleCancelsItsUpdaterAndIsVisibleToWaiters()
     {
         var updaterFinished = false;
 
@@ -406,23 +376,23 @@ internal sealed class MultiTickCachedValueTests
 
         Coroutine Root()
         {
-            _ = MultiTickCoroutineManager.StartCoroutine(Waiter());
+            _ = CoroutineScheduler.StartCoroutine(Waiter());
             yield return new ResumeAfterTicks(1);
             cached.ForceUpdate().Cancel();
         }
 
         Root().RunImmediatelyToCompletion(out var exceptions);
 
-        Expect.IsNull(exceptions);
-        Expect.IsTrue(cancellationSeenByWaiter == true);
-        Expect.IsFalse(updaterFinished);
-        Expect.AreEqual(42, cached.Value);
+        Assert.Null(exceptions);
+        Assert.True(cancellationSeenByWaiter == true);
+        Assert.False(updaterFinished);
+        Assert.Equal(42, cached.Value);
     }
 
     // Regression guard: the age of the value is negative in a game with a lower tick,
     // which used to count as fresh.
-    [Test]
-    public static void MultiTickValueFromAnotherGameIsUpdated()
+    [Fact]
+    public void MultiTickValueFromAnotherGameIsUpdated()
     {
         var runs = 0;
 
@@ -435,20 +405,20 @@ internal sealed class MultiTickCachedValueTests
         MultiTickCachedValue<int> cached = new(42, Updater, updateInterval: 10);
         _tick = 1000;
         _ = RunUpdate(cached);
-        Expect.AreEqual(1, cached.Value);
+        Assert.Equal(1, cached.Value);
 
         SwitchToNewGame(5);
 
-        Expect.IsNotNull(RunUpdate(cached));
-        Expect.AreEqual(2, cached.Value);
+        Assert.NotNull(RunUpdate(cached));
+        Assert.Equal(2, cached.Value);
         // The value is fresh in the new game.
-        Expect.IsNull(RunUpdate(cached));
+        Assert.Null(RunUpdate(cached));
     }
 
     // Regression guard: an update left unfinished in another game never completes, and
     // used to block every later update.
-    [Test]
-    public static void MultiTickUpdateLeftUnfinishedInAnotherGameIsStartedAgain()
+    [Fact]
+    public void MultiTickUpdateLeftUnfinishedInAnotherGameIsStartedAgain()
     {
         var starts = 0;
 
@@ -481,17 +451,17 @@ internal sealed class MultiTickCachedValueTests
 
         Root().RunImmediatelyToCompletion(out _);
 
-        Expect.IsNotNull(restarted);
-        Expect.IsFalse(ReferenceEquals(abandoned, restarted));
-        Expect.AreEqual(2, starts);
-        Expect.AreEqual(2, cached.Value);
+        Assert.NotNull(restarted);
+        Assert.False(ReferenceEquals(abandoned, restarted));
+        Assert.Equal(2, starts);
+        Assert.Equal(2, cached.Value);
     }
 
     // Regression guard: an update started outside any coroutine is on the game's list, which an
     // immediate run waiting for it didn't step.
-    [Test]
-    public static void ImmediateRunCompletesAnUpdateStartedOutsideIt() =>
-        LeavingGameCoroutinesTests.WithGame(manager =>
+    [Fact]
+    public void ImmediateRunCompletesAnUpdateStartedOutsideIt() =>
+        WithScheduler(scheduler =>
         {
             var starts = 0;
 
@@ -513,16 +483,16 @@ internal sealed class MultiTickCachedValueTests
 
             Root().RunImmediatelyToCompletion(out var exceptions);
 
-            Expect.IsNull(exceptions);
-            Expect.AreEqual(1, valueAfterWaiting);
-            Expect.IsTrue(startedOutside is { IsCompleted: true, IsCancelled: false });
+            Assert.Null(exceptions);
+            Assert.Equal(1, valueAfterWaiting);
+            Assert.True(startedOutside is { IsCompleted: true, IsCancelled: false });
 
-            manager.GameComponentTick();
-            Expect.AreEqual(1, starts);
+            scheduler.Tick();
+            Assert.Equal(1, starts);
         });
 
-    [Test]
-    public static void MultiTickUpdateInProgressIsNotStartedTwice()
+    [Fact]
+    public void MultiTickUpdateInProgressIsNotStartedTwice()
     {
         var starts = 0;
 
@@ -537,14 +507,14 @@ internal sealed class MultiTickCachedValueTests
         Coroutine Root()
         {
             var handle = cached.ForceUpdate();
-            Expect.ReferencesAreEqual(handle, cached.ForceUpdate());
+            Assert.Same(handle, cached.ForceUpdate());
             yield return ResumeImmediately.Singleton;
-            Expect.ReferencesAreEqual(handle, cached.ForceUpdate());
-            Expect.ReferencesAreEqual(handle, cached.DoUpdateIfNeeded());
+            Assert.Same(handle, cached.ForceUpdate());
+            Assert.Same(handle, cached.DoUpdateIfNeeded());
         }
 
         Root().RunImmediatelyToCompletion(out _);
-        Expect.AreEqual(1, starts);
-        Expect.AreEqual(1, cached.Value);
+        Assert.Equal(1, starts);
+        Assert.Equal(1, cached.Value);
     }
 }
