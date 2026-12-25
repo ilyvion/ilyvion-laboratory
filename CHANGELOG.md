@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Coroutines can wait for work on another thread with ResumeWhenTaskCompleted, which resumes once a Task has ended. The waiting coroutine fails if the task failed or was cancelled.
 - CircularBuffer implements IReadOnlyList and has a Count property, so mods can pass it to code that expects a read-only list or collection.
 - Mods can hand over work from another thread to the main thread with MainThreadDispatcher, in the main menu as well as in a game. Actions wait until loading screens are gone. By default, an action is dropped if the player has left or loaded a game since it was queued; EnqueueAlways runs it anyway.
+- Coroutines can give a result. Start one with StartCoroutine<T>, such as StartCoroutine<int>(result => CountItems(map, result)), and set result.Value in the coroutine. Once it has finished, the value is in the Result of the CoroutineHandle<T> that StartCoroutine returned. Result throws an exception if the coroutine hasn't finished, failed or was cancelled; HasResult tells whether it can be read, and TryGetResult returns false instead of throwing.
 
 ### Changed
 

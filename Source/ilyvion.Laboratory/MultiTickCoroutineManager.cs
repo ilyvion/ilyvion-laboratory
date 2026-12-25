@@ -112,6 +112,66 @@ public class MultiTickCoroutineManager(Game _) : GameComponent
             runWhileGamePaused
         );
 
+    /// <summary>
+    /// Starts a coroutine that gives a result, which the returned handle has as
+    /// <see cref="CoroutineHandle{T}.Result"/> once the coroutine has finished. It is resumed on game
+    /// ticks, and so makes no progress while the game is paused.
+    /// </summary>
+    /// <remarks>
+    /// The type of the result has to be given, since the compiler can't infer it:
+    /// <code>
+    /// var count = MultiTickCoroutineManager.StartCoroutine&lt;int&gt;(result => CountItems(map, result));
+    /// yield return count.ResumeWhenOtherCoroutineSucceeds();
+    /// Use(count.Result);
+    /// </code>
+    /// </remarks>
+    /// <typeparam name="T">The type of the result.</typeparam>
+    /// <param name="coroutine">
+    /// Makes the coroutine, which sets the value of the given box to its result. Called once, before
+    /// this returns.
+    /// </param>
+    /// <param name="coroutineFinishedCallback">
+    /// Called when the coroutine has finished, and also after it has failed.
+    /// </param>
+    /// <param name="coroutineFailedCallback">Called when the coroutine has failed.</param>
+    /// <param name="debugHandle">See <see cref="CoroutineHandle.DebugHandle"/>.</param>
+    [SinceVersion(0, 35, 0)]
+    public static CoroutineHandle<T> StartCoroutine<T>(
+        Func<AnyBoxed<T?>, IEnumerable<IResumeCondition>> coroutine,
+        Action? coroutineFinishedCallback = null,
+        Action<Exception>? coroutineFailedCallback = null,
+        string? debugHandle = null
+    ) =>
+        CoroutineScheduler.StartCoroutine(
+            coroutine,
+            coroutineFinishedCallback,
+            coroutineFailedCallback,
+            debugHandle
+        );
+
+    /// <summary>
+    /// Starts a coroutine that gives a result and, if <paramref name="runWhileGamePaused"/> is
+    /// <see langword="true"/>, also makes progress while the game is paused, as described for
+    /// <see cref="StartCoroutine(IEnumerable{IResumeCondition}, bool, Action, Action{Exception}, string)"/>.
+    /// Otherwise the same as
+    /// <see cref="StartCoroutine{T}(Func{AnyBoxed{T}, IEnumerable{IResumeCondition}}, Action, Action{Exception}, string)"/>.
+    /// </summary>
+    [SinceVersion(0, 35, 0)]
+    public static CoroutineHandle<T> StartCoroutine<T>(
+        Func<AnyBoxed<T?>, IEnumerable<IResumeCondition>> coroutine,
+        bool runWhileGamePaused,
+        Action? coroutineFinishedCallback = null,
+        Action<Exception>? coroutineFailedCallback = null,
+        string? debugHandle = null
+    ) =>
+        CoroutineScheduler.StartCoroutine(
+            coroutine,
+            coroutineFinishedCallback,
+            coroutineFailedCallback,
+            debugHandle,
+            runWhileGamePaused
+        );
+
     [SinceVersion(0, 6, 0)]
     [Obsolete(
         "This overload gives no way to tell whether the coroutine failed. Use the overload that "

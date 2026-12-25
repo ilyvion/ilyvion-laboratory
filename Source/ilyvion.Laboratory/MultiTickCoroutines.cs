@@ -360,6 +360,40 @@ internal sealed class CoroutineScheduler
         );
 
     /// <summary>
+    /// Starts the coroutine made by <paramref name="coroutine"/>, like the other overload, with a
+    /// handle that gives the value the coroutine leaves in the box.
+    /// </summary>
+    internal static CoroutineHandle<T> StartCoroutine<T>(
+        Func<AnyBoxed<T?>, IEnumerable<IResumeCondition>> coroutine,
+        Action? coroutineFinishedCallback = null,
+        Action<Exception>? coroutineFailedCallback = null,
+        string? debugHandle = null,
+        bool runWhileGamePaused = false
+    )
+    {
+        ArgumentNullException.ThrowIfNull(coroutine);
+
+        AnyBoxed<T?> result = new(default);
+        var body =
+            coroutine(result)
+            ?? throw new ArgumentException(
+                "The function to make the coroutine returned null",
+                nameof(coroutine)
+            );
+        CoroutineHandle<T> handle = new(
+            body.GetEnumerator(),
+            result,
+            currentlyRunningCoroutine,
+            debugHandle ?? GetDefaultDebugHandle(body),
+            coroutineFinishedCallback,
+            coroutineFailedCallback,
+            runWhileGamePaused
+        );
+        Start(handle);
+        return handle;
+    }
+
+    /// <summary>
     /// Starts a coroutine that isn't cancelled along with the coroutine that started it. See
     /// <see cref="CoroutineHandle.SuppressFailureWarnings"/> for
     /// <paramref name="suppressFailureWarnings"/> and
@@ -395,19 +429,29 @@ internal sealed class CoroutineScheduler
     {
         ArgumentNullException.ThrowIfNull(coroutine);
 
-        debugHandle ??=
-            $"{sourceNames.GetOrAdd(coroutine.GetType(), GetSourceName)}({coroutine.GetHashCode()})";
-
-        Logger.LogDebug($"Creating CoroutineHandle for {debugHandle}", "Coroutines");
         CoroutineHandle handle = new(
             coroutine.GetEnumerator(),
             parent,
-            debugHandle,
+            debugHandle ?? GetDefaultDebugHandle(coroutine),
             coroutineFinishedCallback,
             coroutineFailedCallback,
             suppressFailureWarnings,
             runWhileGamePaused
         );
+        Start(handle);
+        return handle;
+    }
+
+    private static string GetDefaultDebugHandle(IEnumerable<IResumeCondition> coroutine) =>
+        $"{sourceNames.GetOrAdd(coroutine.GetType(), GetSourceName)}({coroutine.GetHashCode()})";
+
+    /// <summary>
+    /// Adds the coroutine of a new handle to the list it is to run on, or cancels it if it must not
+    /// run.
+    /// </summary>
+    private static void Start(CoroutineHandle handle)
+    {
+        var debugHandle = handle.DebugHandle;
         // If this coroutine is being started while another coroutine is being resumed, add it to
         // whichever list is currently being processed (the immediate-completion list, if that's
         // what's running) instead of always going to the per-game list. Otherwise a coroutine
@@ -430,16 +474,16 @@ internal sealed class CoroutineScheduler
                 "Coroutines"
             );
             handle.Cancel();
-            return handle;
+            return;
         }
-        if (parent is { IsCancelled: true })
+        if (handle.Parent is { IsCancelled: true })
         {
             Logger.LogDebug(
                 $"Cancelling coroutine {debugHandle} since the coroutine starting it is cancelled",
                 "Coroutines"
             );
             handle.Cancel();
-            return handle;
+            return;
         }
         Logger.LogDebug(
             $"Adding CoroutineHandle for {debugHandle} to CoroutineScheduler",
@@ -447,7 +491,6 @@ internal sealed class CoroutineScheduler
         );
         handle.HomeList = targetList;
         targetList.Add(handle);
-        return handle;
     }
 
     /// <summary>
@@ -629,6 +672,12 @@ public class CoroutineHandle
 
     // Set before the callbacks are called, while IsCompleted is still false.
     private bool _hasEnded;
+
+    /// <summary>
+    /// Whether the coroutine ran to its end. Unlike <see cref="IsCompleted"/>, this is already
+    /// <see langword="true"/> while its finished callback is called.
+    /// </summary>
+    internal bool HasSucceeded => _hasEnded && !HasException;
 
     // Whether the coroutine's MoveNext() is in progress.
     private bool _isRunning;
@@ -1056,6 +1105,83 @@ public class CoroutineHandle
                 $"Coroutine {DebugHandle} was cancelled before it finished"
             );
         }
+    }
+}
+
+/// <summary>
+/// The handle of a coroutine that gives a result, started with
+/// <see cref="MultiTickCoroutineManager.StartCoroutine{T}(Func{AnyBoxed{T}, IEnumerable{IResumeCondition}}, Action, Action{Exception}, string)"/>.
+/// </summary>
+/// <typeparam name="T">The type of the result.</typeparam>
+[SinceVersion(0, 35, 0)]
+public sealed class CoroutineHandle<T> : CoroutineHandle
+{
+    private readonly AnyBoxed<T?> _result;
+
+    internal CoroutineHandle(
+        IEnumerator<IResumeCondition> coroutine,
+        AnyBoxed<T?> result,
+        CoroutineHandle? parent,
+        string debugHandle,
+        Action? coroutineFinishedCallback,
+        Action<Exception>? coroutineFailedCallback,
+        bool runWhileGamePaused
+    )
+        : base(
+            coroutine,
+            parent,
+            debugHandle,
+            coroutineFinishedCallback,
+            coroutineFailedCallback,
+            runWhileGamePaused: runWhileGamePaused
+        )
+    {
+        _result = result;
+    }
+
+    /// <summary>
+    /// Whether the coroutine has finished without failing or being cancelled, so that
+    /// <see cref="Result"/> can be read without throwing. Also <see langword="true"/> if the
+    /// coroutine didn't set a result.
+    /// </summary>
+    [SinceVersion(0, 35, 0)]
+    public bool HasResult => HasSucceeded;
+
+    /// <summary>
+    /// The value the coroutine left in the box it was given, or the default value of
+    /// <typeparamref name="T"/> if it didn't set one. Available from when the coroutine's finished
+    /// callback is called. If the coroutine failed, this throws the exception it failed with.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The coroutine hasn't finished yet.</exception>
+    /// <exception cref="OperationCanceledException">The coroutine was cancelled.</exception>
+    [SinceVersion(0, 35, 0)]
+    public T? Result
+    {
+        get
+        {
+            ThrowIfFailedOrCancelled();
+            return HasResult
+                ? _result.Value
+                : throw new InvalidOperationException(
+                    $"Coroutine {DebugHandle} has no result yet, since it hasn't finished"
+                );
+        }
+    }
+
+    /// <summary>
+    /// Gets <see cref="Result"/> if the coroutine has finished, without throwing if it hasn't.
+    /// </summary>
+    /// <param name="result">
+    /// The result, or the default value of <typeparamref name="T"/> if there is none.
+    /// </param>
+    /// <returns>
+    /// <see langword="false"/> if the coroutine hasn't finished yet, failed or was cancelled.
+    /// </returns>
+    [SinceVersion(0, 35, 0)]
+    public bool TryGetResult(out T? result)
+    {
+        result = HasResult ? _result.Value : default;
+        return HasResult;
     }
 }
 

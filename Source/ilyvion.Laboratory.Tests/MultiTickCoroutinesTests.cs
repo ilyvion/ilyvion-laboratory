@@ -85,4 +85,51 @@ internal sealed class MultiTickCoroutinesTests
             Expect.IsTrue(normal is { DebugHandle: "normal", RunsWhileGamePaused: false });
             Expect.IsTrue(runsWhilePaused is { DebugHandle: "paused", RunsWhileGamePaused: true });
         });
+
+    [Test]
+    [WarningsAllowed(CoroutineFailedLog)]
+    public static void StartCoroutineWithAResultPassesOnItsArgumentsAndGivesTheResult() =>
+        LeavingGameCoroutinesTests.WithGame(manager =>
+        {
+            InvalidOperationException failure = new("expected");
+            List<string> events = [];
+
+            static Coroutine Gives(AnyBoxed<int> result, int value)
+            {
+                yield return ResumeImmediately.Singleton;
+                result.Value = value;
+            }
+
+            var normal = MultiTickCoroutineManager.StartCoroutine<int>(
+                result => Gives(result, 5),
+                () => events.Add("normal finished"),
+                debugHandle: "normal"
+            );
+            var runsWhilePaused = MultiTickCoroutineManager.StartCoroutine<int>(
+                result => Gives(result, 6),
+                true,
+                () => events.Add("paused finished"),
+                debugHandle: "paused"
+            );
+            _ = MultiTickCoroutineManager.StartCoroutine<int>(
+                _ => Throws(failure),
+                coroutineFailedCallback: _ => events.Add("normal failed")
+            );
+            _ = MultiTickCoroutineManager.StartCoroutine<int>(
+                _ => Throws(failure),
+                true,
+                coroutineFailedCallback: _ => events.Add("paused failed")
+            );
+            manager.GameComponentTick();
+            manager.GameComponentTick();
+
+            Expect.AreEqual(
+                "normal finished, paused finished, normal failed, paused failed",
+                string.Join(", ", events)
+            );
+            Expect.AreEqual(5, normal.Result);
+            Expect.AreEqual(6, runsWhilePaused.Result);
+            Expect.IsTrue(normal is { DebugHandle: "normal", RunsWhileGamePaused: false });
+            Expect.IsTrue(runsWhilePaused is { DebugHandle: "paused", RunsWhileGamePaused: true });
+        });
 }
