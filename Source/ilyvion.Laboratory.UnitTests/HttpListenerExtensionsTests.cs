@@ -89,10 +89,31 @@ public sealed class HttpListenerExtensionsTests
     [Fact]
     public static void ContentTypeForPathIgnoresTheExtensionsCase()
     {
-        Assert.Equal("text/html", HttpListenerExtensions.ContentTypeForPath("index.html"));
+        Assert.Equal("image/jpeg", HttpListenerExtensions.ContentTypeForPath("photo.jpeg"));
         Assert.Equal("image/jpeg", HttpListenerExtensions.ContentTypeForPath("a/B.JPEG"));
         Assert.Equal("image/jpeg", HttpListenerExtensions.ContentTypeForPath("photo.Jpg"));
     }
+
+    [Theory]
+    [InlineData("index.html", "text/html; charset=utf-8")]
+    [InlineData("site.css", "text/css; charset=utf-8")]
+    [InlineData("app.js", "application/javascript; charset=utf-8")]
+    [InlineData("app.mjs", "application/javascript; charset=utf-8")]
+    [InlineData("table.csv", "text/csv; charset=utf-8")]
+    [InlineData("notes.txt", "text/plain; charset=utf-8")]
+    public static void ContentTypeForPathDeclaresTextAsUtf8(string path, string expected) =>
+        Assert.Equal(expected, HttpListenerExtensions.ContentTypeForPath(path));
+
+    [Theory]
+    [InlineData("data.json", "application/json")]
+    [InlineData("app.js.map", "application/json")]
+    [InlineData("feed.xml", "application/xml")]
+    [InlineData("logo.svg", "image/svg+xml")]
+    [InlineData("photo.webp", "image/webp")]
+    [InlineData("body.woff", "font/woff")]
+    [InlineData("body.woff2", "font/woff2")]
+    public static void ContentTypeForPathHasNoCharsetForOtherTypes(string path, string expected) =>
+        Assert.Equal(expected, HttpListenerExtensions.ContentTypeForPath(path));
 
     [Fact]
     public static void ContentTypeForPathFallsBackToOctetStream()
@@ -110,21 +131,38 @@ public sealed class HttpListenerExtensionsTests
     [Fact]
     public static void WriteFileSendsTheBodyWithItsContentTypeAndLength()
     {
-        const string body = "body { color: red; }";
+        const string body = "q::before { content: 'æøå'; }";
+        var data = Encoding.UTF8.GetBytes(body);
 
         var response = RoundTrip(
             "/styles/site.css",
-            context => context.Response.WriteFile("site.css", Encoding.UTF8.GetBytes(body))
+            context => context.Response.WriteFile("site.css", data)
         );
 
         Assert.True(
-            response.Contains("Content-Type: text/css\r\n", StringComparison.Ordinal),
+            response.Contains(
+                "Content-Type: text/css; charset=utf-8\r\n",
+                StringComparison.Ordinal
+            ),
             $"Content-Type header missing from:\n{response}"
         );
         Assert.True(
-            response.Contains($"Content-Length: {body.Length}\r\n", StringComparison.Ordinal),
+            response.Contains($"Content-Length: {data.Length}\r\n", StringComparison.Ordinal),
             $"Content-Length header missing from:\n{response}"
         );
         Assert.EndsWith($"\r\n\r\n{body}", response, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public static void WriteFileRejectsANullPath()
+    {
+        Exception? thrown = null;
+
+        _ = RoundTrip(
+            "/",
+            context => thrown = Record.Exception(() => context.Response.WriteFile(null!, []))
+        );
+
+        Assert.Equal("path", Assert.IsType<ArgumentNullException>(thrown).ParamName);
     }
 }

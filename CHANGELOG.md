@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Passing null to the methods of CustomBackCompatibility throws an ArgumentNullException right away, so the error points to the mod that registered the replacement and not to the loading of a save. The methods have documentation that says when replacements are used.
 - CustomFontManager logs a warning when the player has none of the fonts registered for a key, with the key and the names of the fonts.
 - Error messages about a PatchOperationFindModById patch without any mods say 'no mods' where the mods are listed.
+- HttpListenerExtensions.WriteFile declares HTML, CSS, JavaScript, CSV and plain text files as UTF-8, so browsers show text in other languages correctly. To serve a file in another encoding, set the response's ContentType and use WriteBytes.
+- HttpListenerExtensions.WriteFile sends the right content type for .mjs, .map, .xml, .csv, .webp, .woff and .woff2 files.
+- HttpListenerExtensions.WriteFile throws an ArgumentNullException when the path is null.
 
 ### Fixed
 

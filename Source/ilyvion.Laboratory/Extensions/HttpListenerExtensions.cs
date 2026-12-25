@@ -17,12 +17,14 @@ public static class HttpListenerExtensions
 
     /// <summary>
     /// Writes <paramref name="data"/> as the response body, with a content type picked from the
-    /// extension of <paramref name="path"/>.
+    /// extension of <paramref name="path"/>. HTML, CSS, JavaScript, CSV and plain text are declared
+    /// as UTF-8.
     /// </summary>
     [SinceVersion(0, 27, 0)]
     public static void WriteFile(this HttpListenerResponse response, string path, byte[] data)
     {
         ArgumentNullException.ThrowIfNull(response);
+        ArgumentNullException.ThrowIfNull(path);
 
         response.ContentType = ContentTypeForPath(path);
         response.WriteBytes(data);
@@ -43,16 +45,22 @@ public static class HttpListenerExtensions
     internal static string ContentTypeForPath(string path) =>
         Path.GetExtension(path).ToUpperInvariant() switch
         {
-            ".HTML" => "text/html",
-            ".CSS" => "text/css",
-            ".JS" => "application/javascript",
-            ".JSON" => "application/json",
+            ".HTML" => "text/html; charset=utf-8",
+            ".CSS" => "text/css; charset=utf-8",
+            ".JS" or ".MJS" => "application/javascript; charset=utf-8",
+            ".CSV" => "text/csv; charset=utf-8",
+            ".TXT" => "text/plain; charset=utf-8",
+            // JSON is always UTF-8, and XML and SVG files declare their own encoding.
+            ".JSON" or ".MAP" => "application/json",
+            ".XML" => "application/xml",
             ".SVG" => "image/svg+xml",
             ".PNG" => "image/png",
             ".JPG" or ".JPEG" => "image/jpeg",
             ".GIF" => "image/gif",
+            ".WEBP" => "image/webp",
             ".ICO" => "image/x-icon",
-            ".TXT" => "text/plain",
+            ".WOFF" => "font/woff",
+            ".WOFF2" => "font/woff2",
             _ => "application/octet-stream",
         };
 }
