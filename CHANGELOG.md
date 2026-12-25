@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The update notes of mods that show their changelog can be translated. The mod itself or a separate translation mod can have a translated copy of the changelog in a language folder, named after the mod's UpdateDef, such as Languages/French/ChangeLogs/MyUpdateDef.md. Versions missing from it are shown untranslated.
 - Coroutines can wait for several others with ResumeWhenAll, which resumes once all of them have finished, and ResumeWhenAny, which resumes once the first of them has. The waiting coroutine fails if one that ResumeWhenAll waited for, or the first one to end with ResumeWhenAny, failed or was cancelled.
 - The dev mode debug action 'List coroutines' names all the coroutines that one waits for. Mods can get their names from CoroutineSnapshot.AwaitedDebugHandles.
+- OwnerCache keeps one cached value for each object, such as a pawn or a map, and updates it when it is out of date. The value goes away together with the object, so mods don't have to clean it up.
+- CachedValue can hold null as a result, such as when a search found nothing. Set allowNull in its constructor to allow it; by default, reading a null still throws an InvalidOperationException.
 
 ### Changed
 
@@ -25,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - HttpListenerExtensions.WriteFile throws an ArgumentNullException when the path is null.
 - Creating a ResumeWhenTrue without a predicate throws an ArgumentNullException right away.
 - Waiting for a null CoroutineHandle with ResumeWhenOtherCoroutineIsCompleted or ResumeWhenOtherCoroutineSucceeds throws an ArgumentNullException right away, so the error points to the code that passed it.
+- The compiler warns when the value from CachedValue.TryGetValue is used without a null check, if the type of the CachedValue is nullable, such as CachedValue<string?>.
 
 ### Fixed
 

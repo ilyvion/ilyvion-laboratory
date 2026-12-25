@@ -340,6 +340,71 @@ public sealed class CacheTests : IDisposable
     }
 
     [Fact]
+    public void NullFromAnUpdaterIsCachedWhenAllowed()
+    {
+        var runs = 0;
+        var cached = new CachedValue<string?>(
+            () =>
+            {
+                runs++;
+                return null;
+            },
+            updateInterval: 10,
+            allowNull: true
+        );
+
+        Assert.True(cached.TryGetValue(out var value));
+        Assert.Null(value);
+        _tick = 10;
+        Assert.True(cached.TryGetValue(out _));
+        Assert.Null(cached.Value);
+        Assert.Equal(1, runs);
+
+        _tick = 11;
+        Assert.Null(cached.Value);
+        Assert.Equal(2, runs);
+    }
+
+    [Fact]
+    public void StoredNullIsFreshOnlyWithinTheUpdateIntervalWhenAllowed()
+    {
+        var cached = new CachedValue<string?>(
+            null,
+            updated: true,
+            updateInterval: 10,
+            allowNull: true
+        );
+        Assert.True(cached.TryGetValue(out var initial));
+        Assert.Null(initial);
+
+        _tick = 11;
+        Assert.False(cached.TryGetValue(out _));
+        _ = Assert.Throws<InvalidOperationException>(() => cached.Value);
+
+        _ = cached.Update("value");
+        Assert.Equal("value", cached.Value);
+        _ = cached.Update(null);
+        Assert.True(cached.TryGetValue(out var updated));
+        Assert.Null(updated);
+    }
+
+    [Fact]
+    public void ReadingANullThrowsByDefault()
+    {
+        var withUpdater = new CachedValue<string?>(() => null, updateInterval: 10);
+        _ = Assert.Throws<InvalidOperationException>(() => withUpdater.TryGetValue(out _));
+        _ = Assert.Throws<InvalidOperationException>(() => withUpdater.Value);
+
+        var stored = new CachedValue<string?>(null, updated: true, updateInterval: 10);
+        _ = Assert.Throws<InvalidOperationException>(() => stored.TryGetValue(out _));
+        _ = Assert.Throws<InvalidOperationException>(() => stored.Value);
+
+        var keyed = new CachedValues<string, string?>(updateInterval: 10);
+        keyed.Add("key", () => null);
+        _ = Assert.Throws<InvalidOperationException>(() => keyed.TryGetValue("key", out _));
+    }
+
+    [Fact]
     public void ObsoleteInitialValueConstructorTreatsTheValueAsFresh()
     {
 #pragma warning disable CS0618 // Verifies the behavior existing callers get

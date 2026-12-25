@@ -116,9 +116,14 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
     [SinceVersion(0, 5, 0)]
     public bool TryGetValue(TKey key, [NotNullWhen(true)] out TValue? value)
     {
-        if (_cacheEntries.TryGetValue(key, out var cacheEntry))
+        if (
+            _cacheEntries.TryGetValue(key, out var cacheEntry)
+            && cacheEntry.TryGetValue(out var cached)
+        )
         {
-            return cacheEntry.TryGetValue(out value);
+            // The entries don't allow null, so reading one throws instead of returning null.
+            value = cached!;
+            return true;
         }
 
         value = default;
@@ -230,10 +235,16 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
 /// A value that stays fresh for a number of ticks after it was last updated. A value from another
 /// game is always stale, so an instance can be kept across games.
 /// </summary>
+/// <remarks>
+/// Reading a fresh value that is <see langword="null"/> throws an
+/// <see cref="InvalidOperationException"/>, unless the instance was created with
+/// <c>allowNull: true</c>. Use a nullable <typeparamref name="T"/> with that option.
+/// </remarks>
 [SinceVersion(0, 5, 0)]
 public class CachedValue<T>
 {
     private readonly int _updateInterval;
+    private readonly bool _allowNull;
     private readonly Func<T>? _updater;
     private T? _cached;
     private int? _lastUpdateTick;
@@ -262,8 +273,27 @@ public class CachedValue<T>
     /// <param name="updateInterval">How many ticks a value stays fresh.</param>
     [SinceVersion(0, 25, 0)]
     public CachedValue(T initial, bool updated, int updateInterval = CacheDefaults.UpdateInterval)
+        : this(initial, updated, updateInterval, allowNull: false) { }
+
+    /// <summary>
+    /// Creates a cached value holding <paramref name="initial"/>, which can allow
+    /// <see langword="null"/> as a value.
+    /// </summary>
+    /// <param name="initial">The value held until the first update.</param>
+    /// <param name="updated">
+    /// Whether <paramref name="initial"/> is fresh (a real value, valid for
+    /// <paramref name="updateInterval"/> ticks) or stale (a placeholder; the first
+    /// <see cref="TryGetValue"/> reports a miss so the caller computes and stores the real value).
+    /// </param>
+    /// <param name="updateInterval">How many ticks a value stays fresh.</param>
+    /// <param name="allowNull">
+    /// Whether <see langword="null"/> can be read as a fresh value. If not, reading it throws.
+    /// </param>
+    [SinceVersion(0, 35, 0)]
+    public CachedValue(T initial, bool updated, int updateInterval, bool allowNull)
     {
         _updateInterval = updateInterval;
+        _allowNull = allowNull;
         _cached = initial;
         _lastUpdateTick = updated ? CacheClock.TryGetCurrentTick() : null;
         _gameId = CacheClock.GetCurrentGameId();
@@ -271,22 +301,43 @@ public class CachedValue<T>
 
     [SinceVersion(0, 5, 0)]
     public CachedValue(Func<T>? updater, int updateInterval = CacheDefaults.UpdateInterval)
+        : this(updater, updateInterval, allowNull: false) { }
+
+    /// <summary>
+    /// Creates a stale cached value that <paramref name="updater"/> updates when it is read, which
+    /// can allow <see langword="null"/> as a value.
+    /// </summary>
+    /// <param name="updater">Produces the value whenever it is read while stale.</param>
+    /// <param name="updateInterval">How many ticks a value stays fresh.</param>
+    /// <param name="allowNull">
+    /// Whether <see langword="null"/> can be read as a fresh value. If not, reading it throws.
+    /// </param>
+    [SinceVersion(0, 35, 0)]
+    public CachedValue(Func<T>? updater, int updateInterval, bool allowNull)
     {
         _updateInterval = updateInterval;
+        _allowNull = allowNull;
         _updater = updater;
         _lastUpdateTick = null;
     }
 
     [SinceVersion(0, 5, 0)]
     public T Value =>
-        TryGetValue(out var value) && value != null
+        TryGetValue(out var value)
             ? value
             : throw new InvalidOperationException(
                 "get_Value() on a CachedValue that is out of date, and has no updater."
             );
 
+    /// <summary>
+    /// Gets the value if it is fresh, or an updated one if there is an updater.
+    /// </summary>
+    /// <param name="value">
+    /// The value. It can only be <see langword="null"/> on success if the instance allows null.
+    /// </param>
+    /// <returns>whether there is a fresh value</returns>
     [SinceVersion(0, 5, 0)]
-    public bool TryGetValue([NotNullWhen(true)] out T? value)
+    public bool TryGetValue([MaybeNullWhen(false)] out T value)
     {
         if (
             _lastUpdateTick.HasValue
@@ -294,14 +345,20 @@ public class CachedValue<T>
             && CacheClock.CurrentTick() - _lastUpdateTick.Value <= _updateInterval
         )
         {
-            value = _cached ?? throw new InvalidOperationException("_cached was null");
+            if (_cached == null && !_allowNull)
+            {
+                throw new InvalidOperationException("_cached was null");
+            }
+            value = _cached!;
             return true;
         }
 
         if (_updater != null)
         {
-            value = Update() ?? throw new InvalidOperationException("updater produced null value");
-            return true;
+            value = Update();
+            return value != null || _allowNull
+                ? true
+                : throw new InvalidOperationException("updater produced null value");
         }
 
         _cached = default;
