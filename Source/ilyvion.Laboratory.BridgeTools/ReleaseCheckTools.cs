@@ -43,6 +43,59 @@ public sealed class ReleaseCheckTools
         };
     }
 
+    /// <summary>Records an integration that was skipped because the other mod isn't active.</summary>
+    [Tool(
+        "laboratory/add_sample_inactive_integration",
+        Description = "Record a sample integration of Laboratory that was skipped because the other "
+            + "mod isn't active. It stays until the game is closed.",
+        ResultDescription = "Returns success."
+    )]
+    public static object AddSampleInactiveIntegration()
+    {
+        var assembly = typeof(RunningVersionChecks).Assembly;
+        DiagnosticsRegistry.Current.Record(
+            new IntegrationResult(
+                assembly,
+                new ModIntegration(
+                    "sample.inactive",
+                    "sample.inactive",
+                    ModIntegrationStatus.ModNotActive
+                ),
+                new PatchSet(assembly, "sample.inactive")
+            )
+        );
+
+        return new { success = true };
+    }
+
+    /// <summary>Gives an open window a new size.</summary>
+    [Tool(
+        "laboratory/resize_window",
+        Description = "Set the size of the topmost open window of a type, as resizing it by hand does.",
+        ResultDescription = "Returns success, or an error if no window of that type is open."
+    )]
+    public static async Task<object> ResizeWindow(
+        IRimBridgeContext ctx,
+        [ToolParameter(Description = "The window's type name, without namespace.")]
+            string windowType,
+        [ToolParameter(Description = "The new width in UI units.")] float width,
+        [ToolParameter(Description = "The new height in UI units.")] float height,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var window = Find.WindowStack.Windows.LastOrDefault(w => w.GetType().Name == windowType);
+        if (window == null)
+        {
+            return new { success = false, error = $"No open window of type {windowType}" };
+        }
+
+        window.windowRect.width = width;
+        window.windowRect.height = height;
+        await ctx.Game.FramesAsync(FramesPerAction, cancellationToken: cancellationToken);
+
+        return new { success = true, error = (string?)null };
+    }
+
     /// <summary>Runs the startup version check again, with sample requirements.</summary>
     [Tool(
         "laboratory/check_sample_versions",
@@ -152,12 +205,285 @@ public sealed class ReleaseCheckTools
         );
         _ = MultiTickCoroutineManager.StartCoroutine(WaitUntilTrue());
         MultiTickCoroutineManager.StartCoroutine(WaitForTicks(), debugHandle: "Paused").Pause();
+        _ = MultiTickCoroutineManager.StartCoroutine(
+            StartsAnother(),
+            debugHandle: "Starts another"
+        );
 
         return new
         {
             success = true,
             count = MultiTickCoroutineManager.GetCoroutineSnapshots().Count,
         };
+    }
+
+    /// <summary>Keeps the results of version checks with sample requirements.</summary>
+    [Tool(
+        "laboratory/add_sample_version_checks",
+        Description = "Add VersionCheckDefs that stay until the game exits: two that don't match "
+            + "an active mod, one that does, one for an installed mod that isn't active and one for "
+            + "a mod that isn't installed. Both missing mods become dependencies of the requiring "
+            + "mod. Then show the startup version warning.",
+        ResultDescription = "Returns success, the requiring mod and whether the dialog opened."
+    )]
+    public static async Task<object> AddSampleVersionChecks(
+        IRimBridgeContext ctx,
+        [ToolParameter(Description = "Package id of an installed mod that isn't active.")]
+            string inactiveModId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var content = LoadedModManager.RunningModsListForReading.First(mod =>
+            mod.PackageId == "ilyvion.debugassistance"
+        );
+        var metaData = content.ModMetaData;
+        metaData.Dependencies.Add(
+            new ModDependency { packageId = inactiveModId, displayName = "Sample inactive mod" }
+        );
+        metaData.Dependencies.Add(
+            new ModDependency
+            {
+                packageId = "sample.notinstalled",
+                displayName = "Sample Missing Mod",
+                steamWorkshopUrl =
+                    "https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077",
+                downloadUrl = "https://example.com/sample-missing-mod",
+            }
+        );
+
+        VersionCheckDef Def(string name, string modId)
+        {
+            return new()
+            {
+                defName = "BridgeTools_" + name,
+                modName = "Sample " + name,
+                modId = modId,
+                modContentPack = content,
+            };
+        }
+
+        VersionCheckDef AtLeast(string name, string modId, int major)
+        {
+            var def = Def(name, modId);
+            def.majorVersion = major;
+            def.minorVersion = 0;
+            return def;
+        }
+
+        var tooOld = AtLeast("TooOld", "brrainz.harmony", 99);
+        var tooNew = Def("TooNew", VersionCheck.OurModId);
+        tooNew.maxVersion = "0.1";
+        var fine = Def("Fine", "neronix17.toolbox");
+        fine.maxVersion = "999.0";
+        var inactive = AtLeast("Inactive", inactiveModId, 1);
+        var missing = AtLeast("Missing", "sample.notinstalled", 2);
+
+        foreach (var def in new[] { tooOld, tooNew, fine, inactive, missing })
+        {
+            DefDatabase<VersionCheckDef>.Add(def);
+        }
+        RunningVersionChecks.Forget();
+        RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary._checkedThisLaunch =
+            false;
+        RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary.Postfix();
+        await ctx.Game.FramesAsync(FramesPerAction, cancellationToken: cancellationToken);
+
+        return new
+        {
+            success = true,
+            requiringMod = content.Name,
+            dialogOpen = Find.WindowStack.Windows.Any(w =>
+                w.GetType().Name == "VersionMismatchDialog"
+            ),
+        };
+    }
+
+    /// <summary>Makes coroutines and cached values fail, and uses caches.</summary>
+    [Tool(
+        "laboratory/use_sample_failures_and_caches",
+        Description = "In the current game: fail a coroutine twice, fail the update of a cached "
+            + "value, fail and then recover another one, and use two other cached values. Cache "
+            + "uses are only counted while the mod health window is open, so open it first. "
+            + "Failing coroutines and updates only run while ticks pass or after a few frames.",
+        ResultDescription = "Returns success, and the recorded failure of the value whose update "
+            + "fails and of the one whose updater throws when called."
+    )]
+    public static async Task<object> UseSampleFailuresAndCaches(
+        IRimBridgeContext ctx,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (Current.Game == null)
+        {
+            return new { success = false, message = "No game is loaded." };
+        }
+
+        for (var i = 0; i < 2; i++)
+        {
+            _ = MultiTickCoroutineManager.StartCoroutine(Fails(), debugHandle: "Fails on purpose");
+        }
+
+        var failing = new MultiTickCachedValue<string>("old", FailingUpdate)
+        {
+            DebugName = "Sample failing value",
+            UpdateWhileGamePaused = true,
+        };
+        _ = failing.DoUpdateIfNeeded();
+        var throwing = new MultiTickCachedValue<string>("old", ThrowingUpdater)
+        {
+            DebugName = "Sample value whose updater throws when called",
+            UpdateWhileGamePaused = true,
+        };
+        _ = throwing.DoUpdateIfNeeded();
+
+        var attempts = 0;
+        IEnumerable<IResumeCondition> FailsOnce(AnyBoxed<string?> result)
+        {
+            if (attempts++ == 0)
+            {
+                throw new InvalidOperationException("Sample failure that goes away");
+            }
+            result.Value = "new";
+            yield break;
+        }
+        var recovering = new MultiTickCachedValue<string>("old", FailsOnce)
+        {
+            DebugName = "Sample recovering value",
+            UpdateWhileGamePaused = true,
+        };
+        _ = recovering.DoUpdateIfNeeded();
+
+        var often = new CachedValue<string>(() => "value", 1_000_000)
+        {
+            DebugName = "Sample cache used often",
+        };
+        for (var i = 0; i < 200; i++)
+        {
+            _ = often.Value;
+        }
+        var unnamed = new CachedValue<string>(() => "value", 1_000_000);
+        for (var i = 0; i < 20; i++)
+        {
+            unnamed.Invalidate();
+            _ = unnamed.Value;
+        }
+
+        await ctx.Game.FramesAsync(30, cancellationToken: cancellationToken);
+        _ = recovering.ForceUpdate();
+        await ctx.Game.FramesAsync(30, cancellationToken: cancellationToken);
+
+        return new
+        {
+            success = true,
+            failingValueFailure = failing.LastFailure?.Message,
+            throwingUpdaterFailure = throwing.LastFailure?.Message,
+        };
+    }
+
+    /// <summary>Shows sample injected fields, since no running mod has any.</summary>
+    [Tool(
+        "laboratory/set_sample_injected_fields",
+        Description = "Show two made-up injected fields of Laboratory's mod in the health window "
+            + "until the game exits, and optionally one that could not be bound.",
+        ResultDescription = "Returns success and whether this RimWorld version knows the binding."
+    )]
+    public static object SetSampleInjectedFields(
+        [ToolParameter(Description = "Record a field that could not be bound.")] bool broken = false
+    )
+    {
+        var assembly = typeof(RunningInjectedFields).Assembly;
+        var bindingIsKnown = RunningInjectedFields.Current.BindingIsKnown;
+        RunningInjectedFields.Current = new(
+            [
+                new InjectedField(assembly, "Sample.Accessors.ThingLastUsedTick"),
+                new InjectedField(assembly, "Sample.Accessors.PawnExtraData"),
+            ],
+            bindingIsKnown
+        );
+        if (broken)
+        {
+            DiagnosticsRegistry.Current.Record(
+                new InjectedFieldNotBoundEvent(
+                    "Sample.Accessors.MissingField: no field was injected into Verse.Thing.",
+                    null,
+                    assembly
+                )
+            );
+        }
+        return new { success = true, bindingIsKnown };
+    }
+
+    /// <summary>Registers replacements that a save with edited class names is loaded with.</summary>
+    [Tool(
+        "laboratory/register_sample_replacements",
+        Description = "Register replacements until the game exits: class renamedClass in a save is "
+            + "loaded as targetType, droppedClass isn't loaded, and a function throws for "
+            + "failingClass.",
+        ResultDescription = "Returns success."
+    )]
+    public static object RegisterSampleReplacements(
+        [ToolParameter(Description = "The class name in the save.")] string renamedClass,
+        [ToolParameter(Description = "The full name of the class to load it as.")]
+            string targetType,
+        [ToolParameter(Description = "A class name whose objects are dropped.")]
+            string droppedClass,
+        [ToolParameter(Description = "A class name the function throws for.")] string failingClass
+    )
+    {
+        var type = GenTypes.GetTypeInAnyAssembly(targetType);
+        if (type == null)
+        {
+            return new { success = false, message = $"No type {targetType}." };
+        }
+        CustomBackCompatibility.RegisterProvidedClassNameReplacement(renamedClass, type);
+        CustomBackCompatibility.RegisterProvidedClassNameDummy(droppedClass);
+        CustomBackCompatibility.RegisterCustomReplacement(
+            (_, className, _) =>
+                className == failingClass
+                    ? throw new InvalidOperationException("Sample replacement failure")
+                    : null
+        );
+        return new { success = true };
+    }
+
+    /// <summary>Reads back the health report that the copy button put on the clipboard.</summary>
+    [Tool(
+        "laboratory/read_copied_report",
+        Description = "Return the clipboard's text if it is a mod health report. Any other "
+            + "clipboard contents are not returned.",
+        ResultDescription = "Returns success and the report."
+    )]
+    public static object ReadCopiedReport()
+    {
+        var text = GUIUtility.systemCopyBuffer;
+        return text?.StartsWith("## Mod health report", StringComparison.Ordinal) == true
+            ? new { success = true, report = text }
+            : new { success = false, report = "The clipboard doesn't hold a health report." };
+    }
+
+    private static IEnumerable<IResumeCondition> Fails()
+    {
+        yield return new ResumeAfterTicks(1);
+        throw new InvalidOperationException("Sample coroutine failure");
+    }
+
+    // Not an iterator, so it throws when it is called rather than when the coroutine runs.
+    private static IEnumerable<IResumeCondition> ThrowingUpdater(AnyBoxed<string?> result) =>
+        throw new InvalidOperationException("Sample updater failure");
+
+    private static IEnumerable<IResumeCondition> FailingUpdate(AnyBoxed<string?> result)
+    {
+        yield return new ResumeAfterTicks(1);
+        throw new InvalidOperationException("Sample update failure");
+    }
+
+    private static IEnumerable<IResumeCondition> StartsAnother()
+    {
+        var child = MultiTickCoroutineManager.StartCoroutine(
+            WaitForTicks(),
+            debugHandle: "Started by another"
+        );
+        yield return new ResumeWhenOtherCoroutineIsCompleted(child);
     }
 
     /// <summary>Queues an action for the main thread from another thread.</summary>

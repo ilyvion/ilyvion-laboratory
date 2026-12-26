@@ -32,6 +32,10 @@
         <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary" />
         <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary._checkedThisLaunch" />
         <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary.Postfix" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RunningVersionChecks" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RunningVersionChecks.Forget" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RunningInjectedFields" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RunningInjectedFields.Current" />
         <ProjectReference
             Include="..\ilyvion.LaboratoryMod\ilyvion.LaboratoryMod.csproj"
             Condition="'$(RimWorldVersion)' == '1.6' Or '$(RimWorldVersion)' == '1.7'"
