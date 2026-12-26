@@ -308,14 +308,24 @@ public static class ScribeMissingUtility
     {
         ArgumentNullException.ThrowIfNull(node);
 
-        return DefDatabase<T>.GetNamedSilentFail(
-                BackCompatibility.BackCompatibleDefName(
-                    typeof(T),
-                    node.InnerText,
-                    forDefInjections: false,
-                    node
-                )
-            ) == null;
+        // The def isn't loaded here, so a rename of it must not be counted.
+        var wasOnlyLookingUp = BackCompatConversions.IsOnlyLookingUp;
+        BackCompatConversions.IsOnlyLookingUp = true;
+        try
+        {
+            return DefDatabase<T>.GetNamedSilentFail(
+                    BackCompatibility.BackCompatibleDefName(
+                        typeof(T),
+                        node.InnerText,
+                        forDefInjections: false,
+                        node
+                    )
+                ) == null;
+        }
+        finally
+        {
+            BackCompatConversions.IsOnlyLookingUp = wasOnlyLookingUp;
+        }
     }
 
     /// <summary>

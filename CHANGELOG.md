@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can save data to a string and load it again with ScribeFileUtility.SaveToString and LoadFromString, such as to let players copy something to the clipboard and share it. HasRootNode checks whether a text is the expected kind of data before loading it.
 - In the mod health window, select a mod to see how many other mods patch each method that it patches. Click the line to list them, with the kinds of patches they use. The copied health report lists them too. This doesn't change a mod's status, since mods that patch the same method usually work together.
 - The mod health window and the copied health report mark patched methods that are obsolete, since the game may no longer use them, which leaves the patch without an effect.
+- Mods can list defs and classes that they have renamed in a MigrationDef, so that saves with the old names still load, without any code. This also works for saves whose list of mods hasn't changed since they were made. A renamed def can be set to be left out without an error when its replacement doesn't exist, and a class rename can be limited to objects that are loaded as a certain type. When several defs rename the same thing, the one with the highest priority is used.
+- The mod health window and the copied health report also list the references to renamed defs that mods converted with a MigrationDef when the current save was loaded.
 
 ## [0.36.0] - 2026-12-26
 

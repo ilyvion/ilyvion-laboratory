@@ -40,6 +40,12 @@ internal static class Verse_BackCompatibility_GetBackCompatibleType
             BackCompatConversions.Current.Record(providedClassName, replacement);
             return false;
         }
+        if (MigrationTable.Current.FindClass(baseType, providedClassName) is { } migration)
+        {
+            __result = migration.NewType;
+            BackCompatConversions.Current.Record(providedClassName, migration);
+            return false;
+        }
         foreach (var customReplacement in CustomBackCompatibility.CustomReplacements)
         {
             if (

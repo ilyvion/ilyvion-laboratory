@@ -36,12 +36,18 @@ internal static class RunningModHealth
     /// </summary>
     internal static List<ModHealth<ModContentPack>> GetAll() =>
         ModHealth.ForMods(
-            // A mod without code can have version checks too.
-            LaboratoryMods.Concat(
-                RunningVersionChecks
-                    .All.Select(check => check.RequiringMod)
-                    .OfType<ModContentPack>()
-            ),
+            // A mod without code can have version checks and migrations too.
+            LaboratoryMods
+                .Concat(
+                    RunningVersionChecks
+                        .All.Select(check => check.RequiringMod)
+                        .OfType<ModContentPack>()
+                )
+                .Concat(
+                    DefDatabase<MigrationDef>
+                        .AllDefs.Select(def => def.modContentPack)
+                        .OfType<ModContentPack>()
+                ),
             FakePatchProblems.Shown ?? DiagnosticsRegistry.Current.GetEvents(),
             ModOf,
             mod => mod.Name,
@@ -58,4 +64,9 @@ internal static class RunningModHealth
         LoadedModManager.RunningMods.FirstOrDefault(mod =>
             mod.assemblies.loadedAssemblies.Contains(assembly)
         );
+
+    internal static ModContentPack? ModOf(string? packageId) =>
+        packageId == null
+            ? null
+            : LoadedModManager.RunningMods.FirstOrDefault(mod => mod.PackageId == packageId);
 }

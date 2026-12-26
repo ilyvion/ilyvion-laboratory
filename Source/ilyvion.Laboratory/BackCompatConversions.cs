@@ -4,22 +4,44 @@
 namespace ilyvion.Laboratory;
 
 /// <summary>
-/// The type that a mod has registered in <see cref="CustomBackCompatibility"/> in place of another.
+/// The type that a mod has registered in <see cref="CustomBackCompatibility"/> or listed in a
+/// <see cref="MigrationDef"/> in place of another.
 /// </summary>
-/// <param name="newType">The type to create.</param>
-/// <param name="registeredBy">The assembly that registered it.</param>
-internal sealed class TypeReplacement(Type newType, Assembly registeredBy)
+internal sealed class TypeReplacement
 {
-    internal Type NewType { get; } = newType;
+    /// <param name="newType">The type to create.</param>
+    /// <param name="registeredBy">The assembly that registered it.</param>
+    internal TypeReplacement(Type newType, Assembly registeredBy)
+    {
+        NewType = newType;
+        Sources =
+            newType.Assembly == typeof(TypeReplacement).Assembly
+                ? [registeredBy]
+                : [registeredBy, newType.Assembly];
+    }
+
+    /// <param name="newType">The type to create.</param>
+    /// <param name="modPackageId">The mod whose def has it, if known.</param>
+    internal TypeReplacement(Type newType, string? modPackageId)
+    {
+        NewType = newType;
+        ModPackageId = modPackageId;
+        Sources = [newType.Assembly];
+    }
+
+    internal Type NewType { get; }
+
+    /// <summary>
+    /// The mod whose def has the replacement, or <see langword="null"/> if it is registered from
+    /// code.
+    /// </summary>
+    internal string? ModPackageId { get; }
 
     /// <summary>
     /// The assemblies whose mod the replacement may belong to, the likeliest first. The library's own
     /// type for dummies doesn't tell anything about the mod.
     /// </summary>
-    internal IReadOnlyList<Assembly> Sources { get; } =
-        newType.Assembly == typeof(TypeReplacement).Assembly
-            ? [registeredBy]
-            : [registeredBy, newType.Assembly];
+    internal IReadOnlyList<Assembly> Sources { get; }
 }
 
 /// <summary>
@@ -31,15 +53,36 @@ internal sealed class TypeReplacement(Type newType, Assembly registeredBy)
 /// The assemblies whose mod the replacement may belong to, the likeliest first.
 /// </param>
 /// <param name="Count">How many objects there were.</param>
+/// <param name="ModPackageId">The mod that the replacement belongs to, if a def has it.</param>
 internal sealed record BackCompatConversion(
     string ClassName,
     Type NewType,
     IReadOnlyList<Assembly> Sources,
+    int Count,
+    string? ModPackageId = null
+);
+
+/// <summary>
+/// References in a save to a def that a mod's <see cref="MigrationDef"/> has renamed.
+/// </summary>
+/// <param name="DefType">The type that the def was loaded as.</param>
+/// <param name="OldName">The def name in the save.</param>
+/// <param name="NewName">
+/// The name of the def that was loaded, or <see langword="null"/> if none was.
+/// </param>
+/// <param name="ModPackageId">The mod with the rename, if known.</param>
+/// <param name="Count">How many references there were.</param>
+internal sealed record DefConversion(
+    Type DefType,
+    string OldName,
+    string? NewName,
+    string? ModPackageId,
     int Count
 );
 
 /// <summary>
-/// Counts what the replacements in <see cref="CustomBackCompatibility"/> do while a save is loaded.
+/// Counts what the replacements in <see cref="CustomBackCompatibility"/> and the
+/// <see cref="MigrationDef"/>s do while a save is loaded.
 /// </summary>
 internal sealed class BackCompatConversions
 {
@@ -53,7 +96,8 @@ internal sealed class BackCompatConversions
     internal static BackCompatConversions Current { get; set; } = new();
 
     /// <summary>
-    /// Whether this thread is only looking up what a class would be loaded as, which isn't counted.
+    /// Whether this thread is only looking up what a class or def would be loaded as, which isn't
+    /// counted.
     /// </summary>
     [field: ThreadStatic]
     internal static bool IsOnlyLookingUp { get; set; }
@@ -65,6 +109,10 @@ internal sealed class BackCompatConversions
         (string ClassName, Type NewType, object Replacement),
         Conversion
     > _conversions = [];
+    private readonly Dictionary<
+        (Type DefType, string OldName, string? NewName, string? ModPackageId),
+        int
+    > _defConversions = [];
     private bool _isLoading;
 
     /// <summary>Starts over, for a save that is about to be loaded.</summary>
@@ -73,6 +121,7 @@ internal sealed class BackCompatConversions
         lock (_gate)
         {
             _conversions.Clear();
+            _defConversions.Clear();
             _isLoading = true;
         }
     }
@@ -94,6 +143,7 @@ internal sealed class BackCompatConversions
         lock (_gate)
         {
             _conversions.Clear();
+            _defConversions.Clear();
         }
     }
 
@@ -106,6 +156,31 @@ internal sealed class BackCompatConversions
     /// </summary>
     internal void Record(string className, Type newType, GetBackCompatibleType replacement) =>
         Record(className, newType, (object)replacement);
+
+    /// <summary>Counts a reference to a def that is renamed or removed.</summary>
+    internal void Record(Type defType, string oldName, DefMigration migration)
+    {
+        if (IsOnlyLookingUp)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            if (!_isLoading)
+            {
+                return;
+            }
+            var key = (
+                defType,
+                oldName,
+                migration.IsRemoved ? null : migration.NewName,
+                migration.ModPackageId
+            );
+            _ = _defConversions.TryGetValue(key, out var count);
+            _defConversions[key] = count + 1;
+        }
+    }
 
     // Runs for every converted object in a save, so it only does more than count for the first one.
     private void Record(string className, Type newType, object replacement)
@@ -145,7 +220,26 @@ internal sealed class BackCompatConversions
                     entry.Key.ClassName,
                     entry.Key.NewType,
                     entry.Value.Sources,
-                    entry.Value.Count
+                    entry.Value.Count,
+                    (entry.Key.Replacement as TypeReplacement)?.ModPackageId
+                )),
+            ];
+        }
+    }
+
+    /// <summary>A copy of the conversions of defs so far.</summary>
+    internal List<DefConversion> GetAllDefs()
+    {
+        lock (_gate)
+        {
+            return
+            [
+                .. _defConversions.Select(entry => new DefConversion(
+                    entry.Key.DefType,
+                    entry.Key.OldName,
+                    entry.Key.NewName,
+                    entry.Key.ModPackageId,
+                    entry.Value
                 )),
             ];
         }

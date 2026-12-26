@@ -123,6 +123,14 @@
     <ilyvion.Laboratory.Health.BackCompat.Replaced>{0} was loaded as {1}. Objects: {2}.</ilyvion.Laboratory.Health.BackCompat.Replaced>
     <!-- params: {0}: className, {1}: count -->
     <ilyvion.Laboratory.Health.BackCompat.Dropped>{0} is no longer needed, so its data wasn't loaded. Objects: {1}.</ilyvion.Laboratory.Health.BackCompat.Dropped>
+    <!-- A def is an entry in the game's data, such as a kind of item. These are about places in a save that mention a def whose name has changed. {0}: how many places for all defs together -->
+    <!-- params: {0}: count -->
+    <ilyvion.Laboratory.Health.BackCompat.DefTotal>References to renamed defs converted by this mod when the current save was loaded: {0}. This is normal for saves from older versions.</ilyvion.Laboratory.Health.BackCompat.DefTotal>
+    <!-- {0}: the name of the def in the save, {1}: the kind of def, such as 'ThingDef', {2}: the name of the def that is used for it now, {3}: how many references -->
+    <!-- params: {0}: defName, {1}: defType, {2}: newDefName, {3}: count -->
+    <ilyvion.Laboratory.Health.BackCompat.DefReplaced>{0} ({1}) was loaded as {2}. References: {3}.</ilyvion.Laboratory.Health.BackCompat.DefReplaced>
+    <!-- params: {0}: defName, {1}: defType, {2}: count -->
+    <ilyvion.Laboratory.Health.BackCompat.DefDropped>{0} ({1}) no longer exists, so references to it weren't loaded. References: {2}.</ilyvion.Laboratory.Health.BackCompat.DefDropped>
 
     <!-- Only shown in development mode. Switches for extra messages in the game's log, by category. The names of the categories are always in English -->
     <ilyvion.Laboratory.Health.Tab.DebugLog>Debug log</ilyvion.Laboratory.Health.Tab.DebugLog>

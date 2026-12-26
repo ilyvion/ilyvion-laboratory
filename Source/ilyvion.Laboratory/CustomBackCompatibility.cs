@@ -32,6 +32,9 @@ public delegate Type? GetBackCompatibleType(Type baseType, string providedClassN
 /// <see cref="RegisterProvidedClassNameDummy"/>
 /// </description></item>
 /// <item><description>
+/// <see cref="MigrationDef.classRenames"/> of <see cref="MigrationDef"/>s, which need no code
+/// </description></item>
+/// <item><description>
 /// <see cref="RegisterCustomReplacement"/>, in the order they were registered
 /// </description></item>
 /// </list>
