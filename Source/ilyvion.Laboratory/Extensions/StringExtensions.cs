@@ -1,7 +1,6 @@
 ﻿// Parts of the code:
 // Copyright Karel Kroeze, 2020-2020
 
-using ilyvion.Laboratory.Collections;
 using ilyvion.Laboratory.UI;
 
 namespace ilyvion.Laboratory.Extensions;
@@ -9,20 +8,6 @@ namespace ilyvion.Laboratory.Extensions;
 [SinceVersion(0, 3, 0)]
 public static class StringExtensions
 {
-    private static readonly LruCache<
-        (
-            string text,
-            float width,
-            GameFont font,
-            string? customFontKey,
-            int fontSize,
-            FontStyle fontStyle
-        ),
-        (bool fits, Vector2 textSize)
-    > _fitsCache = new(100);
-
-    internal static void ClearFitsCache() => _fitsCache.Clear();
-
     [SinceVersion(0, 3, 0)]
     public static string Bold(this TaggedString text) => text.Resolve().Bold();
 
@@ -32,25 +17,11 @@ public static class StringExtensions
     [SinceVersion(0, 3, 0)]
     public static bool Fits(this string text, float width, out Vector2 textSize)
     {
-        var customFontKey = CustomFontManager.featureEnabled
-            ? CustomFontManager.Instance.CurrentFontKey
-            : null;
-        var style = Text.CurFontStyle;
-        var key = (text, width, Text.Font, customFontKey, style.fontSize, style.fontStyle);
-        if (_fitsCache.TryGetValue(key, out var value))
-        {
-            textSize = value.textSize;
-            return value.fits;
-        }
-
         using (GUIScope.WordWrap(false))
         {
-            textSize = Text.CalcSize(text);
-            value = (textSize.x < width, textSize);
+            textSize = TextCache.Size(text);
         }
-
-        _fitsCache.Set(key, value);
-        return value.fits;
+        return textSize.x < width;
     }
 
     [SinceVersion(0, 3, 0)]

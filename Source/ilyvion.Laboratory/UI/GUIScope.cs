@@ -213,6 +213,54 @@ public static class GUIScope
         }
     }
 
+    [SinceVersion(0, 37, 0)]
+    public record struct EnabledScope : IDisposable
+    {
+        private readonly bool _original;
+
+        internal EnabledScope(bool enabled)
+        {
+            _original = GUI.enabled;
+            GUI.enabled = enabled;
+        }
+
+        private bool _active = true;
+
+        [SinceVersion(0, 37, 0)]
+        public void Dispose()
+        {
+            if (_active)
+            {
+                GUI.enabled = _original;
+                _active = false;
+            }
+        }
+    }
+
+    [SinceVersion(0, 37, 0)]
+    public record struct MatrixScope : IDisposable
+    {
+        private readonly Matrix4x4 _original;
+
+        internal MatrixScope(Matrix4x4 matrix)
+        {
+            _original = GUI.matrix;
+            GUI.matrix = matrix;
+        }
+
+        private bool _active = true;
+
+        [SinceVersion(0, 37, 0)]
+        public void Dispose()
+        {
+            if (_active)
+            {
+                GUI.matrix = _original;
+                _active = false;
+            }
+        }
+    }
+
     [SinceVersion(0, 35, 0)]
     public record struct MultiScope : IDisposable
     {
@@ -379,6 +427,20 @@ public static class GUIScope
             + "Will be removed in 0.40.0."
     )]
     public static IDisposable CustomFont(string key) => new CustomFontScope(key);
+
+    /// <summary>
+    /// Sets <see cref="GUI.enabled"/>, and restores it when disposed. Inside a scope that disables
+    /// controls, <c>Enabled(true)</c> enables them again.
+    /// </summary>
+    [SinceVersion(0, 37, 0)]
+    public static EnabledScope Enabled(bool enabled) => new(enabled);
+
+    /// <summary>
+    /// Replaces <see cref="GUI.matrix"/>, and restores it when disposed. The game's UI scale is part
+    /// of that matrix, so multiply with the current one to keep it.
+    /// </summary>
+    [SinceVersion(0, 37, 0)]
+    public static MatrixScope Matrix(Matrix4x4 matrix) => new(matrix);
 
     [SinceVersion(0, 35, 0)]
     [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]

@@ -25,6 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mod health window and the copied health report mark patched methods that are obsolete, since the game may no longer use them, which leaves the patch without an effect.
 - Mods can list defs and classes that they have renamed in a MigrationDef, so that saves with the old names still load, without any code. This also works for saves whose list of mods hasn't changed since they were made. A renamed def can be set to be left out without an error when its replacement doesn't exist, and a class rename can be limited to objects that are loaded as a certain type. When several defs rename the same thing, the one with the highest priority is used.
 - The mod health window and the copied health report also list the references to renamed defs that mods converted with a MigrationDef when the current save was loaded.
+- Mods can measure text with TextCache.Size and TextCache.Height, which remember the results, so that text that is drawn all the time doesn't have to be measured each time.
+- GUIScope has Enabled and Matrix, with which mods can turn off controls or change the GUI matrix for a part of their interface, and have the previous state restored afterwards, also after an error.
+
+### Fixed
+
+- StringExtensions.Fits returns the right size after the player changes the UI scale.
 
 ## [0.36.0] - 2026-12-26
 

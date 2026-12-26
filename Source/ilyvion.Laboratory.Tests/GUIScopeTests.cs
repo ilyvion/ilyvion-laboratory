@@ -207,6 +207,59 @@ internal sealed class GUIScopeTests
         }
     }
 
+    [Test]
+    public static IEnumerator EnabledSetsAndRestoresWhetherControlsAreEnabled() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var original = GUI.enabled;
+            try
+            {
+                GUI.enabled = true;
+                using (GUIScope.Enabled(false))
+                {
+                    Expect.IsFalse(GUI.enabled);
+                    using (GUIScope.Enabled(true))
+                    {
+                        Expect.IsTrue(GUI.enabled);
+                    }
+                    Expect.IsFalse(GUI.enabled);
+                }
+                Expect.IsTrue(GUI.enabled);
+            }
+            finally
+            {
+                GUI.enabled = original;
+            }
+        });
+
+    [Test]
+    public static IEnumerator EnabledIsRestoredAfterAnException() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var original = GUI.enabled;
+            _ = Expect.Throws<InvalidOperationException>(() =>
+            {
+                using var _ = GUIScope.Enabled(!original);
+                throw new InvalidOperationException();
+            });
+            Expect.AreEqual(original, GUI.enabled);
+        });
+
+    [Test]
+    public static IEnumerator MatrixSetsAndRestoresTheMatrix() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var original = GUI.matrix;
+            var changed = original * Matrix4x4.Scale(new Vector3(2f, 2f, 1f));
+
+            using (GUIScope.Matrix(changed))
+            {
+                Expect.AreEqual(changed, GUI.matrix);
+            }
+
+            Expect.AreEqual(original, GUI.matrix);
+        });
+
     // Regression guard for commit 551ad5e: ScrollViewScope.Dispose() used to call
     // Widgets.EndScrollView() unconditionally, so disposing the same scope more than once
     // ended the scroll view group multiple times. TryMarkDisposed is the extracted guard that

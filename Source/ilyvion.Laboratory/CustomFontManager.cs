@@ -1,4 +1,3 @@
-using ilyvion.Laboratory.Extensions;
 using ilyvion.Laboratory.UI;
 
 namespace ilyvion.Laboratory;
@@ -375,7 +374,7 @@ public class CustomFontManager
         _ = customTextFieldStyles.Remove(key);
         _ = customTextAreaStyles.Remove(key);
         _ = customTextAreaReadOnlyStyles.Remove(key);
-        StringExtensions.ClearFitsCache();
+        TextCache.Clear();
 
         if (key == CurrentFontKey)
         {
