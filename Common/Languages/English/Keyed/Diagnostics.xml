@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<LanguageData>
+    <ilyvion.Laboratory.Diagnostics.Settings.Title>Problems with mods' patches</ilyvion.Laboratory.Diagnostics.Settings.Title>
+    <ilyvion.Laboratory.Diagnostics.Settings.None>No problems found. This only covers mods that check their patches with ilyvion's Laboratory.</ilyvion.Laboratory.Diagnostics.Settings.None>
+    <ilyvion.Laboratory.Diagnostics.Settings.Copy>Copy patch problems</ilyvion.Laboratory.Diagnostics.Settings.Copy>
+    <ilyvion.Laboratory.Diagnostics.Settings.Copy.Tip>Copy the problems listed below as text, so you can send them to the mods' authors.\n\nThe copied text is always in English.</ilyvion.Laboratory.Diagnostics.Settings.Copy.Tip>
+    <ilyvion.Laboratory.Diagnostics.Settings.Copy.Done>Copied the patch problems.</ilyvion.Laboratory.Diagnostics.Settings.Copy.Done>
+    <ilyvion.Laboratory.Diagnostics.UnknownMod>Unknown mod</ilyvion.Laboratory.Diagnostics.UnknownMod>
+    <!-- {0}: what the mod tried to do, in English, such as 'patch Dialog_Trade.DoWindowContents', {1}: what wasn't as expected, in English -->
+    <!-- params: {0}: target, {1}: detail -->
+    <ilyvion.Laboratory.Diagnostics.TranspilerFallback>Could not {0}, because the game's code isn't what the mod expects. The code runs without the mod's change.\nDetails: {1}</ilyvion.Laboratory.Diagnostics.TranspilerFallback>
+    <!-- {0}: what the mod tried to do, in English, such as 'reverse patch ScribeSaver.InitSaving', {1}: what wasn't as expected, in English, {2}: the name of what can't be used -->
+    <!-- params: {0}: target, {1}: detail, {2}: feature -->
+    <ilyvion.Laboratory.Diagnostics.FeatureUnavailable>Could not {0}, because the game's code isn't what the mod expects. {2} is unavailable, and mods that use it will get errors.\nDetails: {1}</ilyvion.Laboratory.Diagnostics.FeatureUnavailable>
+    <!-- {0}: what the mod tried to do, in English, such as 'patch Mineable.TrySpawnYield' -->
+    <!-- params: {0}: target -->
+    <ilyvion.Laboratory.Diagnostics.SkippedPatch.NoMethod>Could not {0}, because the method to patch wasn't found. The patch was skipped.</ilyvion.Laboratory.Diagnostics.SkippedPatch.NoMethod>
+    <!-- {0}: what the mod tried to do, in English, such as 'patch Mineable.TrySpawnYield', {1}: how many methods were found, {2}: the names of the methods -->
+    <!-- params: {0}: target, {1}: count, {2}: methods -->
+    <ilyvion.Laboratory.Diagnostics.SkippedPatch.SeveralMethods>Could not {0}, because {1} methods were found where the mod expects one. The patch was skipped.\nFound: {2}</ilyvion.Laboratory.Diagnostics.SkippedPatch.SeveralMethods>
+</LanguageData>

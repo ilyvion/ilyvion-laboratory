@@ -49,6 +49,20 @@ internal static class DebugActions
 
     [IlyvionDebugAction(
         IlyvionDebugActionAttribute.IlyvionLaboratoryCategory,
+        "Fake patch problems...",
+        allowedGameStates = AllowedGameStates.Entry
+    )]
+    private static void FakeProblems() => FakePatchProblems.OpenMenu();
+
+    [IlyvionDebugAction(
+        IlyvionDebugActionAttribute.IlyvionLaboratoryCategory,
+        "Fake patch problems...",
+        allowedGameStates = AllowedGameStates.Playing
+    )]
+    private static void FakeProblemsPlaying() => FakeProblems();
+
+    [IlyvionDebugAction(
+        IlyvionDebugActionAttribute.IlyvionLaboratoryCategory,
         "List coroutines",
         allowedGameStates = AllowedGameStates.Playing
     )]

@@ -253,6 +253,16 @@ internal sealed class IlyvionsLaboratorySettingsTests
         }
     }
 
+    private static readonly List<string> _labels = [];
+
+    private static void RecordLabel(string label)
+    {
+        if (_drawingSettings && Event.current.type == EventType.Repaint)
+        {
+            _labels.Add(label);
+        }
+    }
+
     private static bool _drawingSettings;
 
     /// <summary>
@@ -287,6 +297,12 @@ internal sealed class IlyvionsLaboratorySettingsTests
             v => UpdateNotifications.HiddenForNow = v,
             true
         );
+        restorer.Set(
+            () => DiagnosticsRegistry.Current,
+            v => DiagnosticsRegistry.Current = v,
+            new DiagnosticsRegistry()
+        );
+        restorer.Set(() => FakePatchProblems.Shown, v => FakePatchProblems.Shown = v, null);
         restorer.OnDispose(UpdateNotifications.InvalidateAllUpdatesCache);
         return restorer;
     }
@@ -301,6 +317,7 @@ internal sealed class IlyvionsLaboratorySettingsTests
         _buttonLabels.Clear();
         _inactiveButtonLabels.Clear();
         _tooltips.Clear();
+        _labels.Clear();
         _buttonToClick = buttonKey == null ? null : (string)FullKey(buttonKey).Translate();
         var repaints = 0;
         var window = new SettingsWindow(rect =>
@@ -349,6 +366,19 @@ internal sealed class IlyvionsLaboratorySettingsTests
                 prefix: new HarmonyMethod(
                     typeof(IlyvionsLaboratorySettingsTests),
                     nameof(RecordTooltip)
+                )
+            )
+        )
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(
+                    typeof(Widgets),
+                    nameof(Widgets.Label),
+                    [typeof(Rect), typeof(string)]
+                ),
+                prefix: new HarmonyMethod(
+                    typeof(IlyvionsLaboratorySettingsTests),
+                    nameof(RecordLabel)
                 )
             )
         )
@@ -526,6 +556,168 @@ internal sealed class IlyvionsLaboratorySettingsTests
         {
             _ = Find.WindowStack.TryRemove(typeof(TurnedOffWarningsWindow), doCloseSound: false);
         }
+    }
+
+    private const string DiagnosticsKeys = "ilyvion.Laboratory.Diagnostics.";
+    private const string CopyProblemsKey = DiagnosticsKeys + "Settings.Copy";
+    private const string UnknownModKey = DiagnosticsKeys + "UnknownMod";
+
+    // Leaves the registry with a fallback and a skipped patch of the Laboratory, whose assemblies
+    // include this one, and a skipped patch of an unknown mod.
+    private static void RecordProblems()
+    {
+        _ = HarmonyTargetUtility.ExpectSingle([], "patch Unknown.Target", Log.Error);
+        _ = TranspilerUtility.PatchOrOriginal(
+            [],
+            "patch Known.Fallback",
+            Log.Error,
+            _ => throw new TranspilerMismatchException("something not found.")
+        );
+        _ = HarmonyTargetUtility.ExpectSingle(
+            [],
+            "patch Known.Skipped",
+            IlyvionsLaboratoryMod._mod.LogError
+        );
+    }
+
+    [Test]
+    public static IEnumerator SettingsSayWhenThereAreNoPatchProblems()
+    {
+        using var restorer = PinState();
+
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
+
+        Expect.IsTrue(_labels.Contains((DiagnosticsKeys + "Settings.None").Translate()));
+        Expect.IsFalse(_buttonLabels.Contains(CopyProblemsKey.Translate()), "Copy button drawn");
+    }
+
+    [Test]
+    [ErrorsAllowed("Could not patch Unknown.Target", "Could not patch Known.")]
+    public static IEnumerator SettingsListPatchProblemsByMod()
+    {
+        using var restorer = PinState();
+        RecordProblems();
+
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
+
+        string[] expected =
+        [
+            IlyvionsLaboratoryMod._mod.Content.Name,
+            (DiagnosticsKeys + "TranspilerFallback").Translate(
+                "patch Known.Fallback",
+                "something not found."
+            ),
+            (DiagnosticsKeys + "SkippedPatch.NoMethod").Translate("patch Known.Skipped"),
+            UnknownModKey.Translate(),
+            (DiagnosticsKeys + "SkippedPatch.NoMethod").Translate("patch Unknown.Target"),
+        ];
+        var start = _labels.IndexOf(expected[0]);
+        Expect.IsTrue(start >= 0, "The mod's name is shown");
+        Expect.AreEqual(
+            string.Join("\n", expected),
+            string.Join("\n", _labels.Skip(start).Take(expected.Length))
+        );
+        Expect.IsFalse(
+            _labels.Contains((DiagnosticsKeys + "Settings.None").Translate()),
+            "Says there are no problems"
+        );
+        Expect.IsTrue(_tooltips.Contains((CopyProblemsKey + ".Tip").Translate()), "Tooltip shown");
+    }
+
+    [Test]
+    [ErrorsAllowed("Could not patch Unknown.Target", "Could not patch Known.")]
+    public static IEnumerator PatchProblemsCanBeCopied()
+    {
+        using var restorer = PinState();
+        string? copied = null;
+        restorer.Set(
+            () => PatchProblemsSection.CopyToClipboard,
+            v => PatchProblemsSection.CopyToClipboard = v,
+            text => copied = text
+        );
+        RecordProblems();
+
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), CopyProblemsKey);
+
+        Expect.AreEqual(
+            $"{IlyvionsLaboratoryMod._mod.Content.Name}:\n"
+                + "- Could not patch Known.Fallback, IL does not match expectations: something not found.\n"
+                + "- Could not patch Known.Skipped, expected exactly one target method but found 0\n"
+                + "\n"
+                + "Unknown mod:\n"
+                + "- Could not patch Unknown.Target, expected exactly one target method but found 0\n",
+            copied
+        );
+        Expect.AreEqual(1, Messages.liveMessages.Count, "Messages shown");
+        Messages.liveMessages.Clear();
+    }
+
+    [Test]
+    [ErrorsAllowed("Could not patch Unknown.Target", "Could not patch Known.")]
+    public static IEnumerator FakePatchProblemsAreShownInPlaceOfTheRealOnes()
+    {
+        using var restorer = PinState();
+        RecordProblems();
+        var realProblem = (string)
+            (DiagnosticsKeys + "SkippedPatch.NoMethod").Translate("patch Known.Skipped");
+
+        foreach (var (label, create) in FakePatchProblems.Scenarios)
+        {
+            FakePatchProblems.Shown = create();
+            yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
+
+            var shown = FakePatchProblems.Shown;
+            Expect.AreEqual(shown == null, _labels.Contains(realProblem), label);
+            Expect.AreEqual(
+                shown is { Count: 0 },
+                _labels.Contains((DiagnosticsKeys + "Settings.None").Translate()),
+                label
+            );
+            Expect.IsTrue(
+                shown == null || shown.All(problem => _labels.Contains(problem.DisplayText)),
+                label
+            );
+            // Problems that count as the same one can't be in the real list together.
+            Expect.IsTrue(
+                shown == null
+                    || shown.All(problem => shown.Count(problem.ReportsSameProblemAs) == 1),
+                label
+            );
+        }
+        Expect.AreEqual(3, DiagnosticsRegistry.Current.GetEvents().Count, "Real problems kept");
+    }
+
+    // Calling a reverse patch that didn't match throws, so it isn't shown as a harmless fallback.
+    [Test]
+    [ErrorsAllowed("Could not reverse patch Some.Method")]
+    public static void AFailedScribePatchIsShownAsAnUnavailableFeature()
+    {
+        using var restorer = PinState();
+
+        _ = ScribeReversePatch.PatchOrThrowingBody(
+            [],
+            null!,
+            "Some.Method",
+            nameof(CustomStreamScribeSaver),
+            _ => throw new TranspilerMismatchException("something not found.")
+        );
+
+        var recorded = DiagnosticsRegistry.Current.GetEvents().Single();
+        Expect.AreEqual(
+            (string)
+                (DiagnosticsKeys + "FeatureUnavailable").Translate(
+                    "reverse patch Some.Method",
+                    "something not found.",
+                    nameof(CustomStreamScribeSaver)
+                ),
+            recorded.DisplayText
+        );
+        Expect.IsTrue(
+            recorded.ReportText.EndsWith(
+                "CustomStreamScribeSaver is unavailable.",
+                StringComparison.Ordinal
+            )
+        );
     }
 
     [Test]

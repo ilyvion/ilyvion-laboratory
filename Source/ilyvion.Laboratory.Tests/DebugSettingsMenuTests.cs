@@ -51,9 +51,9 @@ internal sealed class DebugSettingsMenuTests
 
         var actions = menu.InitActions(new DebugActionNode("Root"));
 
-        // The language and update actions are there twice: for the main menu and for a game.
+        // All but the coroutine action are there twice: for the main menu and for a game.
         Expect.AreEqual(
-            "Hot reload languages, Hot reload languages, List coroutines, "
+            "Fake patch problems..., Fake patch problems..., Hot reload languages, Hot reload languages, List coroutines, "
                 + "Show mod updates, Show mod updates",
             string.Join(
                 ", ",

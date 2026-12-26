@@ -13,6 +13,8 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
 
     private const string ShowModUpdatesLabel = "showModUpdates";
 
+    private readonly PatchProblemsSection _patchProblems = new();
+
     internal bool HasInitializedUpdateCutoff;
 
     /// <summary>
@@ -223,7 +225,11 @@ internal sealed class IlyvionsLaboratorySettings : ModSettings
             Find.WindowStack.Add(new TurnedOffWarningsWindow(this));
         }
 
+        listing.GapLine();
         listing.End();
+
+        inRect.yMin += listing.CurHeight;
+        _patchProblems.Draw(inRect);
     }
 
     private static bool ButtonWithTooltip(

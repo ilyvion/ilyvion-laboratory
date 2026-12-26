@@ -88,11 +88,9 @@ public static class HarmonyTargetUtility
             return true;
         }
 
-        var names = list.Select(m => $"{m.DeclaringType?.FullDescription()}.{m.Name}");
-        var found = list.Count == 0 ? "" : $": {string.Join(", ", names)}";
-        logError(
-            $"Could not {target}, expected exactly one target method but found {list.Count}{found}"
-        );
+        var skipped = new SkippedPatchEvent(target, list, DiagnosticEvent.SourcesOf(logError));
+        DiagnosticsRegistry.Current.Record(skipped);
+        logError(skipped.ReportText);
         return false;
     }
 }

@@ -27,22 +27,18 @@ internal static class ScribeReversePatch
         string patchedMethod,
         string feature,
         Action<CodeMatcher> transpile
-    )
-    {
-        var mismatched = false;
-        var patched = TranspilerUtility.PatchOrOriginal(
+    ) =>
+        TranspilerUtility.TryPatch(
             instructions,
             $"reverse patch {patchedMethod}",
-            error =>
-            {
-                mismatched = true;
-                Logger.LogError(error);
-            },
+            Logger.LogError,
             transpile,
-            generator
-        );
-        return mismatched ? FailedReversePatch.Body(feature) : patched;
-    }
+            generator,
+            unavailableFeature: feature,
+            out var patched
+        )
+            ? patched
+            : FailedReversePatch.Body(feature);
 
     /// <summary>
     /// Replaces everything the next <c>catch (Exception)</c> block does to log the exception, up to

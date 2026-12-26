@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The mod settings of ilyvion's Laboratory list patches that mods could not apply, grouped by mod, such as after a game update changed the code they patch. A button copies the list as text, to send to the mods' authors. It covers patches that use TranspilerUtility.PatchOrOriginal or HarmonyTargetUtility.ExpectSingle; mods don't have to change anything to be included.
+- The dev mode debug action 'Fake patch problems...' fills the list of patch problems in the mod settings with made-up ones, to check how it looks.
+
 ## [0.35.0] - 2026-12-26
 
 ### Added

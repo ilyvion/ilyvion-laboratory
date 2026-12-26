@@ -99,6 +99,43 @@ public static class TranspilerUtility
         ILGenerator? generator = null
     )
     {
+        _ = TryPatch(
+            instructions,
+            target,
+            logError,
+            transpile,
+            generator,
+            unavailableFeature: null,
+            out var result
+        );
+        return result;
+    }
+
+    /// <summary>
+    /// Does what <see cref="PatchOrOriginal"/> does and returns whether the instructions matched.
+    /// </summary>
+    /// <param name="instructions">The transpiler's incoming instructions.</param>
+    /// <param name="target">What is being patched, including the verb.</param>
+    /// <param name="logError">Where to log the mismatch.</param>
+    /// <param name="transpile">The transpiler body.</param>
+    /// <param name="generator">The transpiler's <see cref="ILGenerator"/>, if it needs one.</param>
+    /// <param name="unavailableFeature">
+    /// What can't be used after a mismatch, or <see langword="null"/> if the caller goes on with
+    /// the original instructions.
+    /// </param>
+    /// <param name="result">
+    /// The patched instructions, or after a mismatch the original ones.
+    /// </param>
+    internal static bool TryPatch(
+        IEnumerable<CodeInstruction> instructions,
+        string target,
+        Action<string> logError,
+        Action<CodeMatcher> transpile,
+        ILGenerator? generator,
+        string? unavailableFeature,
+        out IEnumerable<CodeInstruction> result
+    )
+    {
         ArgumentNullException.ThrowIfNull(logError);
         ArgumentNullException.ThrowIfNull(transpile);
 
@@ -110,11 +147,20 @@ public static class TranspilerUtility
         }
         catch (TranspilerMismatchException e)
         {
-            logError($"Could not {target}, IL does not match expectations: {e.Detail}");
-            return original;
+            var fallback = new TranspilerFallbackEvent(
+                target,
+                e.Detail,
+                unavailableFeature,
+                DiagnosticEvent.SourcesOf(transpile).Concat(DiagnosticEvent.SourcesOf(logError))
+            );
+            DiagnosticsRegistry.Current.Record(fallback);
+            logError(fallback.LogText);
+            result = original;
+            return false;
         }
 
-        return codeMatcher.Instructions();
+        result = codeMatcher.Instructions();
+        return true;
     }
 
     /// <summary>
