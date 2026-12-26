@@ -123,7 +123,8 @@ public sealed class ReleaseCheckTools
     [Tool(
         "laboratory/start_sample_coroutines",
         Description = "Start long waiting coroutines in the current game: waiting for ticks, "
-            + "for another coroutine, for a predicate, and a paused one.",
+            + "for another coroutine, for all and for any of two others (the latter with a timeout), "
+            + "for a predicate, and a paused one.",
         ResultDescription = "Returns success and the number of unfinished coroutines."
     )]
     public static object StartSampleCoroutines()
@@ -137,9 +138,17 @@ public sealed class ReleaseCheckTools
             WaitForTicks(),
             debugHandle: "Waits for ticks"
         );
-        _ = MultiTickCoroutineManager.StartCoroutine(
+        var second = MultiTickCoroutineManager.StartCoroutine(
             WaitFor(first),
             debugHandle: "Waits for another"
+        );
+        _ = MultiTickCoroutineManager.StartCoroutine(
+            WaitForCondition(new ResumeWhenAll(first, second)),
+            debugHandle: "Waits for all"
+        );
+        _ = MultiTickCoroutineManager.StartCoroutine(
+            WaitForCondition(new ResumeWhenAny(first, second).WithTimeout(LongWait)),
+            debugHandle: "Waits for any, with timeout"
         );
         _ = MultiTickCoroutineManager.StartCoroutine(WaitUntilTrue());
         MultiTickCoroutineManager.StartCoroutine(WaitForTicks(), debugHandle: "Paused").Pause();
@@ -149,6 +158,47 @@ public sealed class ReleaseCheckTools
             success = true,
             count = MultiTickCoroutineManager.GetCoroutineSnapshots().Count,
         };
+    }
+
+    /// <summary>Queues an action for the main thread from another thread.</summary>
+    [Tool(
+        "laboratory/enqueue_from_thread",
+        Description = "Queue an action with MainThreadDispatcher.Enqueue from a new thread and "
+            + "report whether it ran a few frames later.",
+        ResultDescription = "Returns success, whether a game is loaded and paused, "
+            + "and whether the action ran and did so on the main thread."
+    )]
+    public static async Task<object> EnqueueFromThread(
+        IRimBridgeContext ctx,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var ran = false;
+        var onMainThread = false;
+        var thread = new Thread(() =>
+            MainThreadDispatcher.Enqueue(() =>
+            {
+                ran = true;
+                onMainThread = UnityData.IsInMainThread;
+            })
+        );
+        thread.Start();
+        thread.Join();
+        await ctx.Game.FramesAsync(FramesPerAction, cancellationToken: cancellationToken);
+
+        return new
+        {
+            success = true,
+            inGame = Current.Game != null,
+            paused = Current.Game != null && Find.TickManager.Paused,
+            ran,
+            onMainThread,
+        };
+    }
+
+    private static IEnumerable<IResumeCondition> WaitForCondition(IResumeCondition condition)
+    {
+        yield return condition;
     }
 
     /// <summary>Makes the open list of all updates show that there are none.</summary>

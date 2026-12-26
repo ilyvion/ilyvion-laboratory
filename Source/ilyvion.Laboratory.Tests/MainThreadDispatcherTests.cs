@@ -8,13 +8,19 @@ namespace ilyvion.Laboratory.Tests;
 [TestFixture(TestType.MainMenu)]
 internal sealed class MainThreadDispatcherTests
 {
-    private const float SecondsToWait = 10f;
+    private const int FramesToWait = 10;
 
+    // Counts frames, not seconds, so that a slow computer can't make a test fail. Queued actions
+    // don't run during loading, so those frames don't count.
     private static IEnumerator WaitUntil(Func<bool> condition)
     {
-        var giveUpAt = Time.realtimeSinceStartup + SecondsToWait;
-        while (!condition() && Time.realtimeSinceStartup < giveUpAt)
+        var framesLeft = FramesToWait;
+        while (!condition() && framesLeft > 0)
         {
+            if (!LongEventHandler.AnyEventNowOrWaiting)
+            {
+                framesLeft--;
+            }
             yield return null;
         }
         Expect.IsTrue(condition());

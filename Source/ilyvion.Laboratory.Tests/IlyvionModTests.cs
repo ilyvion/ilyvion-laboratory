@@ -88,7 +88,31 @@ internal sealed class IlyvionModTests
         }
         finally
         {
-            harmony.UnpatchAll(harmony.Id);
+            RemovePatchesOfThisAssembly(harmony);
+        }
+
+        Expect.IsTrue(Harmony.HasAnyPatches(harmony.Id), "The mod's own patches remain");
+    }
+
+    // The mod's own patches have the same Harmony id, and later tests need them, so UnpatchAll
+    // can't be used.
+    private static void RemovePatchesOfThisAssembly(Harmony harmony)
+    {
+        foreach (var original in harmony.GetPatchedMethods().ToList())
+        {
+            var info = Harmony.GetPatchInfo(original);
+            var patchMethods = info
+                .Prefixes.Concat(info.Postfixes)
+                .Concat(info.Transpilers)
+                .Concat(info.Finalizers)
+                .Where(p => p.owner == harmony.Id)
+                .Select(p => p.PatchMethod)
+                .Where(m => m.DeclaringType?.Assembly == typeof(IlyvionModTests).Assembly)
+                .ToList();
+            foreach (var patchMethod in patchMethods)
+            {
+                harmony.Unpatch(original, patchMethod);
+            }
         }
     }
 

@@ -59,20 +59,39 @@ internal sealed class StringExtensionsTests
         Expect.AreEqual(normalSize.x, sizeAfterwards.x);
     }
 
+    private static readonly List<FontStyle> _measuredWith = [];
+
+    private static void RecordMeasuringStyle() => _measuredWith.Add(Text.CurFontStyle.fontStyle);
+
+    // Bold text is as wide as normal text on RimWorld 1.6, so the style itself is checked.
     [Test]
     public static void SizeMeasuredInsideAFontStyleScopeIsNotUsedOutsideIt()
     {
-        const string text = "StringExtensionsTests.SizeMeasuredInsideAFontStyleScope";
+        // The Fits cache outlives the test, so a fixed text could already be in it.
+        var text = Guid.NewGuid().ToString();
         const float width = 12345f;
 
-        Vector2 boldSize;
-        using (GUIScope.FontStyle(FontStyle.Bold))
+        _measuredWith.Clear();
+        using (
+            new ScopedMethodHook(
+                AccessTools.Method(typeof(Text), nameof(Text.CalcSize)),
+                prefix: new HarmonyMethod(
+                    typeof(StringExtensionsTests),
+                    nameof(RecordMeasuringStyle)
+                )
+            )
+        )
         {
-            _ = text.Fits(width, out boldSize);
+            using (GUIScope.FontStyle(FontStyle.Bold))
+            {
+                _ = text.Fits(width, out _);
+            }
+            using (GUIScope.FontStyle(FontStyle.Normal))
+            {
+                _ = text.Fits(width, out _);
+            }
         }
-        _ = text.Fits(width, out var normalSize);
 
-        Expect.AreNotEqual(boldSize.x, normalSize.x);
-        Expect.AreEqual(Text.CalcSize(text).x, normalSize.x);
+        Expect.AreEqual("Bold, Normal", string.Join(", ", _measuredWith));
     }
 }
