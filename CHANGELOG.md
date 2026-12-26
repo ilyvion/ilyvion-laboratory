@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-26
+
 ### Added
 
 - PatchOperationFindModById has requireAll. Set it to true to apply 'match' only when all of the listed mods are active; by default, any one of them is enough.
@@ -519,7 +521,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First implementation of the library.
 
-[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.34.0...HEAD
+[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.35.0...HEAD
+[0.35.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.34.0..v0.35.0
 [0.34.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.33.0..v0.34.0
 [0.33.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.32.0..v0.33.0
 [0.32.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.31.1..v0.32.0
