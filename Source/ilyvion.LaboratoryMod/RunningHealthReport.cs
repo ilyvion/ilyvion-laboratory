@@ -34,7 +34,7 @@ internal static class RunningHealthReport
         );
     }
 
-    private static ReportedMod Describe(ModContentPack mod)
+    internal static ReportedMod Describe(ModContentPack mod)
     {
         string? version = null;
         if (mod.IsOfficialMod)

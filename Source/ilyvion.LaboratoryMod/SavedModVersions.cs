@@ -1,0 +1,96 @@
+// SavedModVersions.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+using ilyvion.Laboratory;
+
+namespace ilyvion.LaboratoryMod;
+
+/// <summary>
+/// Saves the versions of the active mods with the game, and compares them with the running ones when
+/// the save is loaded.
+/// </summary>
+#pragma warning disable CS9113 // Parameter is unread.
+internal sealed class SavedModVersions(Game _) : GameComponent
+#pragma warning restore CS9113 // Parameter is unread.
+{
+    private string? _gameVersion;
+    private List<SavedMod>? _mods;
+
+    /// <summary>
+    /// The changes since the save of the current game was written, or <see langword="null"/> if the
+    /// game wasn't loaded from one. Saving the game doesn't change them.
+    /// </summary>
+    [field: ClearOnGameEnd]
+    internal static ChangesSinceSave? Changes { get; set; }
+
+    /// <summary>
+    /// The active mods. The game only loads them when it starts, so they are only read once. Tests
+    /// substitute their own.
+    /// </summary>
+    internal static IReadOnlyList<ModSnapshot> RunningMods
+    {
+        get => field ??= [.. LoadedModManager.RunningMods.Select(Snapshot)];
+        set;
+    }
+
+    private static ModSnapshot Snapshot(ModContentPack mod)
+    {
+        var described = RunningHealthReport.Describe(mod);
+        return new(
+            described.Name,
+            described.PackageId,
+            described.Version,
+            mod.IsOfficialMod ? null : ModWriteTime.Of(mod.RootDir),
+            mod.IsOfficialMod
+        );
+    }
+
+    public override void ExposeData()
+    {
+        base.ExposeData();
+        if (Scribe.mode == LoadSaveMode.Saving)
+        {
+            _gameVersion = VersionControl.CurrentVersionStringWithRev;
+            _mods = [.. RunningMods.Select(mod => new SavedMod(mod))];
+        }
+        Scribe_Values.Look(ref _gameVersion, "gameVersion");
+        Scribe_Collections.Look(ref _mods, "mods", LookMode.Deep);
+    }
+
+    public override void LoadedGame() =>
+        Changes = ChangesSinceSave.Find(
+            _gameVersion,
+            _mods?.Where(mod => mod != null).Select(mod => mod.Snapshot).ToList(),
+            VersionControl.CurrentVersionStringWithRev,
+            RunningMods
+        );
+
+    private sealed class SavedMod : IExposable
+    {
+        internal ModSnapshot Snapshot { get; private set; } = new("", "", null, null);
+
+        // Used when loading.
+        public SavedMod() { }
+
+        internal SavedMod(ModSnapshot snapshot)
+        {
+            Snapshot = snapshot;
+        }
+
+        public void ExposeData()
+        {
+            var name = Snapshot.Name;
+            var packageId = Snapshot.PackageId;
+            var version = Snapshot.Version;
+            var writeTime = Snapshot.WriteTime ?? 0L;
+            Scribe_Values.Look(ref name, "name", "");
+            Scribe_Values.Look(ref packageId, "packageId", "");
+            Scribe_Values.Look(ref version, "version");
+            Scribe_Values.Look(ref writeTime, "writeTime");
+            if (Scribe.mode == LoadSaveMode.LoadingVars)
+            {
+                Snapshot = new(name, packageId, version, writeTime == 0L ? null : writeTime);
+            }
+        }
+    }
+}

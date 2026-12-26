@@ -3,6 +3,7 @@
 
 using System.Diagnostics;
 using DevTools.Testing;
+using ilyvion.LaboratoryMod;
 using RimWorld.Planet;
 
 namespace ilyvion.Laboratory.Tests;
@@ -262,6 +263,11 @@ internal sealed class GameLifecycleInGameTests : IWorldGeneration
                 "ending, current: True, maps with components: 1",
                 "loaded, current: True, maps with components: 1",
                 "map ready, in game: True, has components: True"
+            );
+            // The save has the versions of the mods, which are still the same.
+            Expect.AreEqual(
+                "No changes found",
+                string.Join("\n", SavedModVersions.Changes!.ReportSection.Items)
             );
         }
         finally

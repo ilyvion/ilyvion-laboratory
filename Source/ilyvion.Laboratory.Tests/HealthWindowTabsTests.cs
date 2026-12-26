@@ -57,6 +57,7 @@ internal sealed class HealthWindowTabsTests
             new TypeReplacement(typeof(string), assembly)
         );
         BackCompatConversions.Current.EndLoading();
+        SavedModVersions.Changes = new ChangesSinceSave("1", "2", []);
     }
 
     private sealed class FailingCache : IFailableCache

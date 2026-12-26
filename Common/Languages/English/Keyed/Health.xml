@@ -132,6 +132,29 @@
     <!-- params: {0}: defName, {1}: defType, {2}: count -->
     <ilyvion.Laboratory.Health.BackCompat.DefDropped>{0} ({1}) no longer exists, so references to it weren't loaded. References: {2}.</ilyvion.Laboratory.Health.BackCompat.DefDropped>
 
+    <!-- The mods that are different from when the save that the player loaded was written -->
+    <ilyvion.Laboratory.Health.Tab.SaveChanges>Changes since save</ilyvion.Laboratory.Health.Tab.SaveChanges>
+    <!-- {0} and {1}: a version of RimWorld, such as '1.7.1234 rev5' -->
+    <!-- params: {0}: oldVersion, {1}: newVersion -->
+    <ilyvion.Laboratory.Health.SaveChanges.Game>RimWorld changed from {0} to {1}.</ilyvion.Laboratory.Health.SaveChanges.Game>
+    <!-- Shown for saves that were written before ilyvion's Laboratory saved the versions, or without it -->
+    <ilyvion.Laboratory.Health.SaveChanges.NotSaved>It isn't known which mods changed since the loaded save was written, because it doesn't have the versions of the mods. They are added when you save the game.</ilyvion.Laboratory.Health.SaveChanges.NotSaved>
+    <ilyvion.Laboratory.Health.SaveChanges.None>No mods changed since the loaded save was written.</ilyvion.Laboratory.Health.SaveChanges.None>
+    <!-- Shown above a list of the mods -->
+    <!-- params: {0}: count -->
+    <ilyvion.Laboratory.Health.SaveChanges.Total>Active mods that are different from when the loaded save was written: {0}. This isn't a problem by itself, but if something stopped working since then, one of them may be the cause.</ilyvion.Laboratory.Health.SaveChanges.Total>
+    <!-- params: {0}: modName, {1}: oldVersion, {2}: newVersion -->
+    <ilyvion.Laboratory.Health.SaveChanges.Version>{0} changed from version {1} to {2}.</ilyvion.Laboratory.Health.SaveChanges.Version>
+    <!-- For a mod that doesn't say which version it is -->
+    <!-- params: {0}: modName -->
+    <ilyvion.Laboratory.Health.SaveChanges.Files>The files of {0} changed.</ilyvion.Laboratory.Health.SaveChanges.Files>
+    <!-- params: {0}: modName -->
+    <ilyvion.Laboratory.Health.SaveChanges.Added>{0} was added.</ilyvion.Laboratory.Health.SaveChanges.Added>
+    <!-- params: {0}: modName -->
+    <ilyvion.Laboratory.Health.SaveChanges.Removed>{0} was removed.</ilyvion.Laboratory.Health.SaveChanges.Removed>
+    <!-- params: {0}: modName -->
+    <ilyvion.Laboratory.Health.SaveChanges.Unknown>It isn't known whether {0} changed.</ilyvion.Laboratory.Health.SaveChanges.Unknown>
+
     <!-- Only shown in development mode. Switches for extra messages in the game's log, by category. The names of the categories are always in English -->
     <ilyvion.Laboratory.Health.Tab.DebugLog>Debug log</ilyvion.Laboratory.Health.Tab.DebugLog>
     <ilyvion.Laboratory.Health.DebugLog.Description>Write more details about these to the game's log, until you turn them off or close the game.\n\nThis can be many messages per second. After too many messages, the game stops logging anything, including errors, so only turn on what you need.</ilyvion.Laboratory.Health.DebugLog.Description>
@@ -152,6 +175,6 @@
     <ilyvion.Laboratory.Health.Settings.Open>Show mod health</ilyvion.Laboratory.Health.Settings.Open>
     <ilyvion.Laboratory.Health.Settings.Open.Tip>Show the status of each mod that uses ilyvion's Laboratory, with the problems found in it.</ilyvion.Laboratory.Health.Settings.Open.Tip>
     <ilyvion.Laboratory.Health.Settings.Copy>Copy health report</ilyvion.Laboratory.Health.Settings.Copy>
-    <ilyvion.Laboratory.Health.Settings.Copy.Tip>Copy the problems found, the patches, integrations, version checks, running coroutines, use of cached values, injected fields and save conversions of each mod, the game's version and the list of active mods, so you can paste them into a bug report.\n\nYour user name is removed from file paths in the report, and Steam IDs are removed. The report is always in English.</ilyvion.Laboratory.Health.Settings.Copy.Tip>
+    <ilyvion.Laboratory.Health.Settings.Copy.Tip>Copy the problems found, the patches, integrations, version checks, running coroutines, use of cached values, injected fields and save conversions of each mod, the mods that changed since the loaded save was written, the game's version and the list of active mods, so you can paste them into a bug report.\n\nYour user name is removed from file paths in the report, and Steam IDs are removed. The report is always in English.</ilyvion.Laboratory.Health.Settings.Copy.Tip>
     <ilyvion.Laboratory.Health.Settings.Copy.Done>Copied the health report.</ilyvion.Laboratory.Health.Settings.Copy.Done>
 </LanguageData>

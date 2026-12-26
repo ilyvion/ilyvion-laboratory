@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mod health window and the copied health report also list the references to renamed defs that mods converted with a MigrationDef when the current save was loaded.
 - Mods can measure text with TextCache.Size and TextCache.Height, which remember the results, so that text that is drawn all the time doesn't have to be measured each time.
 - GUIScope has Enabled and Matrix, with which mods can turn off controls or change the GUI matrix for a part of their interface, and have the previous state restored afterwards, also after an error.
+- The mod health window and the copied health report list the mods that were updated, added or removed since the loaded save was written, and whether RimWorld itself was updated, to help find out why something stopped working. This covers all active mods, not only those that use ilyvion's Laboratory. For a mod without a version, it says whether the mod's files changed. Saves from before this update don't have the versions of the mods, so it only works for them once you have saved the game again.
 
 ### Fixed
 
