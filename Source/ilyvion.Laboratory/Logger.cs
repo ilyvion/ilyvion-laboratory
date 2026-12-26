@@ -1,27 +1,89 @@
-using System.Diagnostics;
+using System.Text;
 
 namespace ilyvion.Laboratory;
 
 /// <summary>
-/// Runtime on/off switch for the debug log categories passed to this library's internal
-/// [Conditional("DEBUG")] logging (e.g. MultiTickCoroutines' "Coroutines" category). Any
-/// category name can be enabled or disabled; the library does not restrict this to a fixed
-/// set. Enabling a category only has an effect when ilyvion.Laboratory itself was built with
-/// DEBUG defined, since the underlying log calls are compiled out of release builds.
+/// Runtime on/off switch for categories of debug log messages, which are all off when the game
+/// starts. In dev mode, the player can switch them in the mod health window. The library's own
+/// category is "Coroutines", whose messages are only logged in dev mode. Mods can use any other
+/// name for their own messages: <see cref="Register"/> it to have it listed in the window, and
+/// check <see cref="IsEnabled"/> before logging. Only use this class from the main thread.
 /// </summary>
 [SinceVersion(0, 23, 0)]
 public static class IlyvionDebugLogCategories
 {
-    private static readonly HashSet<string> enabledCategories = [];
+    /// <summary>What the coroutine scheduler does in each tick.</summary>
+    internal const string Coroutines = "Coroutines";
 
+    private static readonly HashSet<string> enabledCategories = [];
+    private static readonly SortedSet<string> knownCategories = new(StringComparer.Ordinal)
+    {
+        Coroutines,
+    };
+
+    /// <summary>The categories that were registered or have been enabled, sorted by name.</summary>
+    internal static IReadOnlyList<string> Known => [.. knownCategories];
+
+    /// <summary>
+    /// Lists <paramref name="category"/> in the mod health window, without enabling it.
+    /// </summary>
+    [SinceVersion(0, 36, 0)]
+    public static void Register(string category)
+    {
+        ArgumentNullException.ThrowIfNull(category);
+        _ = knownCategories.Add(category);
+    }
+
+    /// <summary>
+    /// Enables <paramref name="category"/> until the game is closed, and lists it in the mod health
+    /// window.
+    /// </summary>
     [SinceVersion(0, 23, 0)]
-    public static void Enable(string category) => enabledCategories.Add(category);
+    public static void Enable(string category)
+    {
+        _ = enabledCategories.Add(category);
+        if (category != null)
+        {
+            Register(category);
+        }
+    }
 
     [SinceVersion(0, 23, 0)]
     public static void Disable(string category) => enabledCategories.Remove(category);
 
+    // The scheduler asks several times per coroutine and tick, so this avoids hashing the name while
+    // everything is off.
     [SinceVersion(0, 23, 0)]
-    public static bool IsEnabled(string category) => enabledCategories.Contains(category);
+    public static bool IsEnabled(string category) =>
+        enabledCategories.Count > 0 && enabledCategories.Contains(category);
+}
+
+/// <summary>
+/// The message of <see cref="Logger.LogDebug"/>. While the category is off, the compiler skips
+/// building the message and evaluating the values in it.
+/// </summary>
+[InterpolatedStringHandler]
+internal readonly ref struct DebugLogInterpolatedStringHandler
+{
+    private readonly StringBuilder? _message;
+
+    public DebugLogInterpolatedStringHandler(
+        int literalLength,
+        int formattedCount,
+        string category,
+        out bool isEnabled
+    )
+    {
+        isEnabled = IlyvionDebugLogCategories.IsEnabled(category) && Logger.IsInDevMode();
+        _message = isEnabled ? new StringBuilder(literalLength + (formattedCount * 16)) : null;
+    }
+
+    public void AppendLiteral(string value) => _message!.Append(value);
+
+    public void AppendFormatted<T>(T value) => _message!.Append(value);
+
+    /// <summary>The message, or <see langword="null"/> while the category is off.</summary>
+    public string? GetMessage() => _message?.ToString();
 }
 
 internal static class Logger
@@ -44,12 +106,24 @@ internal static class Logger
         }
     }
 
-    [Conditional("DEBUG")]
-    public static void LogDebug(string message, string? category = null)
+    // A method of its own, so that code that calls it also runs without the game.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    internal static bool IsInDevMode() => Prefs.DevMode;
+
+    /// <summary>
+    /// Logs <paramref name="message"/> in dev mode while <paramref name="category"/> is enabled.
+    /// </summary>
+#pragma warning disable IDE0060 // The compiler passes category to the handler, which checks it.
+    public static void LogDebug(
+        string category,
+        [InterpolatedStringHandlerArgument(nameof(category))]
+            ref DebugLogInterpolatedStringHandler message
+    )
+#pragma warning restore IDE0060
     {
-        if (category == null || IlyvionDebugLogCategories.IsEnabled(category))
+        if (message.GetMessage() is { } text)
         {
-            LogDevMessage(message);
+            LogDevMessage(text);
         }
     }
 

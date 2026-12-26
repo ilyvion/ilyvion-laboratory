@@ -113,6 +113,10 @@
     <!-- params: {0}: className, {1}: count -->
     <ilyvion.Laboratory.Health.BackCompat.Dropped>{0} is no longer needed, so its data wasn't loaded. Objects: {1}.</ilyvion.Laboratory.Health.BackCompat.Dropped>
 
+    <!-- Only shown in development mode. Switches for extra messages in the game's log, by category. The names of the categories are always in English -->
+    <ilyvion.Laboratory.Health.Tab.DebugLog>Debug log</ilyvion.Laboratory.Health.Tab.DebugLog>
+    <ilyvion.Laboratory.Health.DebugLog.Description>Write more details about these to the game's log, until you turn them off or close the game.\n\nThis can be many messages per second. After too many messages, the game stops logging anything, including errors, so only turn on what you need.</ilyvion.Laboratory.Health.DebugLog.Description>
+
     <!-- What the color and the icon of a single mod mean -->
     <!-- group: ilyvion.Laboratory.Health.Status.{status: Laboratory.HealthStatus} -->
     <ilyvion.Laboratory.Health.Status.Healthy>OK: No problems found. Only the patches, version checks, coroutines, cached values, save conversions and, on RimWorld 1.6 and earlier, injected fields that the mod handles with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Status.Healthy>

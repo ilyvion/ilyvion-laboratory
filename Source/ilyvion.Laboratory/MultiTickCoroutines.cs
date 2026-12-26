@@ -209,7 +209,10 @@ internal sealed class CoroutineScheduler
         var finishedCoroutines =
             coroutineCount < 256 ? stackalloc bool[coroutineCount] : new bool[coroutineCount];
 
-        Logger.LogDebug($"Running {coroutineCount} coroutines", "Coroutines");
+        Logger.LogDebug(
+            IlyvionDebugLogCategories.Coroutines,
+            $"Running {coroutineCount} coroutines"
+        );
 
         var previousCoroutineList = currentCoroutineList;
         currentCoroutineList = coroutines;
@@ -235,7 +238,10 @@ internal sealed class CoroutineScheduler
                 // New coroutines were added by the coroutines that were ran. These should also be run
                 // in this same tick.
                 var newCoroutineCount = coroutines.Count - coroutineCount;
-                Logger.LogDebug($"Running additional {newCoroutineCount} coroutines", "Coroutines");
+                Logger.LogDebug(
+                    IlyvionDebugLogCategories.Coroutines,
+                    $"Running additional {newCoroutineCount} coroutines"
+                );
 
                 additionallyFinishedCoroutines!.AddRange(
                     Enumerable.Repeat(false, newCoroutineCount)
@@ -278,9 +284,8 @@ internal sealed class CoroutineScheduler
                     if (finishedCoroutines[i])
                     {
                         Logger.LogDebug(
-                            $"Removing coroutine {coroutines[i].DebugHandle} "
-                                + "as it reported being finished",
-                            "Coroutines"
+                            IlyvionDebugLogCategories.Coroutines,
+                            $"Removing coroutine {coroutines[i].DebugHandle} as it reported being finished"
                         );
                         coroutines.RemoveAt(i);
                         additionalCoroutinesStartIndex--;
@@ -296,9 +301,8 @@ internal sealed class CoroutineScheduler
                             var coroutineIndex = additionalCoroutinesStartIndex + i;
 
                             Logger.LogDebug(
-                                $"Removing coroutine {coroutines[coroutineIndex].DebugHandle} "
-                                    + "as it reported being finished",
-                                "Coroutines"
+                                IlyvionDebugLogCategories.Coroutines,
+                                $"Removing coroutine {coroutines[coroutineIndex].DebugHandle} as it reported being finished"
                             );
                             coroutines.RemoveAt(coroutineIndex);
                         }
@@ -327,12 +331,12 @@ internal sealed class CoroutineScheduler
                 var coroutine = coroutines[i];
 
                 Logger.LogDebug(
-                    $"Checking if we should run coroutine {coroutine.DebugHandle}...",
-                    "Coroutines"
+                    IlyvionDebugLogCategories.Coroutines,
+                    $"Checking if we should run coroutine {coroutine.DebugHandle}..."
                 );
                 if (coroutine.ShouldRun(isGamePaused, out var resumeConditionException))
                 {
-                    Logger.LogDebug("...YES! Resuming!", "Coroutines");
+                    Logger.LogDebug(IlyvionDebugLogCategories.Coroutines, $"...YES! Resuming!");
                     // Resuming can run other coroutines (nested immediate completion).
                     var previouslyRunningCoroutine = currentlyRunningCoroutine;
                     currentlyRunningCoroutine = coroutine;
@@ -358,7 +362,7 @@ internal sealed class CoroutineScheduler
                 }
                 else
                 {
-                    Logger.LogDebug("...NO! Skipping!", "Coroutines");
+                    Logger.LogDebug(IlyvionDebugLogCategories.Coroutines, $"...NO! Skipping!");
                 }
                 anyFinished |= finishedCoroutines[i - start] = coroutine.IsCompleted;
             }
@@ -525,8 +529,8 @@ internal sealed class CoroutineScheduler
         if (scheduler is { _isLeavingGame: true } && targetList == scheduler._coroutines)
         {
             Logger.LogDebug(
-                $"Cancelling coroutine {debugHandle} since its game is being left",
-                "Coroutines"
+                IlyvionDebugLogCategories.Coroutines,
+                $"Cancelling coroutine {debugHandle} since its game is being left"
             );
             handle.Cancel();
             return;
@@ -534,15 +538,15 @@ internal sealed class CoroutineScheduler
         if (handle.Parent is { IsCancelled: true })
         {
             Logger.LogDebug(
-                $"Cancelling coroutine {debugHandle} since the coroutine starting it is cancelled",
-                "Coroutines"
+                IlyvionDebugLogCategories.Coroutines,
+                $"Cancelling coroutine {debugHandle} since the coroutine starting it is cancelled"
             );
             handle.Cancel();
             return;
         }
         Logger.LogDebug(
-            $"Adding CoroutineHandle for {debugHandle} to CoroutineScheduler",
-            "Coroutines"
+            IlyvionDebugLogCategories.Coroutines,
+            $"Adding CoroutineHandle for {debugHandle} to CoroutineScheduler"
         );
         handle.HomeList = targetList;
         handle.StartTick = scheduler?.TickCount ?? 0;
@@ -962,7 +966,7 @@ public class CoroutineHandle
         var coroutine = _coroutine;
         var finished = false;
         Exception? exception = null;
-        Logger.LogDebug($"Calling MoveNext on {DebugHandle}", "Coroutines");
+        Logger.LogDebug(IlyvionDebugLogCategories.Coroutines, $"Calling MoveNext on {DebugHandle}");
         _isRunning = true;
 #pragma warning disable CA1031
         try
@@ -1069,7 +1073,10 @@ public class CoroutineHandle
     private void Finish(ref List<Exception>? exceptions)
     {
         _hasEnded = true;
-        Logger.LogDebug($"Cleaning up coroutine {DebugHandle} since it finished", "Coroutines");
+        Logger.LogDebug(
+            IlyvionDebugLogCategories.Coroutines,
+            $"Cleaning up coroutine {DebugHandle} since it finished"
+        );
         try
         {
             _coroutineFinishedCallback?.Invoke();
@@ -1163,7 +1170,10 @@ public class CoroutineHandle
     /// </summary>
     internal void Cancel(ref List<Exception>? exceptions)
     {
-        Logger.LogDebug($"Cancelling coroutine {DebugHandle}", "Coroutines");
+        Logger.LogDebug(
+            IlyvionDebugLogCategories.Coroutines,
+            $"Cancelling coroutine {DebugHandle}"
+        );
         if (!IsCompleted && !_hasEnded)
         {
             IsCancelled = true;

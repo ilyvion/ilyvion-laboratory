@@ -24,10 +24,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mod health window and the copied health report list the injected fields of each mod, which are fields that a mod adds to classes of the game or of other mods. On RimWorld 1.6 and earlier, a mod with an injected field that could not be set up is red, and the window shows the error. On RimWorld 1.7 the game sets the fields up itself, so the window only lists them, and says which error to look for in the game's log if one doesn't work.
 - The mod health window and the copied health report list the objects that mods converted when the current save was loaded with CustomBackCompatibility: the class each had in the save, the class it was loaded as or that its data was no longer needed, and how many there were. This is normal for saves from older versions. A mod is red when one of its functions from RegisterCustomReplacement has an error, and the window shows the first error of each.
 - In development mode, the coroutines in the mod health window have buttons to pause, unpause and cancel them, which also affects the coroutines they started. Cancelling asks for confirmation first, since a cancelled coroutine can't be continued and the mod that started it may not expect it. The window and the copied health report also show when a coroutine is paused because the one that started it is, and which one that is.
+- In development mode, the mod health window has a 'Debug log' tab while all mods are selected, with switches for categories of extra messages in the game's log. The Coroutines category logs what the library does with each coroutine in every tick. Mods can list their own categories there with IlyvionDebugLogCategories.Register.
 
 ### Changed
 
 - The warning about mod versions in the main menu also lists mods that another mod checks with a VersionCheckDef and that aren't active, and says whether they are installed. If the About.xml of the mod with the VersionCheckDef lists the missing mod as a dependency, the warning has its name and buttons that open its pages, and there is no warning while one of the dependency's alternatives is active. Mods that use a VersionCheckDef for an optional mod can set optional to true in it, so that players without that mod aren't warned.
+
+### Fixed
+
+- Enabling the Coroutines category with IlyvionDebugLogCategories did nothing in the released version of the library. Its messages are now logged in development mode.
 
 ## [0.35.0] - 2026-12-26
 
