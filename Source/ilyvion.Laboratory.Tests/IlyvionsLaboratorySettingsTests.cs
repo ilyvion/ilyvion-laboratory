@@ -209,9 +209,11 @@ internal sealed class IlyvionsLaboratorySettingsTests
         "UnmarkAllAsSeen",
         TurnedOffWarningsKey,
         ShowHealthKey,
+        CopyReportKey,
     ];
 
     private const string ShowHealthKey = "ilyvion.Laboratory.Health.Settings.Open";
+    private const string CopyReportKey = "ilyvion.Laboratory.Health.Settings.Copy";
 
     private const string TurnedOffWarningsKey =
         "ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings";
@@ -562,7 +564,6 @@ internal sealed class IlyvionsLaboratorySettingsTests
     }
 
     private const string DiagnosticsKeys = "ilyvion.Laboratory.Diagnostics.";
-    private const string CopyProblemsKey = DiagnosticsKeys + "Settings.Copy";
     private const string SummaryKeys = "ilyvion.Laboratory.Health.Summary.";
 
     [Test]
@@ -573,7 +574,6 @@ internal sealed class IlyvionsLaboratorySettingsTests
         yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
 
         Expect.IsTrue(_labels.Contains((SummaryKeys + "Healthy").Translate()));
-        Expect.IsFalse(_buttonLabels.Contains(CopyProblemsKey.Translate()), "Copy button drawn");
     }
 
     [Test]
@@ -593,7 +593,6 @@ internal sealed class IlyvionsLaboratorySettingsTests
             ),
             "Lists a problem"
         );
-        Expect.IsTrue(_tooltips.Contains((CopyProblemsKey + ".Tip").Translate()), "Tooltip shown");
     }
 
     [Test]
@@ -633,7 +632,7 @@ internal sealed class IlyvionsLaboratorySettingsTests
 
     [Test]
     [ErrorsAllowed("Could not patch Unknown.Target", "Could not patch Known.")]
-    public static IEnumerator PatchProblemsCanBeCopied()
+    public static IEnumerator TheHealthReportCanBeCopied()
     {
         using var restorer = PinState();
         string? copied = null;
@@ -644,19 +643,79 @@ internal sealed class IlyvionsLaboratorySettingsTests
         );
         HealthWindowTests.RecordProblems();
 
-        yield return DrawSettings(new IlyvionsLaboratorySettings(), CopyProblemsKey);
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), CopyReportKey);
 
-        Expect.AreEqual(
-            $"{IlyvionsLaboratoryMod._mod.Content.Name}:\n"
-                + "- Could not patch Known.Fallback, IL does not match expectations: something not found.\n"
-                + "- Could not patch Known.Skipped, expected exactly one target method but found 0\n"
+        var laboratory = IlyvionsLaboratoryMod._mod.Content;
+        var version = laboratory.ModMetaData.ModVersion;
+        ExpectContains(copied, $"RimWorld {VersionControl.CurrentVersionStringWithRev}\n");
+        ExpectContains(
+            copied,
+            $"#### `{laboratory.Name}` (`{laboratory.PackageIdPlayerFacing} {version}`): incomplete\n"
                 + "\n"
-                + "Unknown mod:\n"
-                + "- Could not patch Unknown.Target, expected exactly one target method but found 0\n",
-            copied
+                + "- `Could not patch Known.Fallback, IL does not match expectations: something not found.`\n"
+                + "- `Could not patch Known.Skipped, expected exactly one target method but found 0`\n"
+                + "\n"
+                + "#### Unknown mod: incomplete\n"
+                + "\n"
+                + "- `Could not patch Unknown.Target, expected exactly one target method but found 0`\n"
         );
+        ExpectContains(
+            copied,
+            $"\n{laboratory.Name} [{laboratory.PackageIdPlayerFacing}] {version}\n"
+        );
+        foreach (var mod in LoadedModManager.RunningMods)
+        {
+            ExpectContains(copied, $"[{mod.PackageIdPlayerFacing}]");
+        }
         Expect.AreEqual(1, Messages.liveMessages.Count, "Messages shown");
         Messages.liveMessages.Clear();
+    }
+
+    private static void ExpectContains(string? text, string part) =>
+        Expect.IsTrue(
+            text != null && text.Contains(part, StringComparison.Ordinal),
+            $"'{part}' is in: {text}"
+        );
+
+    [Test]
+    public static void TheHealthReportHidesThePlayersFolders()
+    {
+        using var restorer = PinState();
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        DiagnosticsRegistry.Current.Record(
+            new TranspilerFallbackEvent(
+                "patch Some.Method",
+                $"{home}/a {GenFilePaths.ModsFolderPath}/b {GenFilePaths.SaveDataFolderPath}/c",
+                null,
+                []
+            )
+        );
+
+        var report = RunningHealthReport.Create(RunningModHealth.GetAll());
+
+        ExpectContains(report, ": [Home_dir]/a [Rimworld_dir]/Mods/b [Save_dir]/c`");
+    }
+
+    private sealed class FakeTab : HealthTab
+    {
+        public override string Title => "Translated title";
+
+        internal override HealthReportSection? ReportSection =>
+            new("Fake subsystem", [$"{Mods.Count} mods, all: {ShowsAllMods}"]);
+
+        public override void DoTabContents(Rect inRect) { }
+    }
+
+    [Test]
+    public static void TheHealthReportHasTheSectionsOfTheTabs()
+    {
+        using var restorer = PinState();
+        var mods = RunningModHealth.GetAll();
+
+        ExpectContains(
+            RunningHealthReport.Create(mods, [new FakeTab()]),
+            $"### Fake subsystem\n\n- `{mods.Count} mods, all: True`\n"
+        );
     }
 
     // Calling a reverse patch that didn't match throws, so it isn't shown as a harmless fallback.

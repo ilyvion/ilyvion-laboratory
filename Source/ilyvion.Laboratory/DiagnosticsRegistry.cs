@@ -1,8 +1,6 @@
 // DiagnosticsRegistry.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
-using System.Text;
-
 namespace ilyvion.Laboratory;
 
 /// <summary>
@@ -47,35 +45,5 @@ internal sealed class DiagnosticsRegistry
         {
             return [.. _events];
         }
-    }
-
-    /// <summary>
-    /// The untranslated text of the events in <paramref name="mods"/>, for sending to mod authors.
-    /// Leaves out the mods without events.
-    /// </summary>
-    /// <param name="mods">The mods with their events.</param>
-    /// <param name="nameOf">Gives the name to show for a mod.</param>
-    internal static string FormatReport<TMod>(
-        IEnumerable<ModHealth<TMod>> mods,
-        Func<TMod, string> nameOf
-    )
-        where TMod : class
-    {
-        var report = new StringBuilder();
-        foreach (var health in mods.Where(health => health.Events.Count > 0))
-        {
-            if (report.Length > 0)
-            {
-                _ = report.Append('\n');
-            }
-            _ = report
-                .Append(health.Mod == null ? "Unknown mod" : nameOf(health.Mod))
-                .Append(":\n");
-            foreach (var diagnosticEvent in health.Events)
-            {
-                _ = report.Append("- ").Append(diagnosticEvent.ReportText).Append('\n');
-            }
-        }
-        return report.ToString();
     }
 }

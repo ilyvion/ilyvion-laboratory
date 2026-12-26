@@ -7,7 +7,7 @@ namespace ilyvion.LaboratoryMod;
 
 /// <summary>
 /// The part of the settings page that sums up the mods' health, with buttons that open the
-/// <see cref="HealthWindow"/> and copy the problems.
+/// <see cref="HealthWindow"/> and copy the <see cref="HealthReport"/>.
 /// </summary>
 internal static class HealthSummarySection
 {
@@ -41,17 +41,16 @@ internal static class HealthSummarySection
         }
 
         if (
-            mods.Any(health => health.Events.Count > 0)
-            && DoButton(
+            DoButton(
                 ref rect,
-                LanguageData.Diagnostics.Settings.Copy.Self,
-                LanguageData.Diagnostics.Settings.Copy.Tip
+                LanguageData.Health.Settings.Copy.Self,
+                LanguageData.Health.Settings.Copy.Tip
             )
         )
         {
-            CopyToClipboard(DiagnosticsRegistry.FormatReport(mods, mod => mod.Name));
+            CopyToClipboard(RunningHealthReport.Create(mods));
             Messages.Message(
-                LanguageData.Diagnostics.Settings.Copy.Done,
+                LanguageData.Health.Settings.Copy.Done,
                 MessageTypeDefOf.TaskCompletion,
                 historical: false
             );

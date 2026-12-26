@@ -20,4 +20,7 @@
 
     <ilyvion.Laboratory.Health.Settings.Open>Show mod health</ilyvion.Laboratory.Health.Settings.Open>
     <ilyvion.Laboratory.Health.Settings.Open.Tip>Show the status of each mod that uses ilyvion's Laboratory, with the problems found in it.</ilyvion.Laboratory.Health.Settings.Open.Tip>
+    <ilyvion.Laboratory.Health.Settings.Copy>Copy health report</ilyvion.Laboratory.Health.Settings.Copy>
+    <ilyvion.Laboratory.Health.Settings.Copy.Tip>Copy the problems found, the game's version and the list of active mods, so you can paste them into a bug report.\n\nYour user name is removed from file paths in the report, and Steam IDs are removed. The report is always in English.</ilyvion.Laboratory.Health.Settings.Copy.Tip>
+    <ilyvion.Laboratory.Health.Settings.Copy.Done>Copied the health report.</ilyvion.Laboratory.Health.Settings.Copy.Done>
 </LanguageData>

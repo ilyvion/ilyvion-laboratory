@@ -249,29 +249,4 @@ public sealed class DiagnosticsRegistryTests : IDisposable
         );
         Assert.Equal(HealthStatus.Broken, Unavailable("reverse patch Target").Status);
     }
-
-    [Fact]
-    public void TheReportListsEveryEventUnderItsMod()
-    {
-        var mods = ModHealth.ForMods(
-            ["Healthy mod"],
-            [
-                Fallback("patch A", _systemAssembly),
-                Fallback("patch B", _testAssembly),
-                Fallback("patch C", _testAssembly),
-            ],
-            ModOf,
-            name => name
-        );
-
-        Assert.Equal(
-            "TEST MOD:\n"
-                + "- Could not patch B, IL does not match expectations: detail\n"
-                + "- Could not patch C, IL does not match expectations: detail\n"
-                + "\n"
-                + "Unknown mod:\n"
-                + "- Could not patch A, IL does not match expectations: detail\n",
-            DiagnosticsRegistry.FormatReport(mods, name => name.ToUpperInvariant())
-        );
-    }
 }

@@ -20,7 +20,7 @@ internal sealed class HealthWindow : Window
     private const float RowPadding = 6f;
 
     private readonly ScrollViewStatus _listScrollStatus = new();
-    private readonly IReadOnlyList<HealthTab> _tabs = [new PatchesHealthTab()];
+    private readonly IReadOnlyList<HealthTab> _tabs = HealthTab.CreateAll();
     private Tab? _currentTab;
 
     private bool _allSelected = true;

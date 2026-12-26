@@ -32,6 +32,19 @@ internal abstract class HealthTab : Tab
     }
 
     internal void ScrollToTop() => ScrollStatus = new();
+
+    /// <summary>
+    /// What the copied health report says about the subsystem and the selected mods, or
+    /// <see langword="null"/> for nothing. The report lists the mods' events by itself, so this only
+    /// has the data that isn't recorded as events.
+    /// </summary>
+    internal abstract HealthReportSection? ReportSection { get; }
+
+    /// <summary>
+    /// A tab for every subsystem, in the order in which they are shown. The
+    /// <see cref="HealthWindow"/> and the copied health report both use them.
+    /// </summary>
+    internal static IReadOnlyList<HealthTab> CreateAll() => [new PatchesHealthTab()];
 }
 
 /// <summary>
@@ -44,6 +57,8 @@ internal sealed class PatchesHealthTab : HealthTab
     public override string Title => LanguageData.Health.Tab.Patches;
 
     public override bool Show => Mods.Any(health => ProblemsOf(health).Any());
+
+    internal override HealthReportSection? ReportSection => null;
 
     private static IEnumerable<PatchProblemEvent> ProblemsOf(ModHealth<ModContentPack> health) =>
         health.Events.OfType<PatchProblemEvent>();
