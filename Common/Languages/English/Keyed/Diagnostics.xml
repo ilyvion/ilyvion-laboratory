@@ -43,4 +43,11 @@
     <ilyvion.Laboratory.Diagnostics.CacheUpdate.Failing>The value from {0} can't be updated because of an error, so the mod still uses an old one. Failed updates since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.CacheUpdate.Failing>
     <!-- params: {0}: name, {1}: count, {2}: detail -->
     <ilyvion.Laboratory.Diagnostics.CacheUpdate.Recovered>The value from {0} could not be updated for a while, but there is no problem with it any more. Failed updates since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.CacheUpdate.Recovered>
+
+    <!-- An injected field is a field that a mod adds to a class of the game or of another mod. {0}: the name of the field and what is wrong with it, in English -->
+    <!-- params: {0}: detail -->
+    <ilyvion.Laboratory.Diagnostics.InjectedField.NotBound>An injected field could not be set up. Everything in the mod that uses it causes errors.\nDetails: {0}</ilyvion.Laboratory.Diagnostics.InjectedField.NotBound>
+    <!-- {0}: the name of a part of the mod's code, {1}: the error messages, in English -->
+    <!-- params: {0}: typeName, {1}: detail -->
+    <ilyvion.Laboratory.Diagnostics.InjectedField.ScanSkipped>Could not look for injected fields in {0}, because it could not be loaded. If it has any, everything in the mod that uses them causes errors.\nDetails: {1}</ilyvion.Laboratory.Diagnostics.InjectedField.ScanSkipped>
 </LanguageData>

@@ -5,7 +5,8 @@ namespace ilyvion.Laboratory;
 
 /// <summary>
 /// Holds the problems that the library has detected in the mods using it since the game started, and
-/// which patches and integrations the mods have applied with it. Recording works from any thread, and before defs and translations are loaded.
+/// which patches, integrations and injected fields of the mods it has applied. Recording works from
+/// any thread, and before defs and translations are loaded.
 /// </summary>
 internal sealed class DiagnosticsRegistry
 {
@@ -26,6 +27,7 @@ internal sealed class DiagnosticsRegistry
     private readonly List<DiagnosticEvent> _events = [];
     private readonly HashSet<PatchSet> _patchSets = [];
     private readonly List<IntegrationResult> _integrations = [];
+    private readonly HashSet<InjectedField> _injectedFields = [];
 
     /// <summary>Adds patches that a mod has applied or tried to apply.</summary>
     internal void Record(PatchSet patchSet)
@@ -42,6 +44,24 @@ internal sealed class DiagnosticsRegistry
         lock (_gate)
         {
             _integrations.Add(integration);
+        }
+    }
+
+    /// <summary>Adds an injected field that the library has bound.</summary>
+    internal void Record(InjectedField injectedField)
+    {
+        lock (_gate)
+        {
+            _ = _injectedFields.Add(injectedField);
+        }
+    }
+
+    /// <summary>A copy of the bound injected fields recorded so far.</summary>
+    internal List<InjectedField> GetInjectedFields()
+    {
+        lock (_gate)
+        {
+            return [.. _injectedFields];
         }
     }
 

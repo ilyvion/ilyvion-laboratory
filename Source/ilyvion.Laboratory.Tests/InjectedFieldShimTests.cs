@@ -71,12 +71,12 @@ internal sealed class InjectedFieldShimTests
         _ = LogCapture.Run(
             logVerbose: true,
             devMode: false,
-            () => InjectedFieldShim.LogResult(new() { Bound = enabled })
+            () => InjectedFieldShim.LogBoundCount(enabled)
         );
         _ = LogCapture.Run(
             logVerbose: false,
             devMode: true,
-            () => InjectedFieldShim.LogResult(new() { Bound = disabled })
+            () => InjectedFieldShim.LogBoundCount(disabled)
         );
 
         LogAssertions.ExpectLoggedOnce(

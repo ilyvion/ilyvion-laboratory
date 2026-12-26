@@ -53,6 +53,11 @@ internal sealed class HealthWindowTests
         );
         restorer.Set(() => FakePatchProblems.Shown, v => FakePatchProblems.Shown = v, null);
         restorer.Set(() => RunningVersionChecks.All, v => RunningVersionChecks.All = v, []);
+        restorer.Set(
+            () => RunningInjectedFields.Current,
+            v => RunningInjectedFields.Current = v,
+            new RunningInjectedFields([], BindingIsKnown: true)
+        );
         var settings = IlyvionsLaboratoryMod._mod.Settings;
         restorer.Set(
             () => settings.AcknowledgedVersionMismatches,
@@ -575,7 +580,7 @@ internal sealed class HealthWindowTests
     /// Runs what the Laboratory does when the game throws away the running mods to load them again,
     /// without having the game do it.
     /// </summary>
-    private static void PretendModsAreReloaded()
+    internal static void PretendModsAreReloaded()
     {
         var patches = Harmony.GetPatchInfo(
             AccessTools.Method(typeof(LoadedModManager), nameof(LoadedModManager.ClearDestroy))

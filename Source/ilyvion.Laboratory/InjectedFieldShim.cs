@@ -23,6 +23,8 @@ internal static class InjectedFieldShim
         | BindingFlags.Public
         | BindingFlags.NonPublic;
 
+    private const BindingFlags AllDeclared = AllStatic | BindingFlags.Instance;
+
     private static readonly Lock gate = new();
     private static readonly HashSet<MethodBase> processed = [];
     private static readonly Dictionary<MethodBase, Plan> plans = [];
@@ -36,14 +38,15 @@ internal static class InjectedFieldShim
     }
 
     private sealed class Request(
-        string owner,
+        InjectedField field,
         MethodInfo getter,
         MethodInfo? setter,
         Type target,
         Type fieldType
     )
     {
-        public string Owner { get; } = owner;
+        public InjectedField Field { get; } = field;
+        public string Owner => Field.QualifiedName;
         public MethodInfo Getter { get; } = getter;
         public MethodInfo? Setter { get; } = setter;
         public Type Target { get; } = target;
@@ -61,15 +64,30 @@ internal static class InjectedFieldShim
 
     internal sealed class Result
     {
-        public int Bound { get; internal set; }
-        public List<string> Errors { get; } = [];
+        public List<InjectedField> Bound { get; } = [];
+        public List<InjectedFieldProblemEvent> Errors { get; } = [];
     }
 
     /// <summary>
     /// Binds the injected field accessors in every running mod's assemblies that reference
-    /// ilyvion's Laboratory, and logs the ones that can't be bound.
+    /// ilyvion's Laboratory, records the outcome in the <see cref="DiagnosticsRegistry"/>, and logs
+    /// the ones that can't be bound.
     /// </summary>
     internal static void ProcessRunningMods()
+    {
+        var result = Process(GetTypesToScan(GetRunningAssemblies()), AttributeFullName);
+        RecordResult(result);
+        LogResult(result);
+    }
+
+    /// <summary>
+    /// The injected fields that the running mods declare in assemblies that reference ilyvion's
+    /// Laboratory, whether or not they are bound.
+    /// </summary>
+    internal static List<InjectedField> FindDeclaredInRunningMods() =>
+        FindDeclared(GetTypesToScan(GetRunningAssemblies()), AttributeFullName);
+
+    private static List<Assembly> GetRunningAssemblies()
     {
         // Not a lambda: Mono loads the types of all of a class's cached lambdas at once, so one with a
         // game type would keep the unit tests, which run without the game, from using Process.
@@ -78,8 +96,7 @@ internal static class InjectedFieldShim
         {
             loadedAssemblies.AddRange(mod.assemblies.loadedAssemblies);
         }
-
-        LogResult(Process(GetTypesToScan(loadedAssemblies), AttributeFullName));
+        return loadedAssemblies;
     }
 
     /// <summary>
@@ -97,17 +114,77 @@ internal static class InjectedFieldShim
             .SelectMany(GetTypes);
     }
 
-    internal static void LogResult(Result result)
+    internal static void RecordResult(Result result)
+    {
+        foreach (var field in result.Bound)
+        {
+            DiagnosticsRegistry.Current.Record(field);
+        }
+        foreach (var error in result.Errors)
+        {
+            DiagnosticsRegistry.Current.Record(error);
+        }
+    }
+
+    private static void LogResult(Result result)
     {
         foreach (var error in result.Errors)
         {
-            Logger.LogError($"Injected field {error}");
+            Logger.LogError(error.ReportText);
         }
-        if (result.Bound > 0)
+        LogBoundCount(result.Bound.Count);
+    }
+
+    internal static void LogBoundCount(int count)
+    {
+        if (count > 0)
         {
-            Logger.LogVerbose($"Bound {result.Bound} injected field(s).");
+            Logger.LogVerbose($"Bound {count} injected field(s).");
         }
     }
+
+    /// <summary>
+    /// The injected fields declared in <paramref name="types"/>, recognized like
+    /// <see cref="Process"/> does, without checking or binding them.
+    /// </summary>
+    internal static List<InjectedField> FindDeclared(
+        IEnumerable<Type> types,
+        string attributeFullName
+    )
+    {
+        List<InjectedField> fields = [];
+        foreach (var type in types)
+        {
+            try
+            {
+                foreach (var method in type.GetMethods(AllStatic))
+                {
+                    if (FindAttribute(method, attributeFullName) is not null)
+                    {
+                        fields.Add(FieldOf(method));
+                    }
+                }
+                if (ExtensionContainerOf(type) is { } container)
+                {
+                    foreach (var property in type.GetProperties(AllDeclared))
+                    {
+                        if (FindAttribute(property, attributeFullName) is not null)
+                        {
+                            fields.Add(FieldOf(property, container));
+                        }
+                    }
+                }
+            }
+            catch (Exception e) when (IsLoadFailure(e))
+            {
+                // What can't be loaded can't be listed.
+            }
+        }
+        return fields;
+    }
+
+    private static bool IsLoadFailure(Exception e) =>
+        e is TypeLoadException or FileNotFoundException or BadImageFormatException;
 
     /// <summary>
     /// Binds the injected field accessors declared in <paramref name="types"/>, recognizing them
@@ -122,17 +199,24 @@ internal static class InjectedFieldShim
             List<Request> requests = [];
             foreach (var type in types)
             {
+                List<string> errors = [];
                 try
                 {
-                    CollectType(type, attributeFullName, requests, result.Errors);
+                    CollectType(type, attributeFullName, requests, errors);
                 }
-                catch (Exception e)
-                    when (e is TypeLoadException or FileNotFoundException or BadImageFormatException
-                    )
+                catch (Exception e) when (IsLoadFailure(e))
                 {
                     result.Errors.Add(
-                        $"scan skipped {type.FullName} ({e.GetType().Name}: {e.Message})"
+                        new InjectedFieldScanSkippedEvent(
+                            type.FullName ?? type.Name,
+                            e,
+                            type.Assembly
+                        )
                     );
+                }
+                foreach (var error in errors)
+                {
+                    result.Errors.Add(new InjectedFieldNotBoundEvent(error, null, type.Assembly));
                 }
             }
 
@@ -141,11 +225,17 @@ internal static class InjectedFieldShim
                 try
                 {
                     Bind(request);
-                    result.Bound++;
+                    result.Bound.Add(request.Field);
                 }
                 catch (Exception e)
                 {
-                    result.Errors.Add($"{request.Owner}: binding failed: {e}");
+                    result.Errors.Add(
+                        new InjectedFieldNotBoundEvent(
+                            $"{request.Owner}: binding failed.",
+                            e,
+                            request.Field.Assembly
+                        )
+                    );
                 }
             }
         }
@@ -181,22 +271,29 @@ internal static class InjectedFieldShim
             }
             if (!isStaticClass)
             {
-                errors.Add($"{Owner(method)} must be declared in a static class.");
+                errors.Add($"{FieldOf(method).QualifiedName} must be declared in a static class.");
                 continue;
             }
             CollectAccessorMethod(method, type, attribute, requests, errors);
         }
 
-        if (
-            type.IsNested
-            && type.IsSealed
-            && type.DeclaringType is { IsAbstract: true, IsSealed: true } container
-            && type.IsDefined(typeof(ExtensionAttribute), false)
-        )
+        if (ExtensionContainerOf(type) is { } container)
         {
             CollectExtensionProperties(type, container, attributeFullName, requests, errors);
         }
     }
+
+    /// <summary>
+    /// The static class with the extension block that the compiler generated
+    /// <paramref name="type"/> for, or <see langword="null"/> if it isn't such a type.
+    /// </summary>
+    private static Type? ExtensionContainerOf(Type type) =>
+        type.IsNested
+        && type.IsSealed
+        && type.DeclaringType is { IsAbstract: true, IsSealed: true } container
+        && type.IsDefined(typeof(ExtensionAttribute), false)
+            ? container
+            : null;
 
     private static void CollectAccessorMethod(
         MethodInfo accessor,
@@ -206,7 +303,8 @@ internal static class InjectedFieldShim
         List<string> errors
     )
     {
-        var owner = Owner(accessor);
+        var field = FieldOf(accessor);
+        var owner = field.QualifiedName;
         var parameters = accessor.GetParameters();
         if (parameters.Length != 1 || accessor.ReturnType == typeof(void))
         {
@@ -221,7 +319,7 @@ internal static class InjectedFieldShim
         }
 
         var request = new Request(
-            owner,
+            field,
             accessor,
             null,
             parameters[0].ParameterType,
@@ -241,14 +339,7 @@ internal static class InjectedFieldShim
         List<string> errors
     )
     {
-        var properties = marker.GetProperties(
-            BindingFlags.DeclaredOnly
-                | BindingFlags.Instance
-                | BindingFlags.Static
-                | BindingFlags.Public
-                | BindingFlags.NonPublic
-        );
-        foreach (var property in properties)
+        foreach (var property in marker.GetProperties(AllDeclared))
         {
             var attribute = FindAttribute(property, attributeFullName);
             if (attribute is null)
@@ -263,8 +354,8 @@ internal static class InjectedFieldShim
                 continue;
             }
 
-            var owner =
-                $"{container.Assembly.GetName().Name}: {container.FullName}.{property.Name}";
+            var field = FieldOf(property, container);
+            var owner = field.QualifiedName;
             if (getter is null)
             {
                 errors.Add($"{owner} needs a getter.");
@@ -320,7 +411,7 @@ internal static class InjectedFieldShim
             }
 
             var request = new Request(
-                owner,
+                field,
                 getterImplementation,
                 setterImplementation,
                 receiver,
@@ -665,6 +756,9 @@ internal static class InjectedFieldShim
     private static MethodInfo RequireMethod(Type type, string name, BindingFlags flags) =>
         type.GetMethod(name, flags) ?? throw new MissingMethodException(type.FullName, name);
 
-    private static string Owner(MethodBase method) =>
-        $"{method.Module.Assembly.GetName().Name}: {method.DeclaringType?.FullName}.{method.Name}";
+    private static InjectedField FieldOf(MethodInfo accessor) =>
+        new(accessor.Module.Assembly, $"{accessor.DeclaringType?.FullName}.{accessor.Name}");
+
+    private static InjectedField FieldOf(PropertyInfo property, Type container) =>
+        new(container.Assembly, $"{container.FullName}.{property.Name}");
 }

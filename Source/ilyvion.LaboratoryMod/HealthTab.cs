@@ -50,6 +50,7 @@ internal abstract class HealthTab : Tab
             new VersionsHealthTab(),
             new CoroutinesHealthTab(),
             new CachesHealthTab(),
+            new InjectedFieldsHealthTab(),
         ];
 }
 

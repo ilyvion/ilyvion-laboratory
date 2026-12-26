@@ -211,6 +211,14 @@ internal sealed class NonStaticFieldHost
         throw new InvalidOperationException("not injected");
 }
 
+// An accessor is only processed once, so this one is for a single test.
+internal sealed class UnboundField
+{
+    [TestInjectedField]
+    public static ref int InNonStaticClass(InjectionTarget target) =>
+        throw new InvalidOperationException("not injected");
+}
+
 /// <summary>
 /// Binds the valid declarations before any test is JIT-compiled, because Mono inlines the original
 /// accessors into a test compiled before they are patched.
@@ -237,14 +245,16 @@ public sealed class InjectedFieldShimTests : IClassFixture<ValidInjectedFields>
         [type, .. type.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)];
 
     private static List<string> ErrorsFor(Type type) =>
-        InjectedFieldShim.Process(WithNested(type), AttributeName).Errors;
+        InjectedFieldShim
+            .Process(WithNested(type), AttributeName)
+            .Errors.ConvertAll(e => e.ReportText);
 
     [Fact]
     public static void ValidDeclarationsBindWithoutErrors()
     {
         Assert.Empty(ValidInjectedFields.Result.Errors);
         // Count, Other, Pair, Counter, Names, Tag, Mood, Label and Hits.
-        Assert.Equal(9, ValidInjectedFields.Result.Bound);
+        Assert.Equal(9, ValidInjectedFields.Result.Bound.Count);
     }
 
     [Fact]
@@ -255,7 +265,7 @@ public sealed class InjectedFieldShimTests : IClassFixture<ValidInjectedFields>
             AttributeName
         );
 
-        Assert.Equal(0, result.Bound);
+        Assert.Empty(result.Bound);
         Assert.Empty(result.Errors);
     }
 
@@ -290,7 +300,117 @@ public sealed class InjectedFieldShimTests : IClassFixture<ValidInjectedFields>
         );
 
         Assert.Empty(result.Errors);
-        Assert.Equal(1, result.Bound);
+        Assert.Equal(_scannedField, Assert.Single(result.Bound));
+    }
+
+    private const string Names = "ilyvion.Laboratory.UnitTests.";
+
+    private static readonly InjectedField _scannedField = new(
+        typeof(ScannedFields).Assembly,
+        Names + "ScannedFields.Scanned"
+    );
+
+    // The outcome of binding isn't involved, so that it can be used where the game binds the fields.
+    [Fact]
+    public static void DeclaredFieldsAreFoundWithoutBindingThem()
+    {
+        var valid = InjectedFieldShim.FindDeclared(
+            WithNested(typeof(InjectionTargetFields)),
+            AttributeName
+        );
+        var invalid = InjectedFieldShim.FindDeclared(
+            [typeof(NonStaticFieldHost), .. WithNested(typeof(GenericTargetFields))],
+            AttributeName
+        );
+        var scanned = InjectedFieldShim.FindDeclared(
+            InjectedFieldShim.GetTypesToScan([typeof(ScannedFields).Assembly]),
+            typeof(ScannedInjectedFieldAttribute).FullName!
+        );
+
+        Assert.Equal(
+            ValidInjectedFields.Result.Bound.Select(field => field.Name).OrderBy(name => name),
+            valid.Select(field => field.Name).OrderBy(name => name)
+        );
+        Assert.Equal(
+            [
+                Names + "NonStaticFieldHost.InNonStaticClass",
+                Names + "GenericTargetFields.OnGeneric",
+            ],
+            invalid.Select(field => field.Name)
+        );
+        Assert.Equal(_scannedField, Assert.Single(scanned));
+    }
+
+    [Fact]
+    public static void TheOutcomeIsRecordedForTheAssemblyWithTheAccessors()
+    {
+        var original = DiagnosticsRegistry.Current;
+        var registry = DiagnosticsRegistry.Current = new DiagnosticsRegistry();
+        try
+        {
+            var assembly = typeof(ScannedFields).Assembly;
+            var error = new InjectedFieldNotBoundEvent("Some.Field is wrong.", null, assembly);
+            var result = new InjectedFieldShim.Result();
+            result.Bound.Add(_scannedField);
+            result.Errors.Add(error);
+
+            InjectedFieldShim.RecordResult(result);
+            InjectedFieldShim.RecordResult(result);
+
+            Assert.Equal(_scannedField, Assert.Single(registry.GetInjectedFields()));
+            Assert.Same(error, Assert.Single(registry.GetEvents()));
+        }
+        finally
+        {
+            DiagnosticsRegistry.Current = original;
+        }
+    }
+
+    [Fact]
+    public static void AFieldThatIsNotBoundBreaksTheModThatDeclaresIt()
+    {
+        var error = Assert.Single(
+            InjectedFieldShim.Process([typeof(UnboundField)], AttributeName).Errors
+        );
+
+        Assert.Equal(HealthStatus.Broken, error.Status);
+        Assert.Equal(typeof(UnboundField).Assembly, Assert.Single(error.Sources));
+        Assert.Equal(
+            $"Injected field {typeof(UnboundField).Assembly.GetName().Name}: "
+                + $"{Names}UnboundField.InNonStaticClass must be declared in a static class.",
+            error.ReportText
+        );
+    }
+
+    [Fact]
+    public static void AnExceptionWhileBindingIsReportedWhole()
+    {
+        var exception = new InvalidOperationException("outer", new ArgumentException("inner"));
+
+        var error = new InjectedFieldNotBoundEvent(
+            "Some.Field: binding failed.",
+            exception,
+            typeof(ScannedFields).Assembly
+        );
+
+        Assert.Equal($"Injected field Some.Field: binding failed.\n{exception}", error.ReportText);
+    }
+
+    // The type may have no injected fields, so nothing is known to be broken.
+    [Fact]
+    public static void ATypeThatCannotBeSearchedMakesTheModIncomplete()
+    {
+        var error = new InjectedFieldScanSkippedEvent(
+            "Some.Type",
+            new TypeLoadException("not there"),
+            typeof(ScannedFields).Assembly
+        );
+
+        Assert.Equal(HealthStatus.Degraded, error.Status);
+        Assert.Equal(
+            "Injected field scan skipped Some.Type (TypeLoadException: not there)",
+            error.ReportText
+        );
     }
 
     [Fact]
