@@ -56,6 +56,20 @@ public sealed class CoroutineSnapshot
     [SinceVersion(0, 34, 0)]
     public string? PredicateName { get; }
 
+    /// <summary>
+    /// The coroutine itself, whose state can have changed since.
+    /// </summary>
+    internal CoroutineHandle Handle { get; }
+
+    /// <inheritdoc cref="CoroutineHandle.IsPausedItself"/>
+    internal bool IsPausedItself { get; }
+
+    /// <summary>
+    /// The <see cref="CoroutineHandle.DebugHandle"/> of the coroutine's
+    /// <see cref="CoroutineHandle.PausedAncestor"/>, or <see langword="null"/> if it has none.
+    /// </summary>
+    internal string? PausedAncestorDebugHandle { get; }
+
     /// <inheritdoc cref="CoroutineHandle.OwnerAssembly"/>
     internal Assembly OwnerAssembly { get; }
 
@@ -73,6 +87,9 @@ public sealed class CoroutineSnapshot
 
     internal CoroutineSnapshot(CoroutineHandle handle, CoroutineScheduler scheduler)
     {
+        Handle = handle;
+        IsPausedItself = handle.IsPausedItself;
+        PausedAncestorDebugHandle = handle.PausedAncestor?.DebugHandle;
         OwnerAssembly = handle.OwnerAssembly;
         TicksAlive = scheduler.TickCount - handle.StartTick;
         AverageMilliseconds = scheduler.CostMeter?.GetAverageMilliseconds(handle);

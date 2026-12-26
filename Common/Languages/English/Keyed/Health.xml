@@ -51,6 +51,9 @@
     <ilyvion.Laboratory.Health.Coroutines.State.NotStarted>Not started yet</ilyvion.Laboratory.Health.Coroutines.State.NotStarted>
     <ilyvion.Laboratory.Health.Coroutines.State.Running>Running</ilyvion.Laboratory.Health.Coroutines.State.Running>
     <ilyvion.Laboratory.Health.Coroutines.State.Paused>Paused</ilyvion.Laboratory.Health.Coroutines.State.Paused>
+    <!-- {0}: the name of the coroutine that started this one -->
+    <!-- params: {0}: pausedCoroutine -->
+    <ilyvion.Laboratory.Health.Coroutines.State.PausedAlongWith>Paused along with {0}</ilyvion.Laboratory.Health.Coroutines.State.PausedAlongWith>
     <!-- {0}: the name of another coroutine, or a technical name such as 'ResumeAfterTicks' -->
     <!-- params: {0}: awaited -->
     <ilyvion.Laboratory.Health.Coroutines.State.Waiting>Waiting for {0}</ilyvion.Laboratory.Health.Coroutines.State.Waiting>
@@ -62,6 +65,25 @@
     <!-- {0}: a time in milliseconds, such as 0.125 -->
     <!-- params: {0}: millisecondsPerTick -->
     <ilyvion.Laboratory.Health.Coroutines.Total>All coroutines of this mod together, on average since this window was opened: {0} ms per tick</ilyvion.Laboratory.Health.Coroutines.Total>
+    <!-- Buttons next to a coroutine, only shown in development mode. {0}: how many coroutines -->
+    <ilyvion.Laboratory.Health.Coroutines.Pause>Pause</ilyvion.Laboratory.Health.Coroutines.Pause>
+    <!-- params: {0}: startedCount -->
+    <ilyvion.Laboratory.Health.Coroutines.Pause.Tip>Pause this coroutine and the coroutines it started or starts later.\n\nUnfinished coroutines it started: {0}</ilyvion.Laboratory.Health.Coroutines.Pause.Tip>
+    <ilyvion.Laboratory.Health.Coroutines.Unpause>Unpause</ilyvion.Laboratory.Health.Coroutines.Unpause>
+    <!-- params: {0}: startedCount -->
+    <ilyvion.Laboratory.Health.Coroutines.Unpause.Tip>Let this coroutine and the coroutines it started continue. Those that were paused on their own stay paused.\n\nUnfinished coroutines it started: {0}</ilyvion.Laboratory.Health.Coroutines.Unpause.Tip>
+    <!-- {0}: the name of the coroutine that started this one -->
+    <!-- params: {0}: pausedCoroutine -->
+    <ilyvion.Laboratory.Health.Coroutines.Unpause.PausedAlongWith>This coroutine was started by {0}, which is paused. It can't continue until {0} is unpaused.</ilyvion.Laboratory.Health.Coroutines.Unpause.PausedAlongWith>
+    <ilyvion.Laboratory.Health.Coroutines.Cancel>Cancel</ilyvion.Laboratory.Health.Coroutines.Cancel>
+    <!-- params: {0}: startedCount -->
+    <ilyvion.Laboratory.Health.Coroutines.Cancel.Tip>Stop this coroutine and the coroutines it started for good.\n\nUnfinished coroutines it started: {0}</ilyvion.Laboratory.Health.Coroutines.Cancel.Tip>
+    <!-- The question asked before cancelling. {0}: the name of the coroutine -->
+    <!-- params: {0}: coroutine -->
+    <ilyvion.Laboratory.Health.Coroutines.Cancel.Confirm>Cancel the coroutine {0}?\n\nIt can't be continued afterwards. The mod that started it isn't told that it has ended, so the mod may stop working properly until you load the game again.</ilyvion.Laboratory.Health.Coroutines.Cancel.Confirm>
+    <!-- Shown below the question. {0}: the names of the coroutines, one per line -->
+    <!-- params: {0}: started -->
+    <ilyvion.Laboratory.Health.Coroutines.Cancel.ConfirmStarted>These coroutines that it started are cancelled too:\n{0}</ilyvion.Laboratory.Health.Coroutines.Cancel.ConfirmStarted>
 
     <!-- Values that a mod keeps for a while instead of working them out each time -->
     <ilyvion.Laboratory.Health.Tab.Caches>Cached values</ilyvion.Laboratory.Health.Tab.Caches>

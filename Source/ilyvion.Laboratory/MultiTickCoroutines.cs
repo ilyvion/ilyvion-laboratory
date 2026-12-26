@@ -764,8 +764,37 @@ public class CoroutineHandle
     [SinceVersion(0, 30, 0)]
     public bool IsCancelled { get; private set; }
 
-    // Whether Pause() was called on this coroutine itself, as opposed to one of its parents.
-    private bool IsPausedItself { get; set; }
+    /// <summary>
+    /// Whether <see cref="Pause"/> was called on this coroutine itself, as opposed to one of its
+    /// parents.
+    /// </summary>
+    internal bool IsPausedItself { get; private set; }
+
+    /// <summary>
+    /// The closest coroutine that this one was started by, directly or indirectly, that keeps this
+    /// one paused by being paused itself, or <see langword="null"/> if there is none.
+    /// </summary>
+    internal CoroutineHandle? PausedAncestor
+    {
+        get
+        {
+            var ancestor = Parent;
+            while (ancestor is { IsPausedItself: false })
+            {
+                ancestor = ancestor.Parent;
+            }
+            return ancestor is { IsCompleted: false } ? ancestor : null;
+        }
+    }
+
+    /// <summary>
+    /// The unfinished coroutines that this one started, directly or indirectly, which are paused and
+    /// cancelled along with it.
+    /// </summary>
+    internal IEnumerable<CoroutineHandle> UnfinishedDescendants =>
+        Children
+            .Where(child => !child.IsCompleted)
+            .SelectMany(child => child.UnfinishedDescendants.Prepend(child));
 
     /// <summary>
     /// Whether the coroutine is kept from being resumed because it, or a coroutine it was started

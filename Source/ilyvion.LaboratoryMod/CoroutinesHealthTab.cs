@@ -3,16 +3,21 @@
 
 using ilyvion.Laboratory;
 using ilyvion.Laboratory.Coroutines;
+using ilyvion.Laboratory.UI;
 
 namespace ilyvion.LaboratoryMod;
 
 /// <summary>
 /// The coroutines that have failed since the game was started, the unfinished ones of the current
 /// save, and how long the coroutines of each mod take while the <see cref="HealthWindow"/> is open. A mod whose coroutines have ended since then stays listed
-/// with its cost, so that short coroutines don't make the tab come and go.
+/// with its cost, so that short coroutines don't make the tab come and go. In dev mode, unfinished
+/// coroutines can be paused and cancelled.
 /// </summary>
 internal sealed class CoroutinesHealthTab : LiveHealthTab
 {
+    private const float ButtonHeight = 24f;
+    private const float ButtonPadding = 10f;
+
     private ILookup<ModContentPack?, CoroutineSnapshot> _coroutines = Enumerable
         .Empty<CoroutineSnapshot>()
         .ToLookup(_ => (ModContentPack?)null);
@@ -63,7 +68,9 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
         || coroutine.ResumeConditionType == typeof(ResumeImmediately);
 
     private static string DescribeState(CoroutineSnapshot coroutine) =>
-        coroutine.IsPaused ? LanguageData.Health.Coroutines.State.Paused
+        coroutine is { IsPausedItself: false, PausedAncestorDebugHandle: { } ancestor }
+            ? LanguageData.Health.Coroutines.State.PausedAlongWith(ancestor)
+        : coroutine.IsPaused ? LanguageData.Health.Coroutines.State.Paused
         : !coroutine.IsStarted ? LanguageData.Health.Coroutines.State.NotStarted
         : IsRunning(coroutine) ? LanguageData.Health.Coroutines.State.Running
         : LanguageData.Health.Coroutines.State.Waiting(DebugActions.DescribeWait(coroutine));
@@ -85,7 +92,14 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
         }
         foreach (var coroutine in _coroutines[health.Mod])
         {
-            HealthDisplay.DrawText(ref rect, coroutine.DebugHandle);
+            if (Prefs.DevMode)
+            {
+                DrawNameWithButtons(ref rect, coroutine);
+            }
+            else
+            {
+                HealthDisplay.DrawText(ref rect, coroutine.DebugHandle);
+            }
             rect.xMin += Indent;
             var state = DescribeState(coroutine);
             HealthDisplay.DrawText(
@@ -100,6 +114,103 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
             );
             rect.xMin -= Indent;
         }
+    }
+
+    private void DrawNameWithButtons(ref Rect rect, CoroutineSnapshot coroutine)
+    {
+        var handle = coroutine.Handle;
+        var startedCount = handle.UnfinishedDescendants.Count();
+        var nameRect = rect;
+
+        if (
+            DrawButton(
+                ref nameRect,
+                LanguageData.Health.Coroutines.Cancel.Self,
+                LanguageData.Health.Coroutines.Cancel.Tip(startedCount)
+            )
+        )
+        {
+            ConfirmCancelling(handle);
+        }
+
+        if (!coroutine.IsPaused)
+        {
+            if (
+                DrawButton(
+                    ref nameRect,
+                    LanguageData.Health.Coroutines.Pause.Self,
+                    LanguageData.Health.Coroutines.Pause.Tip(startedCount)
+                )
+            )
+            {
+                handle.Pause();
+                RefreshSoon();
+            }
+        }
+        else if (
+            DrawButton(
+                ref nameRect,
+                LanguageData.Health.Coroutines.Unpause.Self,
+                DescribeUnpausing(coroutine, startedCount),
+                enabled: coroutine.IsPausedItself
+            )
+        )
+        {
+            handle.Unpause();
+            RefreshSoon();
+        }
+
+        HealthDisplay.DrawText(ref nameRect, coroutine.DebugHandle);
+        rect.yMin = Mathf.Max(nameRect.yMin, rect.yMin + ButtonHeight + HealthDisplay.Gap);
+    }
+
+    private static string DescribeUnpausing(CoroutineSnapshot coroutine, int startedCount)
+    {
+        List<string> texts = [];
+        if (coroutine.IsPausedItself)
+        {
+            texts.Add(LanguageData.Health.Coroutines.Unpause.Tip(startedCount));
+        }
+        if (coroutine.PausedAncestorDebugHandle is { } ancestor)
+        {
+            texts.Add(LanguageData.Health.Coroutines.Unpause.PausedAlongWith(ancestor));
+        }
+        return string.Join("\n\n", texts);
+    }
+
+    /// <summary>
+    /// Draws a button in the top right corner of <paramref name="rect"/>, and takes the width it
+    /// needs off it.
+    /// </summary>
+    private static bool DrawButton(ref Rect rect, string label, string tooltip, bool enabled = true)
+    {
+        var width = Verse.Text.CalcSize(label).x + (2f * ButtonPadding);
+        var buttonRect = new Rect(rect.xMax - width, rect.y, width, ButtonHeight);
+        rect.xMax = buttonRect.x - HealthDisplay.Gap;
+        TooltipHandler.TipRegion(buttonRect, tooltip);
+        return IlyvionWidgets.DisableableButtonText(buttonRect, label, enabled: enabled);
+    }
+
+    private void ConfirmCancelling(CoroutineHandle handle)
+    {
+        string text = LanguageData.Health.Coroutines.Cancel.Confirm(handle.DebugHandle);
+        List<string> started = [.. handle.UnfinishedDescendants.Select(h => h.DebugHandle)];
+        if (started.Count > 0)
+        {
+            var names = string.Join("\n", started);
+            text += "\n\n" + LanguageData.Health.Coroutines.Cancel.ConfirmStarted(names);
+        }
+        Find.WindowStack.Add(
+            Dialog_MessageBox.CreateConfirmation(
+                text,
+                () =>
+                {
+                    handle.Cancel();
+                    RefreshSoon();
+                },
+                destructive: true
+            )
+        );
     }
 
     private string ReportItem(ModHealth<ModContentPack> health)
@@ -117,7 +228,9 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
     private static string ReportLine(CoroutineSnapshot coroutine)
     {
         var state =
-            coroutine.IsPaused ? "paused"
+            coroutine is { IsPausedItself: false, PausedAncestorDebugHandle: { } ancestor }
+                ? $"paused along with {ancestor}"
+            : coroutine.IsPaused ? "paused"
             : !coroutine.IsStarted ? "not started"
             : IsRunning(coroutine) ? "running"
             : $"waiting for {DebugActions.DescribeWait(coroutine)}";

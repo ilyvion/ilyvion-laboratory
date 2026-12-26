@@ -270,6 +270,199 @@ internal sealed class CoroutinesHealthTabTests
         }
     }
 
+    // The buttons of the last frame, as their labels, with '-' before those that are disabled.
+    private static readonly List<string> _buttons = [];
+    private static readonly HashSet<string> _tooltips = [];
+    private static int _buttonsFrame;
+    private static int _buttonToClick = -1;
+
+    private static void RecordButton(string label, bool enabled, ref bool __result)
+    {
+        if (Event.current.type != EventType.Repaint)
+        {
+            return;
+        }
+        if (_buttonsFrame != Time.frameCount)
+        {
+            _buttonsFrame = Time.frameCount;
+            _buttons.Clear();
+        }
+        if (_buttons.Count == _buttonToClick)
+        {
+            _buttonToClick = -1;
+            __result = true;
+        }
+        _buttons.Add(enabled ? label : "-" + label);
+    }
+
+    private static void RecordTooltip(TipSignal tip)
+    {
+        if (tip.text != null)
+        {
+            _ = _tooltips.Add(tip.text);
+        }
+    }
+
+    /// <summary>
+    /// Draws <paramref name="window"/> and records its buttons and tooltips. The button numbered
+    /// <paramref name="click"/> is clicked in the first frame.
+    /// </summary>
+    private static IEnumerator DrawWithButtons(HealthWindow window, int click = -1)
+    {
+        _buttons.Clear();
+        _tooltips.Clear();
+        _buttonToClick = click;
+        using var buttons = new ScopedMethodHook(
+            AccessTools.Method(
+                typeof(UI.IlyvionWidgets),
+                nameof(UI.IlyvionWidgets.DisableableButtonText)
+            ),
+            postfix: new HarmonyMethod(typeof(CoroutinesHealthTabTests), nameof(RecordButton))
+        );
+        using var tooltips = new ScopedMethodHook(
+            AccessTools.Method(
+                typeof(TooltipHandler),
+                nameof(TooltipHandler.TipRegion),
+                [typeof(Rect), typeof(TipSignal)]
+            ),
+            prefix: new HarmonyMethod(typeof(CoroutinesHealthTabTests), nameof(RecordTooltip))
+        );
+        yield return Draw(window);
+        Expect.AreEqual(-1, _buttonToClick, "Button left to click");
+    }
+
+    private static string Buttons(params string[] keys) =>
+        string.Join(
+            ",",
+            keys.Select(key =>
+                key[0] == '-'
+                    ? "-" + Translated(CoroutineKeys + key[1..])
+                    : Translated(CoroutineKeys + key)
+            )
+        );
+
+    private static void ExpectTooltip(string key, NamedArgument argument) =>
+        Expect.IsTrue(_tooltips.Contains(Translated(CoroutineKeys + key, argument)), key);
+
+    /// <summary>Starts 'parent', which starts 'child', and returns them in that order.</summary>
+    private static CoroutineHandle[] StartParentAndChild(CoroutineScheduler scheduler)
+    {
+        CoroutineHandle? child = null;
+        static Coroutine Waits()
+        {
+            yield return new ResumeWhenTrue(() => false);
+        }
+        Coroutine StartsChild()
+        {
+            child = CoroutineScheduler.StartCoroutine(Waits(), debugHandle: "child");
+            yield return new ResumeWhenTrue(() => false);
+        }
+
+        var parent = CoroutineScheduler.StartCoroutine(StartsChild(), debugHandle: "parent");
+        scheduler.Tick();
+        return [parent, child!];
+    }
+
+    [Test]
+    public static void TheReportNamesTheCoroutineThatKeepsAnotherPaused()
+    {
+        using var restorer = PinState();
+        var family = StartParentAndChild(PinScheduler(restorer));
+        family[0].Pause();
+
+        var report = RunningHealthReport.Create(RunningModHealth.GetAll());
+
+        Expect.IsTrue(report.Contains("parent: paused, started", StringComparison.Ordinal), report);
+        Expect.IsTrue(
+            report.Contains("child: paused along with parent, started", StringComparison.Ordinal),
+            report
+        );
+    }
+
+    [Test]
+    public static IEnumerator CoroutinesOnlyHaveButtonsInDevMode()
+    {
+        using var restorer = PinState();
+        _ = StartParentAndChild(PinScheduler(restorer));
+
+        yield return DrawWithButtons(new HealthWindow());
+        Expect.AreEqual("", string.Join(",", _buttons));
+
+        Prefs.data.devMode = true;
+        yield return DrawWithButtons(new HealthWindow());
+        Expect.AreEqual(Buttons("Cancel", "Pause", "Cancel", "Pause"), string.Join(",", _buttons));
+    }
+
+    [Test]
+    public static IEnumerator ACoroutinePausedThroughItsParentCanOnlyBeUnpausedWithIt()
+    {
+        using var restorer = PinState();
+        var family = StartParentAndChild(PinScheduler(restorer));
+        Prefs.data.devMode = true;
+        var window = new HealthWindow();
+
+        yield return DrawWithButtons(window, click: 1);
+
+        Expect.IsTrue(family[0].IsPausedItself, "The parent is paused");
+        Expect.IsFalse(family[1].IsPausedItself, "The child is only paused through it");
+        Expect.AreEqual(
+            Buttons("Cancel", "Unpause", "Cancel", "-Unpause"),
+            string.Join(",", _buttons)
+        );
+        ExpectTooltip("Pause.Tip", 1);
+        ExpectTooltip("Unpause.Tip", 1);
+        ExpectTooltip("Unpause.PausedAlongWith", "parent");
+        Expect.IsTrue(
+            _labels.Any(label =>
+                label.Contains(
+                    Translated(CoroutineKeys + "State.PausedAlongWith", "parent"),
+                    StringComparison.Ordinal
+                )
+            ),
+            "The state names the parent"
+        );
+
+        yield return DrawWithButtons(window, click: 1);
+
+        Expect.IsFalse(family[0].IsPaused, "The parent is unpaused");
+        Expect.IsFalse(family[1].IsPaused, "The child is unpaused");
+    }
+
+    [Test]
+    public static IEnumerator ACoroutineIsOnlyCancelledOnceThatIsConfirmed()
+    {
+        using var restorer = PinState();
+        var family = StartParentAndChild(PinScheduler(restorer));
+        Prefs.data.devMode = true;
+        var window = new HealthWindow();
+        var before = Find.WindowStack.Windows.ToList();
+        restorer.OnDispose(() =>
+        {
+            foreach (var opened in Find.WindowStack.Windows.Except(before).ToList())
+            {
+                _ = Find.WindowStack.TryRemove(opened, doCloseSound: false);
+            }
+        });
+
+        yield return DrawWithButtons(window, click: 0);
+
+        ExpectTooltip("Cancel.Tip", 1);
+        Expect.IsFalse(family[0].IsCancelled, "Cancelled without asking");
+        var dialog = Find.WindowStack.Windows.Except(before).OfType<Dialog_MessageBox>().Single();
+        Expect.AreEqual(
+            Translated(CoroutineKeys + "Cancel.Confirm", "parent")
+                + "\n\n"
+                + Translated(CoroutineKeys + "Cancel.ConfirmStarted", "child"),
+            dialog.text.ToString()
+        );
+
+        dialog.buttonAAction();
+
+        Expect.IsTrue(family.All(handle => handle.IsCancelled), "Both are cancelled");
+        yield return DrawWithButtons(window);
+        Expect.AreEqual("", string.Join(",", _buttons));
+    }
+
     [Test]
     public static IEnumerator CoroutinesAreOnlyMeasuredWhileTheWindowIsOpen()
     {

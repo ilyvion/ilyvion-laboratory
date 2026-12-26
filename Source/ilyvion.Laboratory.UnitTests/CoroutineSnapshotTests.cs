@@ -74,6 +74,78 @@ public sealed class CoroutineSnapshotTests : CoroutineTestBase
             Assert.Equal("b", snapshots[4].AwaitedDebugHandle);
         });
 
+    /// <summary>Starts 'parent', which starts 'child', which starts 'grandchild'.</summary>
+    private static List<CoroutineHandle> StartFamily(CoroutineScheduler scheduler)
+    {
+        List<CoroutineHandle> family = [];
+        Coroutine Starts(params string[] names)
+        {
+            if (names.Length > 0)
+            {
+                family.Add(
+                    CoroutineScheduler.StartCoroutine(
+                        Starts([.. names.Skip(1)]),
+                        debugHandle: names[0]
+                    )
+                );
+            }
+            yield return new ResumeWhenTrue(() => false);
+        }
+
+        family.Add(
+            CoroutineScheduler.StartCoroutine(Starts("child", "grandchild"), debugHandle: "parent")
+        );
+        scheduler.Tick();
+        return family;
+    }
+
+    [Fact]
+    public void SnapshotsTellWhichCoroutineKeepsAnotherPaused() =>
+        WithScheduler(scheduler =>
+        {
+            static string Describe()
+            {
+                return string.Join(
+                    ", ",
+                    CoroutineScheduler
+                        .GetCoroutineSnapshots()
+                        .Select(s => $"{s.IsPausedItself}/{s.PausedAncestorDebugHandle ?? "-"}")
+                );
+            }
+
+            var family = StartFamily(scheduler);
+            Assert.Equal("False/-, False/-, False/-", Describe());
+
+            family[0].Pause();
+            Assert.Equal("True/-, False/parent, False/parent", Describe());
+
+            family[1].Pause();
+            Assert.Equal("True/-, True/parent, False/child", Describe());
+
+            family[0].Unpause();
+            Assert.Equal("False/-, True/-, False/child", Describe());
+        });
+
+    [Fact]
+    public void TheUnfinishedDescendantsAreTheCoroutinesCancelledAlongWithOne() =>
+        WithScheduler(scheduler =>
+        {
+            var family = StartFamily(scheduler);
+            var snapshots = CoroutineScheduler.GetCoroutineSnapshots();
+            Assert.Equal(family, snapshots.Select(snapshot => snapshot.Handle));
+
+            Assert.Equal([family[1], family[2]], family[0].UnfinishedDescendants);
+            Assert.Equal([family[2]], family[1].UnfinishedDescendants);
+            Assert.Empty(family[2].UnfinishedDescendants);
+
+            family[2].Cancel();
+            Assert.Equal([family[1]], family[0].UnfinishedDescendants);
+
+            family[0].Cancel();
+            Assert.True(family[1].IsCancelled);
+            Assert.Empty(family[0].UnfinishedDescendants);
+        });
+
     [Fact]
     public void SnapshotsCanBeTakenByARunningCoroutineAndByItsCallbacks() =>
         WithScheduler(scheduler =>

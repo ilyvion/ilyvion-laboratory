@@ -46,6 +46,8 @@ internal sealed class HealthWindowTests
     internal static StateRestorer PinState()
     {
         var restorer = new StateRestorer();
+        // Setting Prefs.DevMode would also change other preferences.
+        restorer.Set(() => Prefs.data.devMode, v => Prefs.data.devMode = v, false);
         restorer.Set(
             () => DiagnosticsRegistry.Current,
             v => DiagnosticsRegistry.Current = v,

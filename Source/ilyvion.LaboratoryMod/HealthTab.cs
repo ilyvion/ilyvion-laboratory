@@ -154,6 +154,9 @@ internal abstract class LiveHealthTab : ModListHealthTab
     /// <summary>Reads the data again.</summary>
     protected abstract void Refresh();
 
+    /// <summary>Has the data read again before the tab is drawn the next time.</summary>
+    protected void RefreshSoon() => _nextRefresh = 0f;
+
     protected void RefreshIfNeeded()
     {
         var source = Source;
