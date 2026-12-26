@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can cut a slice off a side of a Rect with TakeTopPart, TakeBottomPart, TakeLeftPart and TakeRightPart. They return the slice and shrink the original to what is left, so a window can be laid out from one side to the other without calculating positions.
 - Mods can add a button to a WidgetRow with ButtonCycleEnum that shows the value of an enum and changes it to the next one when clicked.
 - ScrollViewScope has VisibleRange, which returns which rows of a list with rows of equal height are visible, so that mods can draw long lists without going through every row.
+- Mods can mark a static field with the ClearOnGameEnd attribute to have it cleared whenever the player leaves a game, by going to the main menu or loading a save, so that nothing from one game ends up in the next. Collections, arrays and the library's caches are emptied, and other fields are set to their default value. A field that can't be cleared is named in an error in the log.
+- Mods can keep a value that belongs to one game in a GameScoped, which creates it when it is first used in a game and drops it when the player leaves that game.
 
 ## [0.36.0] - 2026-12-26
 

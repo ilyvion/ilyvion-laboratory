@@ -19,6 +19,8 @@ internal static class Verse_MemoryUtility_ClearAllMapsAndWorld
         {
             MultiTickCoroutineManager.Notify_LeavingCurrentGame();
             BackCompatConversions.Current.Clear();
+            // After the coroutines, whose finally blocks can still use what this clears.
+            GameEndClearing.ClearRunningMods();
         }
     }
 }

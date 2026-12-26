@@ -1,3 +1,5 @@
+using ilyvion.Laboratory;
+
 namespace ilyvion.LaboratoryMod;
 
 /// <summary>
@@ -12,5 +14,6 @@ internal static class Verse_LoadedModManager_ClearDestroy
         RunningModHealth.Forget();
         RunningVersionChecks.Forget();
         RunningInjectedFields.Forget();
+        GameEndClearing.Forget();
     }
 }

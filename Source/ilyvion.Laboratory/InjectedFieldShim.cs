@@ -87,7 +87,7 @@ internal static class InjectedFieldShim
     internal static List<InjectedField> FindDeclaredInRunningMods() =>
         FindDeclared(GetTypesToScan(GetRunningAssemblies()), AttributeFullName);
 
-    private static List<Assembly> GetRunningAssemblies()
+    internal static List<Assembly> GetRunningAssemblies()
     {
         // Not a lambda: Mono loads the types of all of a class's cached lambdas at once, so one with a
         // game type would keep the unit tests, which run without the game, from using Process.
@@ -183,7 +183,7 @@ internal static class InjectedFieldShim
         return fields;
     }
 
-    private static bool IsLoadFailure(Exception e) =>
+    internal static bool IsLoadFailure(Exception e) =>
         e is TypeLoadException or FileNotFoundException or BadImageFormatException;
 
     /// <summary>
