@@ -11,15 +11,8 @@ namespace ilyvion.LaboratoryMod;
 /// save, and how long the coroutines of each mod take while the <see cref="HealthWindow"/> is open. A mod whose coroutines have ended since then stays listed
 /// with its cost, so that short coroutines don't make the tab come and go.
 /// </summary>
-internal sealed class CoroutinesHealthTab : ModListHealthTab
+internal sealed class CoroutinesHealthTab : LiveHealthTab
 {
-    // Often enough to look live, and seldom enough to be readable.
-    private const float RefreshInterval = 0.25f;
-
-    private readonly Dictionary<Assembly, ModContentPack?> _mods = [];
-    private CoroutineScheduler? _scheduler;
-    private float _nextRefresh;
-
     private ILookup<ModContentPack?, CoroutineSnapshot> _coroutines = Enumerable
         .Empty<CoroutineSnapshot>()
         .ToLookup(_ => (ModContentPack?)null);
@@ -31,26 +24,13 @@ internal sealed class CoroutinesHealthTab : ModListHealthTab
 
     public override string Title => LanguageData.Health.Tab.Coroutines;
 
-    public override bool Show
-    {
-        get
-        {
-            Refresh();
-            return base.Show;
-        }
-    }
-
-    // The window only lists an unknown mod when it has events.
-    protected override IEnumerable<ModHealth<ModContentPack>> ListedMods =>
-        ShowsAllMods && Mods.All(health => health.Mod != null)
-            ? Mods.Append(new ModHealth<ModContentPack>(null, []))
-            : Mods;
+    protected override object? Source => CoroutineScheduler.GetCurrentScheduler();
 
     internal override HealthReportSection? ReportSection
     {
         get
         {
-            Refresh();
+            RefreshIfNeeded();
             return new("Coroutines", [.. ListedMods.Where(HasRunCoroutines).Select(ReportItem)]);
         }
     }
@@ -65,33 +45,16 @@ internal sealed class CoroutinesHealthTab : ModListHealthTab
     private bool HasRunCoroutines(ModHealth<ModContentPack> health) =>
         _coroutines.Contains(health.Mod) || _costs.Contains(health.Mod);
 
-    private void Refresh()
+    protected override void Refresh()
     {
-        var scheduler = CoroutineScheduler.GetCurrentScheduler();
-        if (scheduler == _scheduler && Time.realtimeSinceStartup < _nextRefresh)
-        {
-            return;
-        }
-        _scheduler = scheduler;
-        _nextRefresh = Time.realtimeSinceStartup + RefreshInterval;
-
         _coroutines = CoroutineScheduler
             .GetCoroutineSnapshots()
             .ToLookup(snapshot => ModOf(snapshot.OwnerAssembly));
-        var meter = scheduler?.CostMeter;
+        var meter = CoroutineScheduler.GetCurrentScheduler()?.CostMeter;
         _costs = (meter?.Owners ?? []).ToLookup(
             ModOf,
             owner => meter!.GetMillisecondsPerTick(owner)
         );
-    }
-
-    private ModContentPack? ModOf(Assembly assembly)
-    {
-        if (!_mods.TryGetValue(assembly, out var mod))
-        {
-            _mods[assembly] = mod = RunningModHealth.ModOf(assembly);
-        }
-        return mod;
     }
 
     // A coroutine that waits for ResumeImmediately runs in every tick.

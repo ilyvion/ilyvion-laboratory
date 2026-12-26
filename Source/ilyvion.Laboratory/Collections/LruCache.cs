@@ -6,11 +6,21 @@ namespace ilyvion.Laboratory.Collections;
 /// </summary>
 /// <remarks>Not thread-safe.</remarks>
 [SinceVersion(0, 23, 0)]
-public sealed class LruCache<TKey, TValue>
+public sealed class LruCache<TKey, TValue> : IMeteredCache
     where TKey : notnull
 {
     private readonly Dictionary<TKey, LinkedListNode<(TKey Key, TValue Value)>> _map;
     private readonly LinkedList<(TKey Key, TValue Value)> _order = new();
+
+    /// <summary>
+    /// The name of this cache in the mod health window, where caches of a mod with the same name are
+    /// counted together. Without one, it is named after the method that uses it first while that
+    /// window is open. Set it before the cache is used.
+    /// </summary>
+    [SinceVersion(0, 36, 0)]
+    public string? DebugName { get; set; }
+
+    MethodInfo? IMeteredCache.Updater => null;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LruCache{TKey, TValue}"/> class.
@@ -69,6 +79,7 @@ public sealed class LruCache<TKey, TValue>
             _order.Remove(node);
             _order.AddFirst(node);
             value = node.Value.Value;
+            CacheMeter.Current?.AddHit(this);
             return true;
         }
 
@@ -112,6 +123,7 @@ public sealed class LruCache<TKey, TValue>
         var node = new LinkedListNode<(TKey Key, TValue Value)>((key, value));
         _order.AddFirst(node);
         _map[key] = node;
+        CacheMeter.Current?.AddUpdate(this);
     }
 
     /// <summary>

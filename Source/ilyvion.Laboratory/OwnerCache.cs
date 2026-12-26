@@ -25,7 +25,7 @@ public sealed class OwnerCache<TOwner, TValue>(
     Func<TOwner, TValue> updater,
     int updateInterval = CacheDefaults.UpdateInterval,
     bool allowNull = false
-)
+) : IMeteredCache
     where TOwner : class
 {
     private readonly Func<TOwner, TValue> _updater =
@@ -35,6 +35,15 @@ public sealed class OwnerCache<TOwner, TValue>(
 
     // The values have no updater of their own, since it would hold a reference to the owner.
     private readonly WeakTable<TOwner, CachedValue<TValue>> _values = [];
+
+    /// <summary>
+    /// The name of this cache in the mod health window, where caches of a mod with the same name are
+    /// counted together. Without one, it is named after its updater. Set it before the cache is used.
+    /// </summary>
+    [SinceVersion(0, 36, 0)]
+    public string? DebugName { get; set; }
+
+    MethodInfo? IMeteredCache.Updater => _updater.Method;
 
     /// <summary>Gets the value for <paramref name="owner"/>, updating it first if it is stale.</summary>
     /// <param name="owner">The object the value belongs to.</param>
@@ -49,7 +58,10 @@ public sealed class OwnerCache<TOwner, TValue>(
 
         if (!_values.TryGetValue(owner, out var cachedValue))
         {
-            cachedValue = new(default!, updated: false, _updateInterval, _allowNull);
+            cachedValue = new(default!, updated: false, _updateInterval, _allowNull)
+            {
+                Container = this,
+            };
             _values.Add(owner, cachedValue);
         }
 

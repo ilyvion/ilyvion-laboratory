@@ -138,10 +138,16 @@ internal sealed class CoroutineScheduler
 
     /// <summary>
     /// Gets a readable name for a method, as 'Class.Method'. A lambda gets the name of the method
-    /// it is written in.
+    /// it is written in, and the code of an iterator that of the iterator method.
     /// </summary>
-    internal static string GetSourceName(MethodInfo method) =>
-        QualifyWithWrittenType(GetWrittenName(method.Name) ?? method.Name, method.DeclaringType);
+    internal static string GetSourceName(MethodBase method) =>
+        method is { Name: nameof(System.Collections.IEnumerator.MoveNext), DeclaringType: { } type }
+        && GetWrittenName(type.Name) != null
+            ? GetSourceName(type)
+            : QualifyWithWrittenType(
+                GetWrittenName(method.Name) ?? method.Name,
+                method.DeclaringType
+            );
 
     /// <summary>
     /// Gets the name of the method or local function that the compiler generated the given name

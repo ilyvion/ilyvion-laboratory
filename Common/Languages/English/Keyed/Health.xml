@@ -65,6 +65,12 @@
 
     <!-- Values that a mod keeps for a while instead of working them out each time -->
     <ilyvion.Laboratory.Health.Tab.Caches>Cached values</ilyvion.Laboratory.Health.Tab.Caches>
+    <!-- {0}: how many of the uses didn't need an update, such as 93.5%, {1}: how many times a kept value was used, {2}: how many times a value was worked out again -->
+    <!-- params: {0}: hitRate, {1}: hits, {2}: updates -->
+    <ilyvion.Laboratory.Health.Caches.Counts>Used without an update: {0}. Times used without an update: {1}. Updates: {2}.</ilyvion.Laboratory.Health.Caches.Counts>
+    <!-- {0}: the text above -->
+    <!-- params: {0}: counts -->
+    <ilyvion.Laboratory.Health.Caches.Total>All cached values of this mod together, since this window was opened: {0}</ilyvion.Laboratory.Health.Caches.Total>
 
     <!-- What the color and the icon of a single mod mean -->
     <!-- group: ilyvion.Laboratory.Health.Status.{status: Laboratory.HealthStatus} -->
@@ -82,6 +88,6 @@
     <ilyvion.Laboratory.Health.Settings.Open>Show mod health</ilyvion.Laboratory.Health.Settings.Open>
     <ilyvion.Laboratory.Health.Settings.Open.Tip>Show the status of each mod that uses ilyvion's Laboratory, with the problems found in it.</ilyvion.Laboratory.Health.Settings.Open.Tip>
     <ilyvion.Laboratory.Health.Settings.Copy>Copy health report</ilyvion.Laboratory.Health.Settings.Copy>
-    <ilyvion.Laboratory.Health.Settings.Copy.Tip>Copy the problems found, the patches, integrations, version checks and running coroutines of each mod, the game's version and the list of active mods, so you can paste them into a bug report.\n\nYour user name is removed from file paths in the report, and Steam IDs are removed. The report is always in English.</ilyvion.Laboratory.Health.Settings.Copy.Tip>
+    <ilyvion.Laboratory.Health.Settings.Copy.Tip>Copy the problems found, the patches, integrations, version checks, running coroutines and use of cached values of each mod, the game's version and the list of active mods, so you can paste them into a bug report.\n\nYour user name is removed from file paths in the report, and Steam IDs are removed. The report is always in English.</ilyvion.Laboratory.Health.Settings.Copy.Tip>
     <ilyvion.Laboratory.Health.Settings.Copy.Done>Copied the health report.</ilyvion.Laboratory.Health.Settings.Copy.Done>
 </LanguageData>

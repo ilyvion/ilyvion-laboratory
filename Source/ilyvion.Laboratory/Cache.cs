@@ -77,10 +77,21 @@ internal static class CacheDefaults
 [SinceVersion(0, 5, 0)]
 [method: SinceVersion(0, 5, 0)]
 public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.UpdateInterval)
+    : IMeteredCache
     where TKey : notnull
 {
     private readonly Dictionary<TKey, CachedValue<TValue>> _cacheEntries = [];
     private readonly int updateInterval = updateInterval;
+
+    /// <summary>
+    /// The name of this cache in the mod health window, where caches of a mod with the same name are
+    /// counted together. Without one, it is named after the method that uses it first while that
+    /// window is open. Set it before the cache is used.
+    /// </summary>
+    [SinceVersion(0, 36, 0)]
+    public string? DebugName { get; set; }
+
+    MethodInfo? IMeteredCache.Updater => null;
 
     /// <summary>The number of entries, including stale ones.</summary>
     [SinceVersion(0, 33, 0)]
@@ -109,7 +120,7 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
     {
         ArgumentNullException.ThrowIfNull(updater);
 
-        var cacheEntry = new CachedValue<TValue>(updater, updateInterval);
+        var cacheEntry = new CachedValue<TValue>(updater, updateInterval) { Container = this };
         _cacheEntries.Add(key, cacheEntry);
     }
 
@@ -139,7 +150,10 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
         }
         else
         {
-            var cacheEntry = new CachedValue<TValue>(value, updated: true, updateInterval);
+            var cacheEntry = new CachedValue<TValue>(value, updated: false, updateInterval)
+            {
+                Container = this,
+            };
             _ = cacheEntry.Update(value);
             _cacheEntries.Add(key, cacheEntry);
         }
@@ -181,7 +195,7 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
             return existing;
         }
 
-        var cacheEntry = new CachedValue<TValue>(updater, updateInterval);
+        var cacheEntry = new CachedValue<TValue>(updater, updateInterval) { Container = this };
         var value = cacheEntry.Value;
         _cacheEntries[key] = cacheEntry;
         return value;
@@ -242,7 +256,7 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
 /// <c>allowNull: true</c>. Use a nullable <typeparamref name="T"/> with that option.
 /// </remarks>
 [SinceVersion(0, 5, 0)]
-public class CachedValue<T>
+public class CachedValue<T> : IMeteredCache
 {
     private readonly int _updateInterval;
     private readonly bool _allowNull;
@@ -255,6 +269,23 @@ public class CachedValue<T>
 
     // The signal's raise count that _cached is up to date with.
     private int _signalCount;
+
+    // Whether a CacheMeter still has to count the initial value as an update. It can't be counted
+    // in the constructor, where the name and container aren't set yet.
+    private bool _hasUncountedInitial;
+
+    /// <summary>The cache that this value is a part of, which its use is counted for.</summary>
+    internal IMeteredCache? Container { get; init; }
+
+    /// <summary>
+    /// The name of this cache in the mod health window, where caches of a mod with the same name are
+    /// counted together. Without one, it is named after its updater, or if it has none, the
+    /// method that uses it first while that window is open. Set it before the cache is used.
+    /// </summary>
+    [SinceVersion(0, 36, 0)]
+    public string? DebugName { get; set; }
+
+    MethodInfo? IMeteredCache.Updater => _updater?.Method;
 
     /// <summary>
     /// A signal that makes the value stale when it is raised, even within the update interval. The
@@ -330,6 +361,7 @@ public class CachedValue<T>
         _cached = initial;
         _lastUpdateTick = updated ? CacheClock.TryGetCurrentTick() : null;
         _gameId = CacheClock.GetCurrentGameId();
+        _hasUncountedInitial = updated && CacheMeter.Current != null;
     }
 
     [SinceVersion(0, 5, 0)]
@@ -384,6 +416,11 @@ public class CachedValue<T>
                 throw new InvalidOperationException("_cached was null");
             }
             value = _cached!;
+            if (CacheMeter.Current is { } meter)
+            {
+                CountInitial(meter);
+                meter.AddHit(Container ?? this);
+            }
             return true;
         }
 
@@ -395,6 +432,10 @@ public class CachedValue<T>
                 : throw new InvalidOperationException("updater produced null value");
         }
 
+        if (CacheMeter.Current is { } currentMeter)
+        {
+            CountInitial(currentMeter);
+        }
         _cached = default;
         value = default;
         return false;
@@ -407,7 +448,21 @@ public class CachedValue<T>
         _lastUpdateTick = CacheClock.CurrentTick();
         _gameId = CacheClock.GetCurrentGameId();
         _signalCount = CurrentSignalCount;
+        if (CacheMeter.Current is { } meter)
+        {
+            CountInitial(meter);
+            meter.AddUpdate(Container ?? this);
+        }
         return _cached;
+    }
+
+    private void CountInitial(CacheMeter meter)
+    {
+        if (_hasUncountedInitial)
+        {
+            _hasUncountedInitial = false;
+            meter.AddUpdate(Container ?? this);
+        }
     }
 
     [SinceVersion(0, 5, 0)]
@@ -453,7 +508,7 @@ public class MultiTickCachedValue<T>(
     Func<AnyBoxed<T?>, IEnumerable<IResumeCondition>> updaterCoroutine,
     int updateInterval = CacheDefaults.UpdateInterval,
     bool allowNull = false
-) : IFailableCache
+) : IFailableCache, IMeteredCache
 {
     private readonly Func<AnyBoxed<T?>, IEnumerable<IResumeCondition>> _updaterCoroutine =
         updaterCoroutine;
@@ -464,6 +519,15 @@ public class MultiTickCachedValue<T>(
 
     // The game _lastUpdateTick and _updaterCoroutineHandle belong to.
     private int _gameId;
+
+    /// <summary>
+    /// The name of this cache in the mod health window, where caches of a mod with the same name are
+    /// counted together. Without one, it is named after its updater. Set it before the cache is used.
+    /// </summary>
+    [SinceVersion(0, 36, 0)]
+    public string? DebugName { get; set; }
+
+    MethodInfo? IMeteredCache.Updater => _updaterCoroutine.Method;
 
     /// <summary>
     /// Whether updates also make progress while the game is paused, for a value shown in a window.
@@ -512,6 +576,11 @@ public class MultiTickCachedValue<T>(
                     runWhileGamePaused: UpdateWhileGamePaused,
                     owner: _updaterCoroutine.Method.Module.Assembly
                 );
+                CacheMeter.Current?.AddUpdate(this);
+            }
+            else
+            {
+                CacheMeter.Current?.AddHit(this);
             }
         }
         return _updaterCoroutineHandle;

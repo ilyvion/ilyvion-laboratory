@@ -24,6 +24,7 @@ internal sealed class HealthWindow : Window
     private readonly ScrollViewStatus _listScrollStatus = new();
     private IReadOnlyList<HealthTab> _tabs = HealthTab.CreateAll();
     private Tab? _currentTab;
+    private readonly CacheMeter _cacheMeter = new(() => Environment.TickCount);
 
     // Tells when the game has loaded the mods again, which makes the selected one and what the tabs
     // know outdated.
@@ -47,11 +48,12 @@ internal sealed class HealthWindow : Window
     /// <summary>Opens the window, in place of one that is already open.</summary>
     internal static void Open() => Find.WindowStack.Add(new HealthWindow());
 
-    // Measures coroutines while the window is open. If the player leaves the game with it open, the
-    // measuring ends together with the game.
+    // Measures coroutines and counts the use of caches while the window is open. If the player leaves
+    // the game with it open, the measuring ends together with the game, and the counting soon after.
     public override void WindowUpdate()
     {
         base.WindowUpdate();
+        _cacheMeter.KeepCurrent();
         if (CoroutineScheduler.GetCurrentScheduler() is { } scheduler)
         {
             scheduler.CostMeter ??= new CoroutineCostMeter(Stopwatch.GetTimestamp);
@@ -61,6 +63,7 @@ internal sealed class HealthWindow : Window
     public override void PostClose()
     {
         base.PostClose();
+        _cacheMeter.Stop();
         if (CoroutineScheduler.GetCurrentScheduler() is { } scheduler)
         {
             scheduler.CostMeter = null;

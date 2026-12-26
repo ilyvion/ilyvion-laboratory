@@ -112,6 +112,63 @@ internal abstract class ModListHealthTab : HealthTab
 }
 
 /// <summary>
+/// A tab with data that changes while the game runs, which is read again a few times per second.
+/// </summary>
+internal abstract class LiveHealthTab : ModListHealthTab
+{
+    // Often enough to look live, and seldom enough to be readable.
+    private const float RefreshInterval = 0.25f;
+
+    private readonly Dictionary<Assembly, ModContentPack?> _mods = [];
+    private object? _source;
+    private float _nextRefresh;
+
+    public override bool Show
+    {
+        get
+        {
+            RefreshIfNeeded();
+            return base.Show;
+        }
+    }
+
+    // The window only lists an unknown mod when it has events.
+    protected override IEnumerable<ModHealth<ModContentPack>> ListedMods =>
+        ShowsAllMods && Mods.All(health => health.Mod != null)
+            ? Mods.Append(new ModHealth<ModContentPack>(null, []))
+            : Mods;
+
+    /// <summary>
+    /// The object that the data comes from. The data is read again immediately when it is another
+    /// one.
+    /// </summary>
+    protected abstract object? Source { get; }
+
+    /// <summary>Reads the data again.</summary>
+    protected abstract void Refresh();
+
+    protected void RefreshIfNeeded()
+    {
+        var source = Source;
+        if (source != _source || Time.realtimeSinceStartup >= _nextRefresh)
+        {
+            _source = source;
+            _nextRefresh = Time.realtimeSinceStartup + RefreshInterval;
+            Refresh();
+        }
+    }
+
+    protected ModContentPack? ModOf(Assembly assembly)
+    {
+        if (!_mods.TryGetValue(assembly, out var mod))
+        {
+            _mods[assembly] = mod = RunningModHealth.ModOf(assembly);
+        }
+        return mod;
+    }
+}
+
+/// <summary>
 /// The patches that mods could not apply, their integrations with other mods, and the patches that
 /// are in place.
 /// </summary>
