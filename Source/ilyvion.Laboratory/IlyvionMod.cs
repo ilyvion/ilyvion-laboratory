@@ -160,7 +160,12 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     {
         try
         {
-            harmony.UnpatchAll(harmony.Id);
+            // Before RimWorld 1.7, UnpatchAll also removes the patches that other Harmony ids have
+            // made with the same patch methods.
+            foreach (var original in harmony.GetPatchedMethods().ToList())
+            {
+                harmony.Unpatch(original, HarmonyPatchType.All, harmony.Id);
+            }
         }
 #pragma warning disable CA1031 // Do not catch general exception types - a broken integration must not break the rest of the mod
         catch (Exception e)

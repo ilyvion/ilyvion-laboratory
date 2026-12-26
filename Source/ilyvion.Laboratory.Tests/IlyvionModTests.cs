@@ -302,6 +302,28 @@ internal sealed class IlyvionModTests
         Expect.IsTrue(mod.Integrations.Single() == integration, "The integration is recorded");
     }
 
+    [Test]
+    [ErrorsAllowed("Integration with ilyvion's Laboratory: disabled")]
+    public static void AFailedIntegrationLeavesTheSamePatchesOfAnotherHarmonyIdInPlace()
+    {
+        const string IntegrationId = CustomHarmonyId + ".integration";
+        var mod = CreateMod();
+        using var restorer = new StateRestorer();
+        restorer.OnDispose(() =>
+        {
+            new Harmony(IntegrationId).UnpatchAll(IntegrationId);
+            new Harmony(CustomHarmonyId).UnpatchAll(CustomHarmonyId);
+        });
+        _ = mod.CallPatchAll(CustomHarmonyId);
+        restorer.Set(() => _breakPatch, v => _breakPatch = v, true);
+
+        var integration = mod.CallPatchIntegration(ActiveModId, IntegrationId);
+
+        Expect.AreEqual(ModIntegrationStatus.Failed, integration.Status);
+        Expect.IsFalse(Harmony.HasAnyPatches(IntegrationId), "The integration's patches");
+        Expect.AreEqual(2, PatchTarget(), "The mod's own patch is still applied");
+    }
+
     private DiagnosticsRegistry? _originalRegistry;
 
     // Keeps what the test mods do out of the health window.

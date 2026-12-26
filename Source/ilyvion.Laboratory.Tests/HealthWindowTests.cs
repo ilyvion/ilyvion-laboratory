@@ -389,13 +389,24 @@ internal sealed class HealthWindowTests
         Expect.IsFalse(_labels.Contains(PatchedMethod), "Lists the methods");
     }
 
+    // On RimWorld 1.6, Harmony's UnpatchAll also removes the patches that other Harmony ids have
+    // made with the same patch methods.
+    private static void RemoveOnlyPatchesOf(string harmonyId)
+    {
+        var harmony = new Harmony(harmonyId);
+        foreach (var original in harmony.GetPatchedMethods().ToList())
+        {
+            harmony.Unpatch(original, HarmonyPatchType.All, harmonyId);
+        }
+    }
+
     [Test]
     public static void PatchesThatWereRemovedAreNotInPlace()
     {
         using var restorer = PinState();
         ApplyPatches(restorer);
 
-        new Harmony(IlyvionModTests.CustomHarmonyId).UnpatchAll(IlyvionModTests.CustomHarmonyId);
+        RemoveOnlyPatchesOf(IlyvionModTests.CustomHarmonyId);
 
         var patches = new RunningModPatches();
         Expect.IsTrue(patches.KnowsPatchesOf(Laboratory), "The patches are known");
@@ -410,7 +421,7 @@ internal sealed class HealthWindowTests
         using var restorer = PinState();
         ApplyPatches(restorer);
 
-        new Harmony(IntegrationId).UnpatchAll(IntegrationId);
+        RemoveOnlyPatchesOf(IntegrationId);
 
         Expect.AreEqual(0, MethodsPatchedByTheIntegration().Count);
         Expect.IsTrue(PatchedMethods().Contains(PatchedMethod), "The mod's own patches remain");
