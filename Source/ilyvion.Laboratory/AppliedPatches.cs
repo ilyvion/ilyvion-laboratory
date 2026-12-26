@@ -56,6 +56,39 @@ internal static class AppliedPatches
             .ToLookup(patched => patched.Set, patched => patched.Text);
     }
 
+    /// <summary>
+    /// Describes the patches on <paramref name="method"/>, one for each assembly and Harmony id that
+    /// has any. The assembly is <see langword="null"/> if the patch method can't be found.
+    /// </summary>
+    internal static IEnumerable<(
+        Assembly? Assembly,
+        string HarmonyId,
+        string Text
+    )> DescribePatchesOf(MethodBase method) =>
+        PatchesOf(method)
+            .GroupBy(p => (Assembly: AssemblyOf(p.Patch), p.Patch.owner), p => p.Kind)
+            .Select(kinds =>
+                (
+                    kinds.Key.Assembly,
+                    kinds.Key.owner,
+                    $"{NameOf(method)}: {string.Join(", ", kinds.Distinct())}"
+                )
+            );
+
+    private static Assembly? AssemblyOf(Patch patch)
+    {
+        try
+        {
+            return patch.PatchMethod?.DeclaringType?.Assembly;
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - a problem in one mod's patch must not hide the others
+        catch (Exception)
+        {
+            return null;
+        }
+#pragma warning restore CA1031
+    }
+
     private static PatchSet? SetOf(Patch patch) =>
         patch.PatchMethod.DeclaringType?.Assembly is { } assembly
             ? new PatchSet(assembly, patch.owner)

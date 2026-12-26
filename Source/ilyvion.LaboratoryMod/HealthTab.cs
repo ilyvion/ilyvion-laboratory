@@ -47,6 +47,7 @@ internal abstract class HealthTab : Tab
     internal static IReadOnlyList<HealthTab> CreateAll() =>
         [
             new PatchesHealthTab(),
+            new FeaturesHealthTab(),
             new VersionsHealthTab(),
             new CoroutinesHealthTab(),
             new CachesHealthTab(),
@@ -290,6 +291,25 @@ internal sealed class PatchesHealthTab : ModListHealthTab
         DrawEvents(ref rect, ProblemsOf(health));
         DrawIntegrationsAndPatches(ref rect, health.Mod);
     }
+}
+
+/// <summary>
+/// The features that have failed or are turned off by their <see cref="FailureGuard"/>.
+/// </summary>
+internal sealed class FeaturesHealthTab : ModListHealthTab
+{
+    public override string Title => LanguageData.Health.Tab.Features;
+
+    internal override HealthReportSection? ReportSection => null;
+
+    private static IEnumerable<FeatureFailedEvent> FailuresOf(ModHealth<ModContentPack> health) =>
+        health.Events.OfType<FeatureFailedEvent>();
+
+    protected override bool HasContents(ModHealth<ModContentPack> health) =>
+        FailuresOf(health).Any();
+
+    protected override void DrawMod(ref Rect rect, ModHealth<ModContentPack> health) =>
+        DrawEvents(ref rect, FailuresOf(health));
 }
 
 /// <summary>

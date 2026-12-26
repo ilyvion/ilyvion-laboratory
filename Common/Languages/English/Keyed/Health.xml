@@ -18,6 +18,9 @@
     <!-- params: {0}: packageId -->
     <ilyvion.Laboratory.Health.Patches.IntegrationNotNeeded>The integration with {0} isn't used, because that mod isn't active.</ilyvion.Laboratory.Health.Patches.IntegrationNotNeeded>
 
+    <!-- Features of a mod that had errors, and may be turned off because of them -->
+    <ilyvion.Laboratory.Health.Tab.Features>Features</ilyvion.Laboratory.Health.Tab.Features>
+
     <ilyvion.Laboratory.Health.Tab.Versions>Versions</ilyvion.Laboratory.Health.Tab.Versions>
     <!-- The versions of a mod that another mod works with. These are used as {2} in the texts below -->
     <!-- params: {0}: minVersion -->
@@ -122,14 +125,14 @@
 
     <!-- What the color and the icon of a single mod mean -->
     <!-- group: ilyvion.Laboratory.Health.Status.{status: Laboratory.HealthStatus} -->
-    <ilyvion.Laboratory.Health.Status.Healthy>OK: No problems found. Only the patches, version checks, coroutines, cached values, save conversions and, on RimWorld 1.6 and earlier, injected fields that the mod handles with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Status.Healthy>
-    <ilyvion.Laboratory.Health.Status.Degraded>Incomplete: The game runs, but some of the mod's changes are missing, some of its values can't be updated, or another mod is missing or has a version that it doesn't work with.</ilyvion.Laboratory.Health.Status.Degraded>
+    <ilyvion.Laboratory.Health.Status.Healthy>OK: No problems found. Only the patches, features, version checks, coroutines, cached values, save conversions and, on RimWorld 1.6 and earlier, injected fields that the mod handles with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Status.Healthy>
+    <ilyvion.Laboratory.Health.Status.Degraded>Incomplete: The game runs, but some of the mod's changes are missing or turned off, some of its values can't be updated, or another mod is missing or has a version that it doesn't work with.</ilyvion.Laboratory.Health.Status.Degraded>
     <ilyvion.Laboratory.Health.Status.Broken>Broken: Something in the mod doesn't work and causes errors when it is used.</ilyvion.Laboratory.Health.Status.Broken>
 
     <!-- What the color and the icon of all mods together mean -->
-    <ilyvion.Laboratory.Health.Summary.Healthy>OK: No problems found. Only the patches, version checks, coroutines, cached values, save conversions and, on RimWorld 1.6 and earlier, injected fields that mods handle with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Summary.Healthy>
+    <ilyvion.Laboratory.Health.Summary.Healthy>OK: No problems found. Only the patches, features, version checks, coroutines, cached values, save conversions and, on RimWorld 1.6 and earlier, injected fields that mods handle with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Summary.Healthy>
     <!-- params: {0}: incompleteCount -->
-    <ilyvion.Laboratory.Health.Summary.Degraded>Incomplete: The game runs, but some of the mods' changes are missing, some of their values can't be updated, or mods are missing or have versions that don't work together. Incomplete mods: {0}.</ilyvion.Laboratory.Health.Summary.Degraded>
+    <ilyvion.Laboratory.Health.Summary.Degraded>Incomplete: The game runs, but some of the mods' changes are missing or turned off, some of their values can't be updated, or mods are missing or have versions that don't work together. Incomplete mods: {0}.</ilyvion.Laboratory.Health.Summary.Degraded>
     <!-- params: {0}: brokenCount, {1}: incompleteCount -->
     <ilyvion.Laboratory.Health.Summary.Broken>Broken: Something doesn't work and causes errors when it is used. Broken mods: {0}. Incomplete mods: {1}.</ilyvion.Laboratory.Health.Summary.Broken>
 

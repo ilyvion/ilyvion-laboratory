@@ -44,6 +44,16 @@
     <!-- params: {0}: name, {1}: count, {2}: detail -->
     <ilyvion.Laboratory.Diagnostics.CacheUpdate.Recovered>The value from {0} could not be updated for a while, but there is no problem with it any more. Failed updates since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.CacheUpdate.Recovered>
 
+    <!-- A feature of a mod, which is turned off if it has too many errors. {0}: the name of the feature, in English, {1}: how many times it has failed, {2}: the error messages, in English -->
+    <!-- params: {0}: name, {1}: count, {2}: detail -->
+    <ilyvion.Laboratory.Diagnostics.Feature.Failed>There was an error in {0}. Times this has happened since the game was started: {1}. If it happens too often, {0} is turned off.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.Feature.Failed>
+    <!-- params: {0}: name, {1}: count, {2}: detail -->
+    <ilyvion.Laboratory.Diagnostics.Feature.TurnedOff>{0} is turned off until you restart the game, because of errors in it. The rest of the mod isn't affected. Errors since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.Feature.TurnedOff>
+
+    <!-- Shown below an error. {0}: the names of the mods -->
+    <!-- params: {0}: mods -->
+    <ilyvion.Laboratory.Diagnostics.InvolvedMods>Other mods that change the code in which this happened, and may be involved: {0}</ilyvion.Laboratory.Diagnostics.InvolvedMods>
+
     <!-- An injected field is a field that a mod adds to a class of the game or of another mod. {0}: the name of the field and what is wrong with it, in English -->
     <!-- params: {0}: detail -->
     <ilyvion.Laboratory.Diagnostics.InjectedField.NotBound>An injected field could not be set up. Everything in the mod that uses it causes errors.\nDetails: {0}</ilyvion.Laboratory.Diagnostics.InjectedField.NotBound>

@@ -22,6 +22,14 @@ internal sealed class HealthWindowTabsTests
         var assembly = typeof(IlyvionsLaboratoryMod).Assembly;
         Prefs.data.devMode = true;
         ApplyPatches(restorer);
+        DiagnosticsRegistry.Current.Record(
+            new FeatureFailedEvent(
+                "Some feature",
+                new InvalidOperationException("expected"),
+                isTurnedOff: true,
+                [assembly]
+            )
+        );
         RunningVersionChecks.All = [Check("1.3", "1.2")];
         DiagnosticsRegistry.Current.Record(
             new CoroutineFailedEvent(

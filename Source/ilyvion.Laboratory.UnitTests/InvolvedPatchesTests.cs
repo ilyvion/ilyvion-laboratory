@@ -1,0 +1,147 @@
+// InvolvedPatchesTests.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
+using System.Xml;
+
+namespace ilyvion.Laboratory.UnitTests;
+
+public sealed class InvolvedPatchesTests : IDisposable
+{
+    private const string HarmonyId = "ilyvion.laboratory.unittests.involved";
+    private const string Heading =
+        "\nPatches of other mods on the methods above, which may be involved:\n";
+    private const string PatchedMethod =
+        "ilyvion.Laboratory.UnitTests.InvolvedPatchesTests.Throws(): prefix, postfix";
+
+    private static readonly Assembly _patchingAssembly = typeof(InvolvedPatchesTests).Assembly;
+
+    // Any assembly that has none of the patches.
+    private static readonly Assembly _failingAssembly = typeof(Harmony).Assembly;
+
+    private readonly Harmony _harmony = new(HarmonyId);
+
+    public InvolvedPatchesTests()
+    {
+        InvolvedPatches.NameOfMod = assembly =>
+            assembly == _patchingAssembly ? "Patching mod"
+            : assembly == _failingAssembly ? "Failing mod"
+            : null;
+        HarmonyMethod patch = new(typeof(InvolvedPatchesTests), nameof(Patch));
+        _ = _harmony.Patch(
+            AccessTools.Method(typeof(InvolvedPatchesTests), nameof(Throws)),
+            prefix: patch,
+            postfix: patch
+        );
+        _ = _harmony.Patch(
+            AccessTools.Method(typeof(InvolvedPatchesTests), nameof(NotCalled)),
+            prefix: patch
+        );
+    }
+
+    public void Dispose()
+    {
+        _harmony.UnpatchAll(HarmonyId);
+        InvolvedPatches.ResetNameOfMod();
+    }
+
+    private static void Patch() { }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Throws() => throw new InvalidOperationException("expected");
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void NotCalled() { }
+
+    private static Exception Catch(Action action) =>
+        Record.Exception(action) ?? throw new InvalidOperationException("Nothing was thrown");
+
+    private static string AddTo(Exception exception, params Assembly[] sources) =>
+        new InvolvedPatches(exception).AddToReportText("text", sources);
+
+    [Fact]
+    public void ThePatchesOfOtherModsOnTheStackAreListed() =>
+        Assert.Equal(
+            $"text{Heading}  Patching mod [{HarmonyId}]: {PatchedMethod}",
+            AddTo(Catch(Throws), _failingAssembly)
+        );
+
+    [Fact]
+    public void ThePatchesOnTheStackOfAnInnerExceptionAreListed() =>
+        Assert.Contains(
+            PatchedMethod,
+            AddTo(new InvalidOperationException("outer", Catch(Throws)), _failingAssembly),
+            StringComparison.Ordinal
+        );
+
+    [Fact]
+    public void APatchOfNoKnownModIsListedWithItsHarmonyId()
+    {
+        InvolvedPatches.NameOfMod = _ => null;
+
+        Assert.Contains(
+            $"  Unknown mod [{HarmonyId}]: ",
+            AddTo(Catch(Throws), _failingAssembly),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void TheModsOwnPatchesAreLeftOut()
+    {
+        Assert.Equal("text", AddTo(Catch(Throws), _patchingAssembly));
+
+        // Another assembly of the same mod.
+        InvolvedPatches.NameOfMod = _ => "Same mod";
+        Assert.Equal("text", AddTo(Catch(Throws), _failingAssembly));
+    }
+
+    [Fact]
+    public void AnExceptionThatPassedNoPatchedMethodAddsNothing()
+    {
+        Assert.Equal("text", AddTo(new InvalidOperationException("not thrown"), _failingAssembly));
+        Assert.Equal(
+            "text",
+            AddTo(
+                Catch(() => throw new InvalidOperationException("not in Throws")),
+                _failingAssembly
+            )
+        );
+    }
+
+    [Fact]
+    public void ARepeatedFailureIsReportedWithTheInvolvedPatches() =>
+        Assert.EndsWith(
+            $"{Heading}  Patching mod [{HarmonyId}]: {PatchedMethod}",
+            new FeatureFailedEvent(
+                "Radar",
+                Catch(Throws),
+                isTurnedOff: false,
+                [_failingAssembly]
+            ).ReportText,
+            StringComparison.Ordinal
+        );
+
+    [Fact]
+    public void AFailedBackCompatReplacementIsReportedWithTheInvolvedPatches()
+    {
+        // A function of this class would make the patches the mod's own.
+        DynamicMethod method = new(
+            "Replace",
+            typeof(Type),
+            [typeof(Type), typeof(string), typeof(XmlNode)]
+        );
+        var generator = method.GetILGenerator();
+        generator.Emit(OpCodes.Ldnull);
+        generator.Emit(OpCodes.Ret);
+        var replacement = (GetBackCompatibleType)
+            method.CreateDelegate(typeof(GetBackCompatibleType));
+
+        Assert.EndsWith(
+            $"{Heading}  Patching mod [{HarmonyId}]: {PatchedMethod}",
+            new BackCompatFailedEvent(replacement, typeof(object), "Old", Catch(Throws)).ReportText,
+            StringComparison.Ordinal
+        );
+    }
+}

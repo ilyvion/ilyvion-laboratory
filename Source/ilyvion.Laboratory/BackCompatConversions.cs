@@ -171,6 +171,7 @@ internal sealed class BackCompatFailedEvent(
     private readonly string _exceptionText = exception.ToString();
     private readonly string _messages = PatchAllFailedEvent.MessagesOf(exception);
     private readonly string _className = className;
+    private readonly InvolvedPatches _involvedPatches = new(exception);
 
     // The object is loaded as if there were no replacement, so it may be lost.
     internal override HealthStatus Status => HealthStatus.Broken;
@@ -178,10 +179,14 @@ internal sealed class BackCompatFailedEvent(
     internal string LogText { get; } =
         $"Error in the custom type replacement {NameOf(replacement)} for class '{className}' (base type '{baseType}').";
 
-    internal override string ReportText => $"{LogText}\n{_exceptionText}";
+    internal override string ReportText =>
+        _involvedPatches.AddToReportText($"{LogText}\n{_exceptionText}", Sources);
 
     internal override string DisplayText =>
-        LanguageData.Diagnostics.BackCompatFailed(Subject, _className, _messages);
+        _involvedPatches.AddToDisplayText(
+            LanguageData.Diagnostics.BackCompatFailed(Subject, _className, _messages),
+            Sources
+        );
 
     private static string NameOf(GetBackCompatibleType replacement) =>
         $"{replacement.Method.DeclaringType?.FullName}.{replacement.Method.Name}";

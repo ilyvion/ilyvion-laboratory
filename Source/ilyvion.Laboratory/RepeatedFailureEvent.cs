@@ -18,6 +18,7 @@ internal abstract class RepeatedFailureEvent(
 ) : DiagnosticEvent(subject, sources)
 {
     private readonly string _exceptionText = exception.ToString();
+    private readonly InvolvedPatches _involvedPatches = new(exception);
 
     /// <summary>The messages of the latest exception.</summary>
     protected string Messages { get; } = PatchAllFailedEvent.MessagesOf(exception);
@@ -33,10 +34,19 @@ internal abstract class RepeatedFailureEvent(
     /// <summary>What failed, in English, as the start of a sentence that ends with how often.</summary>
     protected abstract string ReportIntroduction { get; }
 
-    internal override string ReportText =>
-        Count == 1
-            ? $"{ReportIntroduction}:\n{_exceptionText}"
-            : $"{ReportIntroduction} ({Count} times, this is the latest):\n{_exceptionText}";
+    /// <summary>What failed, how often and why, translated.</summary>
+    protected abstract string DisplayDescription { get; }
+
+    internal sealed override string ReportText =>
+        _involvedPatches.AddToReportText(
+            Count == 1
+                ? $"{ReportIntroduction}:\n{_exceptionText}"
+                : $"{ReportIntroduction} ({Count} times, this is the latest):\n{_exceptionText}",
+            Sources
+        );
+
+    internal sealed override string DisplayText =>
+        _involvedPatches.AddToDisplayText(DisplayDescription, Sources);
 
     internal override void Continue(DiagnosticEvent earlier) =>
         Count += ((RepeatedFailureEvent)earlier).Count;
@@ -90,8 +100,47 @@ internal sealed class CoroutineFailedEvent(
             _ => throw new InvalidOperationException($"Unknown part {part}"),
         };
 
-    internal override string DisplayText =>
+    protected override string DisplayDescription =>
         LanguageData.Diagnostics.CoroutineFailed(part, name, Count, Messages);
+}
+
+/// <summary>
+/// A feature of a mod that failed, or was turned off by its <see cref="FailureGuard"/> because it
+/// did so too often.
+/// </summary>
+/// <param name="name">The guard's <see cref="FailureGuard.Name"/>.</param>
+/// <param name="exception">What was thrown.</param>
+/// <param name="isTurnedOff">Whether the feature is off after this failure.</param>
+/// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+internal sealed class FeatureFailedEvent(
+    string name,
+    Exception exception,
+    bool isTurnedOff,
+    IEnumerable<Assembly> sources
+) : RepeatedFailureEvent(name, exception, sources)
+{
+    private bool _isTurnedOff = isTurnedOff;
+
+    // A feature that is off causes no more errors; the mod just lacks it.
+    internal override HealthStatus Status =>
+        _isTurnedOff ? HealthStatus.Degraded : HealthStatus.Broken;
+
+    protected override string ReportIntroduction =>
+        _isTurnedOff
+            ? $"{Subject} is turned off until the game is restarted, because it failed"
+            : $"{Subject} failed";
+
+    protected override string DisplayDescription =>
+        _isTurnedOff
+            ? LanguageData.Diagnostics.Feature.TurnedOff(Subject, Count, Messages)
+            : LanguageData.Diagnostics.Feature.Failed(Subject, Count, Messages);
+
+    // Another guard with the same name can still be on.
+    internal override void Continue(DiagnosticEvent earlier)
+    {
+        base.Continue(earlier);
+        _isTurnedOff |= ((FeatureFailedEvent)earlier)._isTurnedOff;
+    }
 }
 
 /// <summary>A cache whose updates can fail.</summary>
@@ -134,7 +183,7 @@ internal sealed class CacheUpdateFailedEvent(
             ? $"Updating the value from {updaterName} fails, its previous value is kept"
             : $"Updating the value from {updaterName} failed, but no longer does";
 
-    internal override string DisplayText =>
+    protected override string DisplayDescription =>
         IsFailing
             ? LanguageData.Diagnostics.CacheUpdate.Failing(updaterName, Count, Messages)
             : LanguageData.Diagnostics.CacheUpdate.Recovered(updaterName, Count, Messages);
