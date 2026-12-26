@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-26
+
 ### Added
 
 - A mod health window lists the mods that use ilyvion's Laboratory, with the patches they could not apply, such as after a game update changed the code they patch. Each mod is green when no problems were found, amber when the game runs without some of the mod's changes, and red when something in the mod causes errors when it is used. Each status also has its own icon and text. The window covers patches that use TranspilerUtility.PatchOrOriginal, HarmonyTargetUtility.ExpectSingle, IlyvionMod.PatchAll or IlyvionMod.PatchIntegration; mods don't have to change anything to be included.
@@ -550,7 +552,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First implementation of the library.
 
-[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.35.0...HEAD
+[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.36.0...HEAD
+[0.36.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.35.0..v0.36.0
 [0.35.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.34.0..v0.35.0
 [0.34.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.33.0..v0.34.0
 [0.33.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.32.0..v0.33.0

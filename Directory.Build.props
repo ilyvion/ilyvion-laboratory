@@ -1,7 +1,7 @@
 <Project>
     <Import Project="../rimworld-utils/Common.props" />
     <PropertyGroup>
-        <VersionPrefix>0.35.0</VersionPrefix>
+        <VersionPrefix>0.36.0</VersionPrefix>
         <LanguageDataStripPrefixes>ilyvion.Laboratory.</LanguageDataStripPrefixes>
     </PropertyGroup>
 </Project>
