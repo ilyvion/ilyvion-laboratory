@@ -262,6 +262,59 @@ internal sealed class VersionCheckTests
         Expect.IsFalse(texts[0].Contains("newer version", StringComparison.Ordinal), texts[0]);
     }
 
+    private static VersionCheckDef OptionalRequirementOf(string targetModId, int minorVersion)
+    {
+        var def = RequirementOf(targetModId, minorVersion);
+        def.optional = true;
+        return def;
+    }
+
+    [Test]
+    public static void AnOptionalModThatIsNotActiveHasNoResult()
+    {
+        var def = OptionalRequirementOf(MissingModId, minorVersion: 2);
+
+        Expect.AreEqual(0, VersionCheckResult.FindAll([def], _ => { }).Count);
+        Expect.AreEqual(0, DialogTexts("1.1.9", def).Count);
+    }
+
+    [Test]
+    public static void AnOptionalModThatIsTooOldIsReported() =>
+        ExpectRequirementLine(
+            DialogTexts("1.1.9", OptionalRequirementOf(HarmonyModId, minorVersion: 2)),
+            HarmonyModId,
+            "1.2.0"
+        );
+
+    [Test]
+    public static void AnOptionalModWithAnAcceptedVersionIsCheckedButNotReported()
+    {
+        using var restorer = new StateRestorer();
+        var def = OptionalRequirementOf(HarmonyModId, minorVersion: 2);
+        SetUpVersionCheck(restorer, "1.2.0", def);
+
+        var result = VersionCheckResult.FindAll([def], _ => { }).Single();
+
+        Expect.AreEqual("1.2.0", result.InstalledVersionText);
+        Expect.AreEqual(0, result.Mismatches.Count());
+        Expect.AreEqual(0, OpenedDialogTexts().Count);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public static void AMissingModIsReportedIfOneOfTheDefsForItIsNotOptional(bool optionalFirst)
+    {
+        var optional = OptionalRequirementOf(MissingModId, minorVersion: 3);
+        var required = RequirementOf(MissingModId, minorVersion: 2);
+
+        var result = VersionCheckResult
+            .FindAll(optionalFirst ? [optional, required] : [required, optional], _ => { })
+            .Single();
+
+        Expect.IsTrue(result.Mismatches.Single().IsMissing, "The mod is reported as missing");
+        Expect.AreEqual("1.2.0", $"{result.MinVersion}");
+    }
+
     /// <summary>
     /// Finds the mod that a def of the Laboratory checks, while the Laboratory's About.xml has
     /// <paramref name="dependency"/> on it.

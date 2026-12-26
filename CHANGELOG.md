@@ -15,10 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The 'Copy health report' button in the mod settings of ilyvion's Laboratory copies a report to paste into a bug report, such as a GitHub issue. It has the problems found in each mod, the patches and integrations that are in place, the version of the game, and the active mods with their versions. User names in file paths and Steam IDs are removed from it.
 - The dev mode debug action 'Fake patch problems...' opens the mod health window with made-up patch problems, to check how it looks.
 - The mod health window and the copied health report show the version checks that mods do with a VersionCheckDef: the mod that is checked, the accepted versions, the installed version, and whether that is too old, too new or fine, or the mod is missing. A mod is amber when another mod is missing or has a version that it doesn't work with, also if you turned off the warning about it, which is marked.
+- VersionCheckDef has optional. Set it to true for a mod that yours also works without: its version is only checked while it is active, and players without it aren't warned.
 
 ### Changed
 
-- The warning about mod versions in the main menu also lists mods that another mod checks with a VersionCheckDef and that aren't active, and says whether they are installed. If the About.xml of the mod with the VersionCheckDef lists the missing mod as a dependency, the warning has its name and buttons that open its pages, and there is no warning while one of the dependency's alternatives is active. Mods that use a VersionCheckDef for an optional mod can use IlyvionMod.PatchIntegration with a minVersion for it.
+- The warning about mod versions in the main menu also lists mods that another mod checks with a VersionCheckDef and that aren't active, and says whether they are installed. If the About.xml of the mod with the VersionCheckDef lists the missing mod as a dependency, the warning has its name and buttons that open its pages, and there is no warning while one of the dependency's alternatives is active. Mods that use a VersionCheckDef for an optional mod can set optional to true in it, so that players without that mod aren't warned.
 
 ## [0.35.0] - 2026-12-26
 

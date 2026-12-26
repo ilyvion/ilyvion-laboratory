@@ -119,6 +119,10 @@ internal sealed record VersionCheckResult(
         {
             return null;
         }
+        if (def.optional && !targetMod.IsActive)
+        {
+            return null;
+        }
 
         Version? version = null;
         string? versionText = null;
