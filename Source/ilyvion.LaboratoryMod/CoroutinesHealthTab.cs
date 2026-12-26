@@ -7,8 +7,8 @@ using ilyvion.Laboratory.Coroutines;
 namespace ilyvion.LaboratoryMod;
 
 /// <summary>
-/// The unfinished coroutines of the current game, and how long the coroutines of each mod take while
-/// the <see cref="HealthWindow"/> is open. A mod whose coroutines have ended since then stays listed
+/// The coroutines that have failed since the game was started, the unfinished ones of the current
+/// save, and how long the coroutines of each mod take while the <see cref="HealthWindow"/> is open. A mod whose coroutines have ended since then stays listed
 /// with its cost, so that short coroutines don't make the tab come and go.
 /// </summary>
 internal sealed class CoroutinesHealthTab : ModListHealthTab
@@ -51,11 +51,18 @@ internal sealed class CoroutinesHealthTab : ModListHealthTab
         get
         {
             Refresh();
-            return new("Coroutines", [.. ListedMods.Where(HasContents).Select(ReportItem)]);
+            return new("Coroutines", [.. ListedMods.Where(HasRunCoroutines).Select(ReportItem)]);
         }
     }
 
+    private static IEnumerable<CoroutineFailedEvent> FailuresOf(ModHealth<ModContentPack> health) =>
+        health.Events.OfType<CoroutineFailedEvent>();
+
     protected override bool HasContents(ModHealth<ModContentPack> health) =>
+        FailuresOf(health).Any() || HasRunCoroutines(health);
+
+    // Whether there is anything about the mod besides its events.
+    private bool HasRunCoroutines(ModHealth<ModContentPack> health) =>
         _coroutines.Contains(health.Mod) || _costs.Contains(health.Mod);
 
     private void Refresh()
@@ -103,6 +110,7 @@ internal sealed class CoroutinesHealthTab : ModListHealthTab
 
     protected override void DrawMod(ref Rect rect, ModHealth<ModContentPack> health)
     {
+        DrawEvents(ref rect, FailuresOf(health));
         if (_costs.Contains(health.Mod))
         {
             HealthDisplay.DrawText(

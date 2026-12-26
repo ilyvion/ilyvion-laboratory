@@ -13,8 +13,8 @@ internal enum HealthStatus
     Healthy,
 
     /// <summary>
-    /// Amber: the game runs, but without something the mod wants, such as a change to its code or a
-    /// version of another mod that it works with.
+    /// Amber: the game runs, but without something the mod wants, such as a change to its code, a
+    /// version of another mod that it works with or an up-to-date value.
     /// </summary>
     Degraded,
 

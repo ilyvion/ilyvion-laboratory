@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mod health window and the copied health report show the version checks that mods do with a VersionCheckDef: the mod that is checked, the accepted versions, the installed version, and whether that is too old, too new or fine, or the mod is missing. A mod is amber when another mod is missing or has a version that it doesn't work with, also if you turned off the warning about it, which is marked.
 - VersionCheckDef has optional. Set it to true for a mod that yours also works without: its version is only checked while it is active, and players without it aren't warned.
 - The mod health window lists the coroutines that are running in the current game, with the mod each belongs to, whether it is running, paused or waiting and for what, how many ticks ago it was started, and how long it takes on average each time it runs. It also shows how long all coroutines of a mod take together per tick. The times are only measured while the window is open. The copied health report lists the coroutines too.
+- The mod health window lists the coroutines that have failed since the game was started, with the error and how many times it has happened. This includes errors in the callbacks and finally blocks of coroutines. A mod with a failed coroutine is red. The latest 20 different failures of each mod are kept.
+- The mod health window lists the values from MultiTickCachedValue that can't be updated because of an error, with how many updates have failed. A mod is amber while it still uses an old value because of that, and the window shows when the problem has gone away. The copied health report has the failed coroutines and updates too.
 
 ### Changed
 

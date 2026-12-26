@@ -1,0 +1,155 @@
+// RepeatedFailureEvent.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+namespace ilyvion.Laboratory;
+
+/// <summary>
+/// An exception in something that a mod does while the game runs, which can happen many times. The
+/// <see cref="DiagnosticsRegistry"/> counts the times and keeps the latest exception, as text so that
+/// it doesn't keep any of the game's objects alive.
+/// </summary>
+/// <param name="subject"><inheritdoc cref="DiagnosticEvent" path="/param[@name='subject']"/></param>
+/// <param name="exception">What was thrown.</param>
+/// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+internal abstract class RepeatedFailureEvent(
+    string subject,
+    Exception exception,
+    IEnumerable<Assembly> sources
+) : DiagnosticEvent(subject, sources)
+{
+    private readonly string _exceptionText = exception.ToString();
+
+    /// <summary>The messages of the latest exception.</summary>
+    protected string Messages { get; } = PatchAllFailedEvent.MessagesOf(exception);
+
+    /// <summary>How many times it has failed since the game was started.</summary>
+    internal int Count { get; private set; } = 1;
+
+    /// <summary>
+    /// The place of the latest failure among all that were recorded. Set by the registry.
+    /// </summary>
+    internal long RecordingNumber { get; set; }
+
+    /// <summary>What failed, in English, as the start of a sentence that ends with how often.</summary>
+    protected abstract string ReportIntroduction { get; }
+
+    internal override string ReportText =>
+        Count == 1
+            ? $"{ReportIntroduction}:\n{_exceptionText}"
+            : $"{ReportIntroduction} ({Count} times, this is the latest):\n{_exceptionText}";
+
+    internal override void Continue(DiagnosticEvent earlier) =>
+        Count += ((RepeatedFailureEvent)earlier).Count;
+}
+
+/// <summary>The part of a coroutine that threw an exception.</summary>
+internal enum CoroutinePart
+{
+    /// <summary>The code of the coroutine itself.</summary>
+    Body,
+
+    /// <summary>What the coroutine was waiting for.</summary>
+    ResumeCondition,
+
+    /// <summary>The callback for when the coroutine has ended.</summary>
+    FinishedCallback,
+
+    /// <summary>The callback for when the coroutine has failed.</summary>
+    FailedCallback,
+
+    /// <summary>
+    /// The <see langword="finally"/> blocks of the coroutine, run because it ended early.
+    /// </summary>
+    Cleanup,
+}
+
+/// <summary>
+/// A coroutine that failed, or whose callback or <see langword="finally"/> block threw an exception.
+/// </summary>
+/// <param name="name">The coroutine's <see cref="Coroutines.CoroutineHandle.Name"/>.</param>
+/// <param name="part">What threw the exception.</param>
+/// <param name="exception">What was thrown.</param>
+/// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+internal sealed class CoroutineFailedEvent(
+    string name,
+    CoroutinePart part,
+    Exception exception,
+    IEnumerable<Assembly> sources
+) : RepeatedFailureEvent($"{part} of {name}", exception, sources)
+{
+    internal override HealthStatus Status => HealthStatus.Broken;
+
+    protected override string ReportIntroduction =>
+        part switch
+        {
+            CoroutinePart.Body => $"Coroutine {name} failed",
+            CoroutinePart.ResumeCondition => $"The resume condition of coroutine {name} failed",
+            CoroutinePart.FinishedCallback => $"The finished callback of coroutine {name} failed",
+            CoroutinePart.FailedCallback => $"The failed callback of coroutine {name} failed",
+            CoroutinePart.Cleanup => $"Disposing coroutine {name} failed",
+            _ => throw new InvalidOperationException($"Unknown part {part}"),
+        };
+
+    internal override string DisplayText =>
+        LanguageData.Diagnostics.CoroutineFailed(part, name, Count, Messages);
+}
+
+/// <summary>A cache whose updates can fail.</summary>
+internal interface IFailableCache
+{
+    /// <summary>Whether the latest update failed, so that the cache has an old value.</summary>
+    bool IsFailed { get; }
+}
+
+/// <summary>
+/// Updates of a <see cref="MultiTickCachedValue{T}"/> that failed. Values with the same updater, such
+/// as one for each map, share an event.
+/// </summary>
+/// <param name="cache">The cache that kept its previous value.</param>
+/// <param name="updaterName">The name of the method that updates it.</param>
+/// <param name="exception">Why the update failed.</param>
+/// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+internal sealed class CacheUpdateFailedEvent(
+    IFailableCache cache,
+    string updaterName,
+    Exception exception,
+    IEnumerable<Assembly> sources
+) : RepeatedFailureEvent($"update {updaterName}", exception, sources)
+{
+    // Weak, so that a cache that its mod has dropped goes away and no longer counts as failing.
+    private readonly List<System.WeakReference<IFailableCache>> _caches = [new(cache)];
+
+    /// <summary>
+    /// Whether the latest update of any of the caches failed. It is <see langword="false"/> again
+    /// once they have all been updated.
+    /// </summary>
+    internal bool IsFailing =>
+        _caches.Exists(reference => reference.TryGetTarget(out var target) && target.IsFailed);
+
+    internal override HealthStatus Status =>
+        IsFailing ? HealthStatus.Degraded : HealthStatus.Healthy;
+
+    protected override string ReportIntroduction =>
+        IsFailing
+            ? $"Updating the value from {updaterName} fails, its previous value is kept"
+            : $"Updating the value from {updaterName} failed, but no longer does";
+
+    internal override string DisplayText =>
+        IsFailing
+            ? LanguageData.Diagnostics.CacheUpdate.Failing(updaterName, Count, Messages)
+            : LanguageData.Diagnostics.CacheUpdate.Recovered(updaterName, Count, Messages);
+
+    internal override void Continue(DiagnosticEvent earlier)
+    {
+        base.Continue(earlier);
+        // Using the constructor's parameter here would keep the cache alive.
+        _ = _caches[0].TryGetTarget(out var own);
+        _caches.AddRange(
+            ((CacheUpdateFailedEvent)earlier)._caches.Where(reference =>
+                reference.TryGetTarget(out var target)
+                && target.IsFailed
+                && !ReferenceEquals(target, own)
+            )
+        );
+    }
+}

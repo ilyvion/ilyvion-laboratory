@@ -1,0 +1,347 @@
+// RepeatedFailureTests.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+using System.Runtime.CompilerServices;
+
+namespace ilyvion.Laboratory.UnitTests;
+
+public sealed class RepeatedFailureTests : CoroutineTestBase
+{
+    private const string BodyLog = "MoveNext caused exception on coroutine";
+    private const string ResumeConditionLog = "The resume condition of coroutine";
+    private const string UpdateLog = "MultiTickCachedValue's updater failed";
+
+    private static readonly Assembly _testAssembly = typeof(RepeatedFailureTests).Assembly;
+
+    private readonly DiagnosticsRegistry _original = DiagnosticsRegistry.Current;
+    private readonly DiagnosticsRegistry _registry = new();
+
+    public RepeatedFailureTests()
+    {
+        DiagnosticsRegistry.Current = _registry;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        DiagnosticsRegistry.Current = _original;
+        base.Dispose(disposing);
+    }
+
+    private static Coroutine Fails(string message = "expected")
+    {
+        yield return ResumeImmediately.Singleton;
+        throw new InvalidOperationException(message);
+    }
+
+    private static Coroutine Ends()
+    {
+        yield break;
+    }
+
+    private string[] FirstLines() =>
+        [.. _registry.GetEvents().Select(e => e.ReportText.Split('\n')[0])];
+
+    // The default debug handle has a hash code, which is another one for each coroutine.
+    [Fact]
+    [WarningsExpected(BodyLog)]
+    public void ACoroutineThatFailsAgainIsCountedWithItsLatestException()
+    {
+        Fails("first").RunImmediatelyToCompletion(out _);
+        WithScheduler(scheduler =>
+        {
+            _ = CoroutineScheduler.StartCoroutine(Fails("second"));
+            _ = CoroutineScheduler.StartCoroutine<int>(_ => Fails("third"));
+            scheduler.Tick();
+            scheduler.Tick();
+        });
+
+        var recorded = Assert.IsType<CoroutineFailedEvent>(Assert.Single(_registry.GetEvents()));
+        Assert.Equal(3, recorded.Count);
+        Assert.Equal(HealthStatus.Broken, recorded.Status);
+        Assert.Equal(_testAssembly, Assert.Single(recorded.Sources));
+        Assert.StartsWith(
+            "Coroutine RepeatedFailureTests.Fails failed (3 times, this is the latest):\n"
+                + "System.InvalidOperationException: third",
+            recorded.ReportText,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    [WarningsExpected(BodyLog)]
+    public void ACoroutineIsRecordedWithTheNameItWasStartedWith() =>
+        WithScheduler(scheduler =>
+        {
+            _ = CoroutineScheduler.StartCoroutine(Fails(), debugHandle: "given name");
+            scheduler.Tick();
+            scheduler.Tick();
+
+            Assert.Equal(["Coroutine given name failed:"], FirstLines());
+        });
+
+    [Fact]
+    [WarningsExpected(ResumeConditionLog)]
+    public void AFailedResumeConditionIsRecorded()
+    {
+        static Coroutine Waits()
+        {
+            yield return new ResumeWhenTrue(() => throw new InvalidOperationException("expected"));
+        }
+
+        Waits().RunImmediatelyToCompletion(out _);
+
+        Assert.Equal(
+            ["The resume condition of coroutine RepeatedFailureTests.Waits failed:"],
+            FirstLines()
+        );
+    }
+
+    [Fact]
+    [WarningsExpected(BodyLog)]
+    [ErrorsExpected("The failed callback of", "The finished callback of")]
+    public void FailedCallbacksAreRecordedApartFromTheCoroutine() =>
+        WithScheduler(scheduler =>
+        {
+            _ = CoroutineScheduler.StartCoroutine(
+                Fails(),
+                () => throw new InvalidOperationException("finished"),
+                _ => throw new InvalidOperationException("failed"),
+                "name"
+            );
+            scheduler.Tick();
+            scheduler.Tick();
+
+            Assert.Equal(
+                [
+                    "Coroutine name failed:",
+                    "The failed callback of coroutine name failed:",
+                    "The finished callback of coroutine name failed:",
+                ],
+                FirstLines()
+            );
+        });
+
+    // The coroutine is a list, which no mod's assembly has the type of.
+    [Fact]
+    [ErrorsExpected("The finished callback of")]
+    public void AFailedCallbackComesFromTheAssemblyOfTheCallback() =>
+        WithScheduler(scheduler =>
+        {
+            List<IResumeCondition> conditions = [];
+            _ = CoroutineScheduler.StartCoroutine(
+                conditions,
+                () => throw new InvalidOperationException("expected")
+            );
+            scheduler.Tick();
+
+            Assert.Equal(_testAssembly, _registry.GetEvents().Single().Sources[0]);
+        });
+
+    [Fact]
+    [ErrorsExpected("Disposing coroutine")]
+    public void AFailedFinallyBlockIsRecorded()
+    {
+        static Coroutine CleansUp()
+        {
+            try
+            {
+                yield return ResumeImmediately.Singleton;
+            }
+            finally
+            {
+                ThrowExpected();
+            }
+        }
+
+        WithScheduler(scheduler =>
+        {
+            var handle = CoroutineScheduler.StartCoroutine(CleansUp(), debugHandle: "name");
+            scheduler.Tick();
+            handle.Cancel();
+        });
+
+        Assert.Equal(["Disposing coroutine name failed:"], FirstLines());
+    }
+
+    private static void ThrowExpected() => throw new InvalidOperationException("expected");
+
+    [Fact]
+    [ErrorsExpected("threw an exception after it was cancelled")]
+    public void AnExceptionAfterTheCoroutineWasCancelledIsRecorded()
+    {
+        CoroutineHandle? handle = null;
+
+        Coroutine CancelsItself()
+        {
+            handle!.Cancel();
+            ThrowExpected();
+            yield break;
+        }
+
+        WithScheduler(scheduler =>
+        {
+            handle = CoroutineScheduler.StartCoroutine(CancelsItself(), debugHandle: "name");
+            scheduler.Tick();
+        });
+
+        Assert.Equal(["Coroutine name failed:"], FirstLines());
+    }
+
+    [Fact]
+    public void CoroutinesThatEndOrAreCancelledAreNotRecorded()
+    {
+        WithScheduler(scheduler =>
+        {
+            _ = CoroutineScheduler.StartCoroutine(Ends());
+            CoroutineScheduler.StartCoroutine(Fails()).Cancel();
+            scheduler.Tick();
+        });
+
+        Assert.Empty(_registry.GetEvents());
+    }
+
+    private static CoroutineFailedEvent Failure(string name, params Assembly[] sources) =>
+        new(name, CoroutinePart.Body, new InvalidOperationException("expected"), sources);
+
+    [Fact]
+    public void OnlyTheLatestCoroutineFailuresOfEachModAreKept()
+    {
+        _registry.Record(new SkippedPatchEvent("patch Target", [], [_testAssembly]));
+        _registry.Record(Failure("other mod's", typeof(Harmony).Assembly));
+        for (var i = 0; i < DiagnosticsRegistry.MaxCoroutineFailures; i++)
+        {
+            _registry.Record(Failure($"job {i}", _testAssembly));
+        }
+        // Makes the second one the one that failed the longest ago.
+        _registry.Record(Failure("job 0", _testAssembly));
+
+        _registry.Record(Failure("new", _testAssembly));
+
+        var events = _registry.GetEvents();
+        Assert.Equal(DiagnosticsRegistry.MaxCoroutineFailures + 2, events.Count);
+        var texts = FirstLines();
+        Assert.Contains("Coroutine job 0 failed (2 times, this is the latest):", texts);
+        Assert.DoesNotContain("Coroutine job 1 failed:", texts);
+        Assert.Contains("Coroutine job 2 failed:", texts);
+        Assert.Contains("Coroutine new failed:", texts);
+        Assert.Contains("Coroutine other mod's failed:", texts);
+    }
+
+    private bool _updatesFail = true;
+
+    private Coroutine Updater(AnyBoxed<int> box)
+    {
+        yield return ResumeImmediately.Singleton;
+        if (_updatesFail)
+        {
+            throw new InvalidOperationException("expected");
+        }
+        box.Value = 1;
+    }
+
+    private static void Update(MultiTickCachedValue<int> cached)
+    {
+        Coroutine Root()
+        {
+            yield return cached.ForceUpdate().ResumeWhenOtherCoroutineIsCompleted();
+        }
+
+        Root().RunImmediatelyToCompletion(out _);
+    }
+
+    [Fact]
+    [WarningsExpected(UpdateLog)]
+    public void FailedCacheUpdatesAreCountedAndRecoverOnceAnUpdateSucceeds()
+    {
+        MultiTickCachedValue<int> cached = new(42, Updater);
+
+        Update(cached);
+        Update(cached);
+
+        // The coroutines of the update aren't recorded as well.
+        var recorded = Assert.IsType<CacheUpdateFailedEvent>(Assert.Single(_registry.GetEvents()));
+        Assert.Equal(2, recorded.Count);
+        Assert.Equal(HealthStatus.Degraded, recorded.Status);
+        Assert.Equal(_testAssembly, Assert.Single(recorded.Sources));
+        Assert.Equal(
+            "Updating the value from RepeatedFailureTests.Updater fails, its previous value is "
+                + "kept (2 times, this is the latest):",
+            FirstLines()[0]
+        );
+
+        _updatesFail = false;
+        Update(cached);
+
+        Assert.Same(recorded, Assert.Single(_registry.GetEvents()));
+        Assert.Equal(HealthStatus.Healthy, recorded.Status);
+        Assert.Equal(
+            "Updating the value from RepeatedFailureTests.Updater failed, but no longer does "
+                + "(2 times, this is the latest):",
+            FirstLines()[0]
+        );
+
+        _updatesFail = true;
+        Update(cached);
+
+        recorded = Assert.IsType<CacheUpdateFailedEvent>(Assert.Single(_registry.GetEvents()));
+        Assert.Equal(3, recorded.Count);
+        Assert.Equal(HealthStatus.Degraded, recorded.Status);
+    }
+
+    [Fact]
+    [WarningsExpected(UpdateLog)]
+    public void CachesWithTheSameUpdaterRecoverOnceAllOfThemAreUpdated()
+    {
+        MultiTickCachedValue<int> first = new(42, Updater);
+        MultiTickCachedValue<int> second = new(42, Updater);
+        Update(first);
+        Update(second);
+        var recorded = Assert.Single(_registry.GetEvents());
+
+        _updatesFail = false;
+        Update(second);
+        Assert.Equal(HealthStatus.Degraded, recorded.Status);
+
+        Update(first);
+        Assert.Equal(HealthStatus.Healthy, recorded.Status);
+    }
+
+    private sealed class FailingCache : IFailableCache
+    {
+        public bool IsFailed => true;
+    }
+
+    // Not inlined, so that nothing on the test's stack keeps the caches alive.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void RecordAndDropCaches(List<WeakReference> references, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            FailingCache cache = new();
+            _registry.Record(
+                new CacheUpdateFailedEvent(
+                    cache,
+                    "name",
+                    new InvalidOperationException("expected"),
+                    [_testAssembly]
+                )
+            );
+            references.Add(new WeakReference(cache));
+        }
+    }
+
+    // Many caches, since the garbage collector can keep a few alive for reasons of its own.
+    [Fact]
+    public void FailedCachesCanBeGarbageCollected()
+    {
+        List<WeakReference> references = [];
+        RecordAndDropCaches(references, 100);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.True(references.Count(reference => reference.IsAlive) < 10);
+        _ = Assert.Single(_registry.GetEvents());
+    }
+}

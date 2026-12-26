@@ -42,6 +42,12 @@ internal abstract class DiagnosticEvent(string subject, IEnumerable<Assembly> so
         && Sources.SequenceEqual(other.Sources);
 
     /// <summary>
+    /// Takes over what has to be kept of <paramref name="earlier"/>, an event about the same problem
+    /// that this one is about to take the place of.
+    /// </summary>
+    internal virtual void Continue(DiagnosticEvent earlier) { }
+
+    /// <summary>
     /// The assemblies that <paramref name="callback"/>, which a mod passed to the library, can come
     /// from: that of the object it is called on, such as the mod whose <c>LogError</c> it is, and
     /// that of its method. Leaves out the library itself.

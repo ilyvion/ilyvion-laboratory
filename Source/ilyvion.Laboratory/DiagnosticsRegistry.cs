@@ -14,6 +14,14 @@ internal sealed class DiagnosticsRegistry
     /// </summary>
     internal static DiagnosticsRegistry Current { get; set; } = new();
 
+    /// <summary>
+    /// How many different coroutine failures are kept for each mod. Mods can name their coroutines
+    /// after what they work on, so there is no end to the names.
+    /// </summary>
+    internal const int MaxCoroutineFailures = 20;
+
+    private long _lastRecordingNumber;
+
     private readonly Lock _gate = new();
     private readonly List<DiagnosticEvent> _events = [];
     private readonly HashSet<PatchSet> _patchSets = [];
@@ -62,15 +70,42 @@ internal sealed class DiagnosticsRegistry
     {
         lock (_gate)
         {
+            if (diagnosticEvent is RepeatedFailureEvent failure)
+            {
+                failure.RecordingNumber = ++_lastRecordingNumber;
+            }
+
             var index = _events.FindIndex(diagnosticEvent.ReportsSameProblemAs);
             if (index >= 0)
             {
+                diagnosticEvent.Continue(_events[index]);
                 _events[index] = diagnosticEvent;
             }
             else
             {
+                if (diagnosticEvent is CoroutineFailedEvent coroutineFailure)
+                {
+                    MakeRoomFor(coroutineFailure);
+                }
                 _events.Add(diagnosticEvent);
             }
+        }
+    }
+
+    /// <summary>
+    /// Removes the failure of a coroutine of the same mod that happened the longest ago, if there
+    /// are as many as are kept.
+    /// </summary>
+    private void MakeRoomFor(CoroutineFailedEvent failure)
+    {
+        var others = _events
+            .OfType<CoroutineFailedEvent>()
+            .Where(other => other.Sources.SequenceEqual(failure.Sources))
+            .OrderBy(other => other.RecordingNumber)
+            .ToList();
+        if (others.Count >= MaxCoroutineFailures)
+        {
+            _ = _events.Remove(others[0]);
         }
     }
 

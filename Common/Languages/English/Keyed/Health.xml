@@ -63,16 +63,19 @@
     <!-- params: {0}: millisecondsPerTick -->
     <ilyvion.Laboratory.Health.Coroutines.Total>All coroutines of this mod together, on average since this window was opened: {0} ms per tick</ilyvion.Laboratory.Health.Coroutines.Total>
 
+    <!-- Values that a mod keeps for a while instead of working them out each time -->
+    <ilyvion.Laboratory.Health.Tab.Caches>Cached values</ilyvion.Laboratory.Health.Tab.Caches>
+
     <!-- What the color and the icon of a single mod mean -->
     <!-- group: ilyvion.Laboratory.Health.Status.{status: Laboratory.HealthStatus} -->
-    <ilyvion.Laboratory.Health.Status.Healthy>OK: No problems found. Only the patches and version checks that the mod does with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Status.Healthy>
-    <ilyvion.Laboratory.Health.Status.Degraded>Incomplete: The game runs, but some of the mod's changes are missing, or another mod is missing or has a version that it doesn't work with.</ilyvion.Laboratory.Health.Status.Degraded>
+    <ilyvion.Laboratory.Health.Status.Healthy>OK: No problems found. Only the patches, version checks, coroutines and cached values that the mod handles with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Status.Healthy>
+    <ilyvion.Laboratory.Health.Status.Degraded>Incomplete: The game runs, but some of the mod's changes are missing, some of its values can't be updated, or another mod is missing or has a version that it doesn't work with.</ilyvion.Laboratory.Health.Status.Degraded>
     <ilyvion.Laboratory.Health.Status.Broken>Broken: Something in the mod doesn't work and causes errors when it is used.</ilyvion.Laboratory.Health.Status.Broken>
 
     <!-- What the color and the icon of all mods together mean -->
-    <ilyvion.Laboratory.Health.Summary.Healthy>OK: No problems found. Only the patches and version checks that mods do with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Summary.Healthy>
+    <ilyvion.Laboratory.Health.Summary.Healthy>OK: No problems found. Only the patches, version checks, coroutines and cached values that mods handle with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Summary.Healthy>
     <!-- params: {0}: incompleteCount -->
-    <ilyvion.Laboratory.Health.Summary.Degraded>Incomplete: The game runs, but some of the mods' changes are missing, or mods are missing or have versions that don't work together. Incomplete mods: {0}.</ilyvion.Laboratory.Health.Summary.Degraded>
+    <ilyvion.Laboratory.Health.Summary.Degraded>Incomplete: The game runs, but some of the mods' changes are missing, some of their values can't be updated, or mods are missing or have versions that don't work together. Incomplete mods: {0}.</ilyvion.Laboratory.Health.Summary.Degraded>
     <!-- params: {0}: brokenCount, {1}: incompleteCount -->
     <ilyvion.Laboratory.Health.Summary.Broken>Broken: Something doesn't work and causes errors when it is used. Broken mods: {0}. Incomplete mods: {1}.</ilyvion.Laboratory.Health.Summary.Broken>
 

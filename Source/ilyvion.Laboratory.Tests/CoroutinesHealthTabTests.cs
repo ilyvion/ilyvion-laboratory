@@ -125,6 +125,110 @@ internal sealed class CoroutinesHealthTabTests
         Expect.IsTrue(report.Contains(expected, StringComparison.Ordinal), report);
     }
 
+    private const string DiagnosticsKeys = "ilyvion.Laboratory.Diagnostics.";
+
+    private static CoroutineFailedEvent Failure(CoroutinePart part) =>
+        new(
+            "Some.Coroutine",
+            part,
+            new InvalidOperationException("outer", new ArgumentException("inner")),
+            [typeof(IlyvionsLaboratoryMod).Assembly]
+        );
+
+    private static string FailureText(CoroutinePart part, int count) =>
+        Translated(
+            $"{DiagnosticsKeys}CoroutineFailed.{part}",
+            "Some.Coroutine",
+            count,
+            "outer\ninner"
+        );
+
+    [Test]
+    public static IEnumerator FailedCoroutinesAreShownWithoutAGame()
+    {
+        using var restorer = PinState();
+        restorer.Set(
+            () => CoroutineScheduler.GetCurrentScheduler,
+            v => CoroutineScheduler.GetCurrentScheduler = v,
+            () => null
+        );
+        var parts = Enum.GetValues<CoroutinePart>();
+        foreach (var part in parts.Prepend(CoroutinePart.Body))
+        {
+            DiagnosticsRegistry.Current.Record(Failure(part));
+        }
+
+        yield return Draw(new HealthWindow());
+
+        Expect.AreEqual(Translated(HealthKeys + "Tab.Coroutines"), string.Join(",", _tabs));
+        Expect.IsTrue(_labels.Contains(Translated(HealthKeys + "Summary.Broken", 1, 0)), "Summary");
+        ExpectDetails([
+            Laboratory.Name,
+            .. parts.Select(part => FailureText(part, part == CoroutinePart.Body ? 2 : 1)),
+            // The tab's title is drawn after its contents.
+            Translated(HealthKeys + "Tab.Coroutines"),
+        ]);
+    }
+
+    // The report lists the events of a mod by itself.
+    [Test]
+    public static void TheReportListsAFailedCoroutineOnlyAsAProblem()
+    {
+        using var restorer = PinState();
+        _ = PinScheduler(restorer);
+        DiagnosticsRegistry.Current.Record(Failure(CoroutinePart.Body));
+
+        var report = RunningHealthReport.Create(RunningModHealth.GetAll());
+
+        Expect.IsTrue(
+            report.Contains("Coroutine Some.Coroutine failed:\n", StringComparison.Ordinal),
+            report
+        );
+        Expect.IsFalse(report.Contains("### Coroutines", StringComparison.Ordinal), report);
+    }
+
+    private sealed class Cache : IFailableCache
+    {
+        public bool IsFailed { get; set; } = true;
+    }
+
+    [Test]
+    public static IEnumerator ACachedValueIsShownAsFailingUntilItIsUpdated()
+    {
+        using var restorer = PinState();
+        _ = PinScheduler(restorer);
+        var cache = new Cache();
+        DiagnosticsRegistry.Current.Record(
+            new CacheUpdateFailedEvent(
+                cache,
+                "Some.Updater",
+                new InvalidOperationException("expected"),
+                [typeof(IlyvionsLaboratoryMod).Assembly]
+            )
+        );
+        var window = new HealthWindow();
+
+        yield return Draw(window);
+
+        Expect.AreEqual(Translated(HealthKeys + "Tab.Caches"), string.Join(",", _tabs));
+        Expect.AreEqual(HealthStatus.Degraded, _icons.Last());
+        ExpectDetails(
+            Laboratory.Name,
+            Translated(DiagnosticsKeys + "CacheUpdate.Failing", "Some.Updater", 1, "expected"),
+            Translated(HealthKeys + "Tab.Caches")
+        );
+
+        cache.IsFailed = false;
+        yield return Draw(window);
+
+        Expect.IsTrue(_icons.All(status => status == HealthStatus.Healthy), "Everything is green");
+        ExpectDetails(
+            Laboratory.Name,
+            Translated(DiagnosticsKeys + "CacheUpdate.Recovered", "Some.Updater", 1, "expected"),
+            Translated(HealthKeys + "Tab.Caches")
+        );
+    }
+
     // A list isn't in the assembly of the mod that made it, and nothing else tells whose it is.
     [Test]
     public static IEnumerator ACoroutineOfAnUnknownModIsShownWithAllMods()

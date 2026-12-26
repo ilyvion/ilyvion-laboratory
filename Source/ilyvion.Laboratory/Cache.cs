@@ -453,7 +453,7 @@ public class MultiTickCachedValue<T>(
     Func<AnyBoxed<T?>, IEnumerable<IResumeCondition>> updaterCoroutine,
     int updateInterval = CacheDefaults.UpdateInterval,
     bool allowNull = false
-)
+) : IFailableCache
 {
     private readonly Func<AnyBoxed<T?>, IEnumerable<IResumeCondition>> _updaterCoroutine =
         updaterCoroutine;
@@ -570,6 +570,15 @@ public class MultiTickCachedValue<T>(
             );
         }
         LastFailure = failure;
+        var updater = _updaterCoroutine.Method;
+        DiagnosticsRegistry.Current.Record(
+            new CacheUpdateFailedEvent(
+                this,
+                CoroutineScheduler.GetSourceName(updater),
+                failure,
+                [updater.Module.Assembly]
+            )
+        );
         return failure;
     }
 

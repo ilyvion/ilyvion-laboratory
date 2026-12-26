@@ -23,4 +23,24 @@
     <!-- {0}: the name of the other mod -->
     <!-- params: {0}: modName, {1}: minVersion, {2}: installedVersion -->
     <ilyvion.Laboratory.Diagnostics.Integration.TooOld>The integration with {0} is turned off, because it needs at least version {1} of that mod, but {2} is installed. Updating {0} may help.</ilyvion.Laboratory.Diagnostics.Integration.TooOld>
+
+    <!-- An error in a coroutine, which is a task of a mod that the game works on a bit at a time, over many ticks. {0}: the name of the coroutine, such as 'StockCounter.CountItems', {1}: how many times it has happened, {2}: the error messages, in English -->
+    <!-- group: ilyvion.Laboratory.Diagnostics.CoroutineFailed.{part: Laboratory.CoroutinePart} -->
+    <!-- params: {0}: name, {1}: count, {2}: detail -->
+    <ilyvion.Laboratory.Diagnostics.CoroutineFailed.Body>The coroutine {0} stopped because of an error. Times this has happened since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.CoroutineFailed.Body>
+    <!-- The error was in checking whether the coroutine can continue, or in another coroutine that it waited for -->
+    <!-- params: {0}: name, {1}: count, {2}: detail -->
+    <ilyvion.Laboratory.Diagnostics.CoroutineFailed.ResumeCondition>The coroutine {0} stopped because of an error in what it was waiting for. Times this has happened since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.CoroutineFailed.ResumeCondition>
+    <!-- params: {0}: name, {1}: count, {2}: detail -->
+    <ilyvion.Laboratory.Diagnostics.CoroutineFailed.FinishedCallback>There was an error in what the mod does after the coroutine {0} has ended. Times this has happened since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.CoroutineFailed.FinishedCallback>
+    <!-- params: {0}: name, {1}: count, {2}: detail -->
+    <ilyvion.Laboratory.Diagnostics.CoroutineFailed.FailedCallback>There was an error in what the mod does after the coroutine {0} has failed. Times this has happened since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.CoroutineFailed.FailedCallback>
+    <!-- params: {0}: name, {1}: count, {2}: detail -->
+    <ilyvion.Laboratory.Diagnostics.CoroutineFailed.Cleanup>There was an error while the coroutine {0} cleaned up after itself. Times this has happened since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.CoroutineFailed.Cleanup>
+
+    <!-- A value, such as a number of items, that a mod updates now and then. {0}: the name of the code that updates it, such as 'StockCounter.CountItems', {1}: how many times the update has failed, {2}: the error messages, in English -->
+    <!-- params: {0}: name, {1}: count, {2}: detail -->
+    <ilyvion.Laboratory.Diagnostics.CacheUpdate.Failing>The value from {0} can't be updated because of an error, so the mod still uses an old one. Failed updates since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.CacheUpdate.Failing>
+    <!-- params: {0}: name, {1}: count, {2}: detail -->
+    <ilyvion.Laboratory.Diagnostics.CacheUpdate.Recovered>The value from {0} could not be updated for a while, but there is no problem with it any more. Failed updates since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.CacheUpdate.Recovered>
 </LanguageData>

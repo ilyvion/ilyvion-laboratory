@@ -405,6 +405,7 @@ internal sealed class CoroutineScheduler
             GetOwner(body, currentlyRunningCoroutine),
             result,
             currentlyRunningCoroutine,
+            debugHandle ?? GetSourceName(body),
             debugHandle ?? GetDefaultDebugHandle(body),
             coroutineFinishedCallback,
             coroutineFailedCallback,
@@ -459,6 +460,7 @@ internal sealed class CoroutineScheduler
             coroutine.GetEnumerator(),
             owner ?? GetOwner(coroutine, parent),
             parent,
+            debugHandle ?? GetSourceName(coroutine),
             debugHandle ?? GetDefaultDebugHandle(coroutine),
             coroutineFinishedCallback,
             coroutineFailedCallback,
@@ -486,8 +488,11 @@ internal sealed class CoroutineScheduler
             : assembly;
     }
 
+    private static string GetSourceName(IEnumerable<IResumeCondition> coroutine) =>
+        sourceNames.GetOrAdd(coroutine.GetType(), GetSourceName);
+
     private static string GetDefaultDebugHandle(IEnumerable<IResumeCondition> coroutine) =>
-        $"{sourceNames.GetOrAdd(coroutine.GetType(), GetSourceName)}({coroutine.GetHashCode()})";
+        $"{GetSourceName(coroutine)}({coroutine.GetHashCode()})";
 
     /// <summary>
     /// Adds the coroutine of a new handle to the list it is to run on, or cancels it if it must not
@@ -564,6 +569,7 @@ internal sealed class CoroutineScheduler
                 coroutine.GetEnumerator(),
                 GetOwner(coroutine, currentlyRunningCoroutine),
                 null,
+                GetSourceName(coroutine),
                 $"Immediate({coroutine.GetHashCode()})",
                 null,
                 null
@@ -804,6 +810,12 @@ public class CoroutineHandle
     public string DebugHandle { get; }
 
     /// <summary>
+    /// The name given when the coroutine was started, or else that of the method that created it.
+    /// Unlike <see cref="DebugHandle"/>, it is then the same each time the method is called.
+    /// </summary>
+    internal string Name { get; }
+
+    /// <summary>
     /// The resume condition the coroutine is suspended on, or <see langword="null"/> if it hasn't
     /// started, is running or has ended.
     /// </summary>
@@ -833,6 +845,7 @@ public class CoroutineHandle
         IEnumerator<IResumeCondition> coroutine,
         Assembly ownerAssembly,
         CoroutineHandle? parent,
+        string name,
         string debugHandle,
         Action? coroutineFinishedCallback,
         Action<Exception>? coroutineFailedCallback,
@@ -844,6 +857,7 @@ public class CoroutineHandle
         OwnerAssembly = ownerAssembly;
         Parent = parent;
         parent?.Children.Add(this);
+        Name = name;
         DebugHandle = debugHandle;
         _coroutineFinishedCallback = coroutineFinishedCallback;
         _coroutineFailedCallback = coroutineFailedCallback;
@@ -936,6 +950,7 @@ public class CoroutineHandle
                     $"Coroutine {DebugHandle} threw an exception after it was cancelled:\n"
                         + exception
                 );
+                RecordFailure(CoroutinePart.Body, exception);
                 (exceptions ??= []).Add(exception);
             }
             DisposeCoroutine(coroutine, ref exceptions);
@@ -947,6 +962,7 @@ public class CoroutineHandle
                 Logger.LogWarning(
                     $"MoveNext caused exception on coroutine {DebugHandle}:\n{exception}"
                 );
+                RecordFailure(CoroutinePart.Body, exception);
             }
             Fail(exception, ref exceptions);
         }
@@ -968,8 +984,25 @@ public class CoroutineHandle
             Logger.LogWarning(
                 $"The resume condition of coroutine {DebugHandle} threw an exception:\n{exception}"
             );
+            RecordFailure(CoroutinePart.ResumeCondition, exception);
         }
         Fail(exception, ref exceptions);
+    }
+
+    /// <summary>
+    /// Records an exception in the <see cref="DiagnosticsRegistry"/>.
+    /// </summary>
+    /// <param name="part">What threw the exception.</param>
+    /// <param name="exception">What was thrown.</param>
+    /// <param name="callback">
+    /// The callback that threw it, if one did, which can be from another mod than the coroutine.
+    /// </param>
+    private void RecordFailure(CoroutinePart part, Exception exception, Delegate? callback = null)
+    {
+        var callbackSources = callback == null ? [] : DiagnosticEvent.SourcesOf(callback);
+        DiagnosticsRegistry.Current.Record(
+            new CoroutineFailedEvent(Name, part, exception, callbackSources.Append(OwnerAssembly))
+        );
     }
 
 #pragma warning disable CA1031
@@ -987,6 +1020,11 @@ public class CoroutineHandle
         }
         catch (Exception callbackException)
         {
+            RecordFailure(
+                CoroutinePart.FailedCallback,
+                callbackException,
+                _coroutineFailedCallback
+            );
             ReportCallbackException("failed", callbackException, ref exceptions);
         }
 
@@ -1003,6 +1041,11 @@ public class CoroutineHandle
         }
         catch (Exception callbackException)
         {
+            RecordFailure(
+                CoroutinePart.FinishedCallback,
+                callbackException,
+                _coroutineFinishedCallback
+            );
             ReportCallbackException("finished", callbackException, ref exceptions);
         }
         Cleanup(ref exceptions);
@@ -1135,6 +1178,7 @@ public class CoroutineHandle
             Logger.LogError(
                 $"Disposing coroutine {DebugHandle} threw an exception:\n{disposeException}"
             );
+            RecordFailure(CoroutinePart.Cleanup, disposeException);
             (exceptions ??= []).Add(disposeException);
         }
 #pragma warning restore CA1031
@@ -1187,6 +1231,7 @@ public sealed class CoroutineHandle<T> : CoroutineHandle
         Assembly ownerAssembly,
         AnyBoxed<T?> result,
         CoroutineHandle? parent,
+        string name,
         string debugHandle,
         Action? coroutineFinishedCallback,
         Action<Exception>? coroutineFailedCallback,
@@ -1196,6 +1241,7 @@ public sealed class CoroutineHandle<T> : CoroutineHandle
             coroutine,
             ownerAssembly,
             parent,
+            name,
             debugHandle,
             coroutineFinishedCallback,
             coroutineFailedCallback,

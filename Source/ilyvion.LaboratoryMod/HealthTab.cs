@@ -45,7 +45,12 @@ internal abstract class HealthTab : Tab
     /// <see cref="HealthWindow"/> and the copied health report both use them.
     /// </summary>
     internal static IReadOnlyList<HealthTab> CreateAll() =>
-        [new PatchesHealthTab(), new VersionsHealthTab(), new CoroutinesHealthTab()];
+        [
+            new PatchesHealthTab(),
+            new VersionsHealthTab(),
+            new CoroutinesHealthTab(),
+            new CachesHealthTab(),
+        ];
 }
 
 /// <summary>
@@ -68,6 +73,19 @@ internal abstract class ModListHealthTab : HealthTab
     /// needs off it.
     /// </summary>
     protected abstract void DrawMod(ref Rect rect, ModHealth<ModContentPack> health);
+
+    /// <summary>Draws <paramref name="events"/> like <see cref="DrawMod"/>.</summary>
+    protected static void DrawEvents(ref Rect rect, IEnumerable<DiagnosticEvent> events)
+    {
+        foreach (var diagnosticEvent in events)
+        {
+            HealthDisplay.DrawStatusText(
+                ref rect,
+                diagnosticEvent.Status,
+                diagnosticEvent.DisplayText
+            );
+        }
+    }
 
     public override void DoTabContents(Rect inRect)
     {
@@ -201,10 +219,7 @@ internal sealed class PatchesHealthTab : ModListHealthTab
 
     protected override void DrawMod(ref Rect rect, ModHealth<ModContentPack> health)
     {
-        foreach (var problem in ProblemsOf(health))
-        {
-            HealthDisplay.DrawStatusText(ref rect, problem.Status, problem.DisplayText);
-        }
+        DrawEvents(ref rect, ProblemsOf(health));
         DrawIntegrationsAndPatches(ref rect, health.Mod);
     }
 }
@@ -234,10 +249,7 @@ internal sealed class VersionsHealthTab : ModListHealthTab
 
     protected override void DrawMod(ref Rect rect, ModHealth<ModContentPack> health)
     {
-        foreach (var mismatch in MismatchesOf(health))
-        {
-            HealthDisplay.DrawStatusText(ref rect, mismatch.Status, mismatch.DisplayText);
-        }
+        DrawEvents(ref rect, MismatchesOf(health));
         foreach (var check in RunningVersionChecks.WithoutMismatchOf(health.Mod))
         {
             if (check.InstalledVersion != null)
