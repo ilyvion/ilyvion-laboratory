@@ -186,6 +186,43 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         where T : ModSettings, new() =>
         LongEventHandler.ExecuteWhenFinished(() => GetSettings<T>());
 
+    /// <summary><inheritdoc cref="GameLifecycle.NewGameStarted" path="/summary"/></summary>
+    /// <remarks>
+    /// <see cref="GameLifecycle"/> describes the thread this runs on and what happens to exceptions.
+    /// </remarks>
+    /// <param name="game">The new game.</param>
+    [SinceVersion(0, 37, 0)]
+    protected internal virtual void OnNewGameStarted(Game game) { }
+
+    /// <summary><inheritdoc cref="GameLifecycle.GameLoaded" path="/summary"/></summary>
+    /// <remarks><inheritdoc cref="OnNewGameStarted" path="/remarks"/></remarks>
+    /// <param name="game">The loaded game.</param>
+    [SinceVersion(0, 37, 0)]
+    protected internal virtual void OnGameLoaded(Game game) { }
+
+    /// <summary><inheritdoc cref="GameLifecycle.GameEnding" path="/summary"/></summary>
+    /// <remarks><inheritdoc cref="OnNewGameStarted" path="/remarks"/></remarks>
+    /// <param name="game">The game that the player leaves.</param>
+    [SinceVersion(0, 37, 0)]
+    protected internal virtual void OnGameEnding(Game game) { }
+
+    /// <summary><inheritdoc cref="GameLifecycle.MainMenuReached" path="/summary"/></summary>
+    /// <remarks><inheritdoc cref="OnNewGameStarted" path="/remarks"/></remarks>
+    [SinceVersion(0, 37, 0)]
+    protected internal virtual void OnMainMenuReached() { }
+
+    /// <summary><inheritdoc cref="GameLifecycle.MapReady" path="/summary"/></summary>
+    /// <remarks><inheritdoc cref="OnNewGameStarted" path="/remarks"/></remarks>
+    /// <param name="map">The map.</param>
+    [SinceVersion(0, 37, 0)]
+    protected internal virtual void OnMapReady(Map map) { }
+
+    /// <summary><inheritdoc cref="GameLifecycle.MapRemoved" path="/summary"/></summary>
+    /// <remarks><inheritdoc cref="OnNewGameStarted" path="/remarks"/></remarks>
+    /// <param name="map">The removed map.</param>
+    [SinceVersion(0, 37, 0)]
+    protected internal virtual void OnMapRemoved(Map map) { }
+
     [SinceVersion(0, 2, 0)]
     public virtual void LogMessage(string msg) => Log.Message($"[{Content.Name}] {msg}");
 

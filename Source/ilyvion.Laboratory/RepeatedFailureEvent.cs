@@ -106,9 +106,11 @@ internal sealed class CoroutineFailedEvent(
 
 /// <summary>
 /// A feature of a mod that failed, or was turned off by its <see cref="FailureGuard"/> because it
-/// did so too often.
+/// did so too often. Also a callback for <see cref="GameLifecycle"/> that failed.
 /// </summary>
-/// <param name="name">The guard's <see cref="FailureGuard.Name"/>.</param>
+/// <param name="name">
+/// The guard's <see cref="FailureGuard.Name"/>, or the name of the callback.
+/// </param>
 /// <param name="exception">What was thrown.</param>
 /// <param name="isTurnedOff">Whether the feature is off after this failure.</param>
 /// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>

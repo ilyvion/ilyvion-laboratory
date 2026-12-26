@@ -1,0 +1,209 @@
+// GameLifecycleTests.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+using System.Diagnostics;
+using DevTools.Testing;
+using RimWorld.Planet;
+
+namespace ilyvion.Laboratory.Tests;
+
+/// <summary>
+/// Records the callbacks of <see cref="GameLifecycle"/>, both as a mod that overrides the methods of
+/// <see cref="IlyvionMod"/> and as a handler of the events.
+/// </summary>
+internal sealed class LifecycleRecorder : IDisposable
+{
+    private sealed class RecordingMod(ModContentPack content, List<string> calls)
+        : IlyvionMod(content)
+    {
+        protected internal override void OnNewGameStarted(Game game) =>
+            calls.Add(Describe("new game", game));
+
+        protected internal override void OnGameLoaded(Game game) =>
+            calls.Add(Describe("loaded", game));
+
+        protected internal override void OnGameEnding(Game game) =>
+            calls.Add(Describe("ending", game));
+
+        protected internal override void OnMainMenuReached() => calls.Add(DescribeMenu());
+
+        protected internal override void OnMapReady(Map map) => calls.Add(Describe("ready", map));
+
+        protected internal override void OnMapRemoved(Map map) =>
+            calls.Add(Describe("removed", map));
+    }
+
+    internal List<string> OverrideCalls { get; } = [];
+
+    internal List<string> EventCalls { get; } = [];
+
+    internal LifecycleRecorder()
+    {
+        LoadedModManager.runningModClasses.Add(
+            typeof(RecordingMod),
+            new RecordingMod(IlyvionModTests.CreateMod().Content, OverrideCalls)
+        );
+        GameLifecycle.NewGameStarted += OnNewGameStarted;
+        GameLifecycle.GameLoaded += OnGameLoaded;
+        GameLifecycle.GameEnding += OnGameEnding;
+        GameLifecycle.MainMenuReached += OnMainMenuReached;
+        GameLifecycle.MapReady += OnMapReady;
+        GameLifecycle.MapRemoved += OnMapRemoved;
+    }
+
+    public void Dispose()
+    {
+        _ = LoadedModManager.runningModClasses.Remove(typeof(RecordingMod));
+        GameLifecycle.NewGameStarted -= OnNewGameStarted;
+        GameLifecycle.GameLoaded -= OnGameLoaded;
+        GameLifecycle.GameEnding -= OnGameEnding;
+        GameLifecycle.MainMenuReached -= OnMainMenuReached;
+        GameLifecycle.MapReady -= OnMapReady;
+        GameLifecycle.MapRemoved -= OnMapRemoved;
+    }
+
+    private void OnNewGameStarted(Game game) => EventCalls.Add(Describe("new game", game));
+
+    private void OnGameLoaded(Game game) => EventCalls.Add(Describe("loaded", game));
+
+    private void OnGameEnding(Game game) => EventCalls.Add(Describe("ending", game));
+
+    private void OnMainMenuReached() => EventCalls.Add(DescribeMenu());
+
+    private void OnMapReady(Map map) => EventCalls.Add(Describe("ready", map));
+
+    private void OnMapRemoved(Map map) => EventCalls.Add(Describe("removed", map));
+
+    // Goes through the game's maps and components, which are gone once it has been taken apart.
+    private static string Describe(string call, Game game) =>
+        $"{call}, current: {game == Current.Game}, "
+        + $"maps with components: {game.Maps.Count(m => m.components?.Count > 0)}";
+
+    private static string Describe(string call, Map map) =>
+        $"map {call}, in game: {Current.Game.Maps.Contains(map)}, "
+        + $"has components: {map.components?.Count > 0}";
+
+    private static string DescribeMenu() => $"menu, game: {Current.Game != null}";
+
+    internal void ExpectCalls(params string[] expected)
+    {
+        var text = string.Join("\n", expected);
+        Expect.AreEqual(text, string.Join("\n", OverrideCalls));
+        Expect.AreEqual(text, string.Join("\n", EventCalls));
+        OverrideCalls.Clear();
+        EventCalls.Clear();
+    }
+}
+
+/// <summary>
+/// The test runner makes the fixture before it generates a game of its own for it and goes back to
+/// the main menu, so the recorder sees all of that.
+/// </summary>
+[TestFixture(TestType.PostGameExit)]
+internal sealed class GameLifecycleNewGameTests : IWorldGeneration, IDisposable
+{
+    private readonly LifecycleRecorder _recorder = new();
+
+    WorldGenerationSettings IWorldGeneration.WorldGenerationSettings => new();
+
+    [OneTimeTearDown]
+    public void Dispose() => _recorder.Dispose();
+
+    [Test]
+    public void PlayingANewGameAndGoingToTheMainMenuIsReported()
+    {
+        // An earlier fixture's game can end first.
+        var start = _recorder.EventCalls.FindIndex(c =>
+            c.StartsWith("new game", StringComparison.Ordinal)
+        );
+        Expect.IsTrue(start >= 0);
+        _recorder.EventCalls.RemoveRange(0, Math.Max(start, 0));
+        _recorder.OverrideCalls.RemoveRange(0, Math.Max(start, 0));
+
+        _recorder.ExpectCalls(
+            "new game, current: True, maps with components: 1",
+            "map ready, in game: True, has components: True",
+            "ending, current: True, maps with components: 1",
+            "menu, game: False"
+        );
+    }
+}
+
+[TestFixture(TestType.Playing)]
+[ExecutionPriority(DevTools.Testing.Priority.Last)]
+internal sealed class GameLifecycleInGameTests : IWorldGeneration
+{
+    private const string SaveName = "Laboratory_GameLifecycleInGameTests";
+    private const int LoadTimeoutSeconds = 120;
+
+    WorldGenerationSettings IWorldGeneration.WorldGenerationSettings => new();
+
+    [Test]
+    public static void GeneratingAndRemovingAMapIsReported()
+    {
+        using var recorder = new LifecycleRecorder();
+        var settlement = (Settlement)WorldObjectMaker.MakeWorldObject(WorldObjectDefOf.Settlement);
+        settlement.Tile = Enumerable
+            .Range(0, Find.WorldGrid.TilesCount)
+            .First(tile => !Find.WorldObjects.AnyWorldObjectAt(tile));
+        settlement.SetFaction(Faction.OfPlayer);
+        Find.WorldObjects.Add(settlement);
+        try
+        {
+            var map = MapGenerator.GenerateMap(
+                new(50, 1, 50),
+                settlement,
+                Find.CurrentMap.generatorDef
+            );
+            recorder.ExpectCalls("map ready, in game: True, has components: True");
+
+            Current.Game.DeinitAndRemoveMap(map, notifyPlayer: false);
+            recorder.ExpectCalls("map removed, in game: False, has components: True");
+        }
+        finally
+        {
+            if (!settlement.Destroyed)
+            {
+                settlement.Destroy();
+            }
+        }
+    }
+
+    [Test]
+    [ExecutionPriority(DevTools.Testing.Priority.Last)]
+    public static IEnumerator LoadingASaveIsReported()
+    {
+        using var restorer = new StateRestorer();
+        restorer.Set(() => Prefs.PauseOnLoad, v => Prefs.PauseOnLoad = v, true);
+        Find.TickManager.CurTimeSpeed = TimeSpeed.Paused;
+        using var recorder = new LifecycleRecorder();
+        try
+        {
+            GameDataSaveLoader.SaveGame(SaveName);
+            GameDataSaveLoader.LoadGame(SaveName);
+            var loading = Stopwatch.StartNew();
+            while (
+                Current.ProgramState != ProgramState.Playing
+                || LongEventHandler.AnyEventNowOrWaiting
+            )
+            {
+                if (loading.Elapsed.TotalSeconds > LoadTimeoutSeconds)
+                {
+                    Test.Fail("Timed out loading the save.");
+                    yield break;
+                }
+                yield return null;
+            }
+
+            recorder.ExpectCalls(
+                "ending, current: True, maps with components: 1",
+                "loaded, current: True, maps with components: 1",
+                "map ready, in game: True, has components: True"
+            );
+        }
+        finally
+        {
+            File.Delete(GenFilePaths.FilePathForSavedGame(SaveName));
+        }
+    }
+}

@@ -1,3 +1,4 @@
+using ilyvion.Laboratory;
 using ilyvion.Laboratory.Coroutines;
 
 namespace ilyvion.LaboratoryMod;
@@ -11,6 +12,7 @@ internal static class Verse_GenScene_GoToMainMenu
     {
         if (__runOriginal)
         {
+            GameLifecycle.Notify_LeavingCurrentGame();
             MultiTickCoroutineManager.Notify_LeavingCurrentGame();
         }
     }
