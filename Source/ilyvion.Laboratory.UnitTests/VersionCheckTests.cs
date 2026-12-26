@@ -56,6 +56,40 @@ public sealed class VersionCheckTests
     ) =>
         Assert.Equal(expected, VersionCheck.IsNewerThanMax(new Version(version), new Version(max)));
 
+    private static Version? Parse(string? version) => version == null ? null : new Version(version);
+
+    [Theory]
+    [InlineData(null, null, null)]
+    [InlineData("1.2", null, "1.2")]
+    [InlineData("1.2", "1.3", "1.3")]
+    [InlineData("1.2", "1.2.1", "1.2.1")]
+    public static void TheHighestRequiredVersionIsTheStrictest(
+        string? first,
+        string? second,
+        string? expected
+    )
+    {
+        Assert.Equal(Parse(expected), VersionCheck.StrictestMin(Parse(first), Parse(second)));
+        Assert.Equal(Parse(expected), VersionCheck.StrictestMin(Parse(second), Parse(first)));
+    }
+
+    // 1.2 accepts every 1.2.x, so it is less strict than 1.2.9.
+    [Theory]
+    [InlineData(null, null, null)]
+    [InlineData("1.2", null, "1.2")]
+    [InlineData("1.2", "1.3", "1.2")]
+    [InlineData("1.2", "1.2.9", "1.2.9")]
+    [InlineData("1.2.3", "1.2.3.4", "1.2.3.4")]
+    public static void TheMaxVersionThatAcceptsTheFewestIsTheStrictest(
+        string? first,
+        string? second,
+        string? expected
+    )
+    {
+        Assert.Equal(Parse(expected), VersionCheck.StrictestMax(Parse(first), Parse(second)));
+        Assert.Equal(Parse(expected), VersionCheck.StrictestMax(Parse(second), Parse(first)));
+    }
+
     [Theory]
     [InlineData("1.2.3", "1.2.3")]
     [InlineData("1.2.0-beta.1", "1.2.0")]

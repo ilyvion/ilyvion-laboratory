@@ -13,7 +13,8 @@ internal enum HealthStatus
     Healthy,
 
     /// <summary>
-    /// Amber: the game runs, but without something the mod wants, such as a change to its code.
+    /// Amber: the game runs, but without something the mod wants, such as a change to its code or a
+    /// version of another mod that it works with.
     /// </summary>
     Degraded,
 
@@ -51,17 +52,25 @@ internal static class ModHealth
     /// <param name="events">The events to divide among the mods.</param>
     /// <param name="modOf">Gives the mod that has an assembly, if any.</param>
     /// <param name="nameOf">Gives the name to sort a mod by.</param>
+    /// <param name="eventsWithMods">
+    /// Further events, each with the mod it belongs to, or <see langword="null"/> if that isn't
+    /// known.
+    /// </param>
     internal static List<ModHealth<TMod>> ForMods<TMod>(
         IEnumerable<TMod> mods,
         IEnumerable<DiagnosticEvent> events,
         Func<Assembly, TMod?> modOf,
-        Func<TMod, string> nameOf
+        Func<TMod, string> nameOf,
+        IEnumerable<(TMod? Mod, DiagnosticEvent Event)>? eventsWithMods = null
     )
         where TMod : class
     {
-        var eventsByMod = events.ToLookup(e =>
-            e.Sources.Select(modOf).FirstOrDefault(mod => mod != null)
-        );
+        var eventsByMod = events
+            .Select(e =>
+                (Mod: e.Sources.Select(modOf).FirstOrDefault(mod => mod != null), Event: e)
+            )
+            .Concat(eventsWithMods ?? [])
+            .ToLookup(owned => owned.Mod, owned => owned.Event);
         return
         [
             .. mods.Concat(eventsByMod.Select(group => group.Key))

@@ -52,6 +52,13 @@ internal sealed class HealthWindowTests
             new DiagnosticsRegistry()
         );
         restorer.Set(() => FakePatchProblems.Shown, v => FakePatchProblems.Shown = v, null);
+        restorer.Set(() => RunningVersionChecks.All, v => RunningVersionChecks.All = v, []);
+        var settings = IlyvionsLaboratoryMod._mod.Settings;
+        restorer.Set(
+            () => settings.AcknowledgedVersionMismatches,
+            v => settings.AcknowledgedVersionMismatches = v,
+            []
+        );
         return restorer;
     }
 
@@ -442,6 +449,235 @@ internal sealed class HealthWindowTests
             ]
         );
         Expect.IsTrue(report.Contains(expected, StringComparison.Ordinal), report);
+    }
+
+    private const string VersionKeys = HealthKeys + "Versions.";
+
+    /// <summary>
+    /// A version check of the Laboratory, about itself, while <paramref name="installed"/> is
+    /// installed.
+    /// </summary>
+    private static VersionCheckResult Check(string? installed, string? min, string? max = null)
+    {
+        _ = VersionCheck.TryParseModVersion(installed, out var version);
+        return new VersionCheckResult(
+            "Checking mod",
+            Laboratory,
+            CheckedMod.Active(Laboratory.ModMetaData),
+            installed,
+            version,
+            min == null ? null : new Version(min),
+            max == null ? null : new Version(max)
+        );
+    }
+
+    private static string VersionText(string key, string range, params NamedArgument[] installed) =>
+        Translated(VersionKeys + key, ["Checking mod", Laboratory.Name, range, .. installed]);
+
+    [Test]
+    public static IEnumerator VersionChecksAreShownWithTheirOutcome()
+    {
+        using var restorer = PinState();
+        var min = Translated(VersionKeys + "Range.Min", "1.2");
+        var max = Translated(VersionKeys + "Range.Max", "1.4");
+        var range = Translated(VersionKeys + "Range.MinMax", "1.2", "1.4");
+        RunningVersionChecks.All =
+        [
+            Check("1.3-beta", "1.2", "1.4"),
+            Check("newest", "1.2"),
+            Check(null, "1.2"),
+            Check("1.1", "1.2"),
+            Check("1.5", null, "1.4"),
+        ];
+
+        yield return Draw(new HealthWindow());
+
+        Expect.AreEqual(Translated(HealthKeys + "Tab.Versions"), string.Join(",", _tabs));
+        Expect.IsTrue(_labels.Contains(Translated(HealthKeys + "Summary.Degraded", 1)), "Summary");
+        ExpectDetails(
+            Laboratory.Name,
+            VersionText("TooOld", min, "1.1"),
+            VersionText("TooNew", max, "1.5"),
+            VersionText("Accepted", range, "1.3-beta"),
+            VersionText("Unreadable", min, "newest"),
+            VersionText("Unknown", min),
+            // The tab's title is drawn after its contents.
+            Translated(HealthKeys + "Tab.Versions")
+        );
+        Expect.AreEqual(
+            "Degraded,Degraded,Healthy",
+            string.Join(",", _icons.Skip(_icons.Count - 3)),
+            "A version that couldn't be compared has no icon"
+        );
+    }
+
+    [Test]
+    public static IEnumerator AVersionThatCannotBeComparedDoesNotMakeAModIncomplete()
+    {
+        using var restorer = PinState();
+        RunningVersionChecks.All = [Check("newest", "1.2"), Check(null, "1.2")];
+
+        yield return Draw(new HealthWindow());
+
+        Expect.IsTrue(_icons.All(status => status == HealthStatus.Healthy), "Everything is green");
+    }
+
+    [Test]
+    public static void AMismatchWhoseWarningIsTurnedOffIsMarkedInTheWindowAndTheReport()
+    {
+        using var restorer = PinState();
+        var check = Check("1.1", "1.2");
+        RunningVersionChecks.All = [check];
+        var turnedOff = Translated(VersionKeys + "TurnedOff");
+        const string ReportMark = "(the player turned off the warning about this)";
+
+        var mismatch = RunningVersionChecks.GetEvents().Single().Event;
+        Expect.IsFalse(mismatch.DisplayText.Contains(turnedOff, StringComparison.Ordinal));
+        Expect.IsFalse(mismatch.ReportText.Contains(ReportMark, StringComparison.Ordinal));
+
+        IlyvionsLaboratoryMod._mod.Settings.Acknowledge(check.Mismatches);
+
+        Expect.IsTrue(mismatch.DisplayText.EndsWith(turnedOff, StringComparison.Ordinal));
+        Expect.IsTrue(mismatch.ReportText.EndsWith(ReportMark, StringComparison.Ordinal));
+        Expect.AreEqual(HealthStatus.Degraded, HealthDisplay.Worst(RunningModHealth.GetAll()));
+    }
+
+    [Test]
+    public static void TheReportListsTheVersionChecks()
+    {
+        using var restorer = PinState();
+        RunningVersionChecks.All =
+        [
+            Check("1.3", "1.2", "1.4"),
+            Check("newest", "1.2"),
+            Check(null, null, "1.4"),
+            Check("1.1", "1.2"),
+        ];
+
+        var report = RunningHealthReport.Create(RunningModHealth.GetAll());
+
+        var works = $"Checking mod works with {Laboratory.Name} (ilyvion.laboratory)";
+        string[] expected =
+        [
+            $": incomplete\n\n- `{works} 1.2 and newer: 1.1 is installed, too old`\n",
+            "### Version checks without problems\n\n"
+                + $"- `{works} 1.2 to 1.4: 1.3 is installed, OK`\n"
+                + $"- `{works} 1.2 and newer: not checked, the installed version 'newest' can't be read`\n"
+                + $"- `{works} 1.4 and older: not checked, the installed version isn't known`\n\n",
+        ];
+        foreach (var part in expected)
+        {
+            Expect.IsTrue(report.Contains(part, StringComparison.Ordinal), report);
+        }
+    }
+
+    /// <summary>
+    /// Runs what the Laboratory does when the game throws away the running mods to load them again,
+    /// without having the game do it.
+    /// </summary>
+    private static void PretendModsAreReloaded()
+    {
+        var patches = Harmony.GetPatchInfo(
+            AccessTools.Method(typeof(LoadedModManager), nameof(LoadedModManager.ClearDestroy))
+        );
+        foreach (var patch in patches?.Postfixes ?? Enumerable.Empty<Patch>())
+        {
+            if (patch.owner == IlyvionsLaboratoryMod._mod.Harmony.Id)
+            {
+                _ = patch.PatchMethod.Invoke(null, []);
+            }
+        }
+    }
+
+    // Regression guard: changing the language loads the mods again as new objects, but the old ones
+    // stayed in the list, so a mod with problems was listed twice.
+    [Test]
+    public static void TheModsAreFoundAgainAfterTheGameHasReloadedThem()
+    {
+        using var restorer = PinState();
+        var before = RunningModHealth.LaboratoryMods;
+
+        PretendModsAreReloaded();
+
+        Expect.IsFalse(ReferenceEquals(before, RunningModHealth.LaboratoryMods), "Kept the list");
+        Expect.AreEqual(before.Count, RunningModHealth.LaboratoryMods.Count);
+    }
+
+    [Test]
+    public static IEnumerator AnOpenWindowForgetsTheSelectedModWhenTheModsAreReloaded()
+    {
+        using var restorer = PinState();
+        var window = new HealthWindow();
+        window.Select(all: false, Laboratory);
+        yield return Draw(window);
+        ExpectDetails(Translated(HealthKeys + "Status.Healthy"));
+
+        PretendModsAreReloaded();
+        RunningVersionChecks.All = [];
+        yield return Draw(window);
+
+        ExpectDetails(Translated(HealthKeys + "Summary.Healthy"));
+    }
+
+    [Test]
+    public static void VersionChecksAreFoundAgainAfterTheGameHasReloadedTheMods()
+    {
+        using var restorer = PinState();
+        VersionCheckResult[] outdated = [Check("1.2", "1.2")];
+        RunningVersionChecks.All = outdated;
+
+        PretendModsAreReloaded();
+
+        Expect.IsFalse(RunningVersionChecks.All.Contains(outdated[0]), "Kept the results");
+    }
+
+    private static VersionCheckResult MissingCheck(ModMetaData? installed) =>
+        Check(null, "1.2") with
+        {
+            TargetMod = new CheckedMod("a.missing", "Missing mod", installed, false, null),
+        };
+
+    [TestCase(false, "NotInstalled", "not installed")]
+    [TestCase(true, "NotActive", "installed, but not active")]
+    public static void AModThatIsMissingMakesTheModThatNeedsItIncomplete(
+        bool installed,
+        string key,
+        string reported
+    )
+    {
+        using var restorer = PinState();
+        RunningVersionChecks.All = [MissingCheck(installed ? Laboratory.ModMetaData : null)];
+
+        var health = RunningModHealth.GetAll().Single(health => health.Mod == Laboratory);
+
+        Expect.AreEqual(HealthStatus.Degraded, health.Status);
+        var problem = health.Events.Single();
+        Expect.AreEqual(
+            Translated(
+                VersionKeys + key,
+                "Checking mod",
+                "Missing mod",
+                Translated(VersionKeys + "Range.Min", "1.2")
+            ),
+            problem.DisplayText
+        );
+        Expect.AreEqual(
+            $"Checking mod works with Missing mod (a.missing) 1.2 and newer: {reported}",
+            problem.ReportText
+        );
+    }
+
+    // A mod without code isn't among the mods that reference the library.
+    [Test]
+    public static void AModThatOnlyHasAVersionCheckIsListed()
+    {
+        using var restorer = PinState();
+        var mod = LoadedModManager.RunningMods.First(m =>
+            !RunningModHealth.LaboratoryMods.Contains(m)
+        );
+        RunningVersionChecks.All = [Check("1.2", "1.2") with { RequiringMod = mod }];
+
+        Expect.AreEqual(1, RunningModHealth.GetAll().Count(health => health.Mod == mod));
     }
 
     // The color can't be the only sign, for players who can't tell the colors apart.

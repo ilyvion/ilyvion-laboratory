@@ -37,7 +37,10 @@ public class VersionCheckDef : Def
 
     /// <summary>
     /// The package ID of the mod whose version this def checks. Defaults to
-    /// <see cref="VersionCheck.OurModId"/> (ilyvion's Laboratory itself).
+    /// <see cref="VersionCheck.OurModId"/> (ilyvion's Laboratory itself). The player is also warned
+    /// if that mod isn't active, unless the About.xml of the mod with this def lists it as a
+    /// dependency with an alternative that is active. For a mod that is optional, use
+    /// <see cref="IlyvionMod.PatchIntegration"/> with a minimum version.
     /// </summary>
     [SinceVersion(0, 23, 0)]
     public string modId = VersionCheck.OurModId;

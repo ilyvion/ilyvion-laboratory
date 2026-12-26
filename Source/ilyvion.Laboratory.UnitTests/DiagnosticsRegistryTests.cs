@@ -240,6 +240,28 @@ public sealed class DiagnosticsRegistryTests : IDisposable
         );
 
     [Fact]
+    public void AnEventGivenWithItsModBelongsToThatMod()
+    {
+        var healths = ModHealth.ForMods(
+            ["Test mod"],
+            [Fallback("a", _testAssembly)],
+            ModOf,
+            name => name,
+            [("Test mod", Fallback("b")), (null, Fallback("c"))]
+        );
+
+        Assert.Equal(
+            "Test mod:a,b; ?:c",
+            string.Join(
+                "; ",
+                healths.Select(health =>
+                    $"{health.Mod ?? "?"}:{string.Join(",", health.Events.Select(e => e.Subject))}"
+                )
+            )
+        );
+    }
+
+    [Fact]
     public void OnlyAProblemThatMakesSomethingFailIsBroken()
     {
         Assert.Equal(HealthStatus.Degraded, Fallback("patch Target").Status);

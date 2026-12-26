@@ -18,22 +18,49 @@
     <!-- params: {0}: packageId -->
     <ilyvion.Laboratory.Health.Patches.IntegrationNotNeeded>The integration with {0} isn't used, because that mod isn't active.</ilyvion.Laboratory.Health.Patches.IntegrationNotNeeded>
 
+    <ilyvion.Laboratory.Health.Tab.Versions>Versions</ilyvion.Laboratory.Health.Tab.Versions>
+    <!-- The versions of a mod that another mod works with. These are used as {2} in the texts below -->
+    <!-- params: {0}: minVersion -->
+    <ilyvion.Laboratory.Health.Versions.Range.Min>{0} and newer</ilyvion.Laboratory.Health.Versions.Range.Min>
+    <!-- params: {0}: maxVersion -->
+    <ilyvion.Laboratory.Health.Versions.Range.Max>{0} and older</ilyvion.Laboratory.Health.Versions.Range.Max>
+    <!-- params: {0}: minVersion, {1}: maxVersion -->
+    <ilyvion.Laboratory.Health.Versions.Range.MinMax>{0} to {1}</ilyvion.Laboratory.Health.Versions.Range.MinMax>
+    <!-- {0}: the mod with the version check, {1}: the mod whose version it checks, {2}: the versions it works with, such as '1.2 and newer', {3}: the installed version -->
+    <!-- params: {0}: requiringModName, {1}: targetModName, {2}: acceptedVersions, {3}: installedVersion -->
+    <ilyvion.Laboratory.Health.Versions.Accepted>{0} works with {1} {2}. Version {3} is installed, which is fine.</ilyvion.Laboratory.Health.Versions.Accepted>
+    <!-- params: {0}: requiringModName, {1}: targetModName, {2}: acceptedVersions, {3}: installedVersion -->
+    <ilyvion.Laboratory.Health.Versions.TooOld>{0} works with {1} {2}. Version {3} is installed, which is too old. Updating {1} may help.</ilyvion.Laboratory.Health.Versions.TooOld>
+    <!-- params: {0}: requiringModName, {1}: targetModName, {2}: acceptedVersions, {3}: installedVersion -->
+    <ilyvion.Laboratory.Health.Versions.TooNew>{0} works with {1} {2}. Version {3} is installed, which is too new. Updating {0} may help.</ilyvion.Laboratory.Health.Versions.TooNew>
+    <!-- {3}: what the mod gives as its version, which isn't a version number -->
+    <!-- params: {0}: requiringModName, {1}: targetModName, {2}: acceptedVersions, {3}: installedVersion -->
+    <ilyvion.Laboratory.Health.Versions.Unreadable>{0} works with {1} {2}. The installed version could not be checked, because '{3}' isn't a version number.</ilyvion.Laboratory.Health.Versions.Unreadable>
+    <!-- params: {0}: requiringModName, {1}: targetModName, {2}: acceptedVersions -->
+    <ilyvion.Laboratory.Health.Versions.Unknown>{0} works with {1} {2}. The installed version could not be checked, because it isn't known.</ilyvion.Laboratory.Health.Versions.Unknown>
+    <!-- params: {0}: requiringModName, {1}: targetModName, {2}: acceptedVersions -->
+    <ilyvion.Laboratory.Health.Versions.NotActive>{0} works with {1} {2}. That mod is installed, but not active. Activate it in the game's mod list.</ilyvion.Laboratory.Health.Versions.NotActive>
+    <!-- params: {0}: requiringModName, {1}: targetModName, {2}: acceptedVersions -->
+    <ilyvion.Laboratory.Health.Versions.NotInstalled>{0} works with {1} {2}. That mod isn't installed.</ilyvion.Laboratory.Health.Versions.NotInstalled>
+    <!-- Shown below TooOld, TooNew, NotActive or NotInstalled -->
+    <ilyvion.Laboratory.Health.Versions.TurnedOff>You turned off the warning about this.</ilyvion.Laboratory.Health.Versions.TurnedOff>
+
     <!-- What the color and the icon of a single mod mean -->
     <!-- group: ilyvion.Laboratory.Health.Status.{status: Laboratory.HealthStatus} -->
-    <ilyvion.Laboratory.Health.Status.Healthy>OK: No problems found. Only the patches that the mod applies or checks with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Status.Healthy>
-    <ilyvion.Laboratory.Health.Status.Degraded>Incomplete: The game runs, but without some of the mod's changes.</ilyvion.Laboratory.Health.Status.Degraded>
+    <ilyvion.Laboratory.Health.Status.Healthy>OK: No problems found. Only the patches and version checks that the mod does with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Status.Healthy>
+    <ilyvion.Laboratory.Health.Status.Degraded>Incomplete: The game runs, but some of the mod's changes are missing, or another mod is missing or has a version that it doesn't work with.</ilyvion.Laboratory.Health.Status.Degraded>
     <ilyvion.Laboratory.Health.Status.Broken>Broken: Something in the mod doesn't work and causes errors when it is used.</ilyvion.Laboratory.Health.Status.Broken>
 
     <!-- What the color and the icon of all mods together mean -->
-    <ilyvion.Laboratory.Health.Summary.Healthy>OK: No problems found. Only mods that apply or check their patches with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Summary.Healthy>
+    <ilyvion.Laboratory.Health.Summary.Healthy>OK: No problems found. Only the patches and version checks that mods do with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Summary.Healthy>
     <!-- params: {0}: incompleteCount -->
-    <ilyvion.Laboratory.Health.Summary.Degraded>Incomplete: The game runs, but without some of the mods' changes. Incomplete mods: {0}.</ilyvion.Laboratory.Health.Summary.Degraded>
+    <ilyvion.Laboratory.Health.Summary.Degraded>Incomplete: The game runs, but some of the mods' changes are missing, or mods are missing or have versions that don't work together. Incomplete mods: {0}.</ilyvion.Laboratory.Health.Summary.Degraded>
     <!-- params: {0}: brokenCount, {1}: incompleteCount -->
     <ilyvion.Laboratory.Health.Summary.Broken>Broken: Something doesn't work and causes errors when it is used. Broken mods: {0}. Incomplete mods: {1}.</ilyvion.Laboratory.Health.Summary.Broken>
 
     <ilyvion.Laboratory.Health.Settings.Open>Show mod health</ilyvion.Laboratory.Health.Settings.Open>
     <ilyvion.Laboratory.Health.Settings.Open.Tip>Show the status of each mod that uses ilyvion's Laboratory, with the problems found in it.</ilyvion.Laboratory.Health.Settings.Open.Tip>
     <ilyvion.Laboratory.Health.Settings.Copy>Copy health report</ilyvion.Laboratory.Health.Settings.Copy>
-    <ilyvion.Laboratory.Health.Settings.Copy.Tip>Copy the problems found, the patches and integrations of each mod, the game's version and the list of active mods, so you can paste them into a bug report.\n\nYour user name is removed from file paths in the report, and Steam IDs are removed. The report is always in English.</ilyvion.Laboratory.Health.Settings.Copy.Tip>
+    <ilyvion.Laboratory.Health.Settings.Copy.Tip>Copy the problems found, the patches, integrations and version checks of each mod, the game's version and the list of active mods, so you can paste them into a bug report.\n\nYour user name is removed from file paths in the report, and Steam IDs are removed. The report is always in English.</ilyvion.Laboratory.Health.Settings.Copy.Tip>
     <ilyvion.Laboratory.Health.Settings.Copy.Done>Copied the health report.</ilyvion.Laboratory.Health.Settings.Copy.Done>
 </LanguageData>

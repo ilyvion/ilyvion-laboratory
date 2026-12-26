@@ -308,6 +308,7 @@ internal sealed class IlyvionsLaboratorySettingsTests
             new DiagnosticsRegistry()
         );
         restorer.Set(() => FakePatchProblems.Shown, v => FakePatchProblems.Shown = v, null);
+        restorer.Set(() => RunningVersionChecks.All, v => RunningVersionChecks.All = v, []);
         restorer.OnDispose(UpdateNotifications.InvalidateAllUpdatesCache);
         return restorer;
     }
@@ -499,18 +500,26 @@ internal sealed class IlyvionsLaboratorySettingsTests
                 [
                     Acknowledged("a.old", isTooNew: false),
                     Acknowledged("a.new", isTooNew: true),
+                    new()
+                    {
+                        TargetModId = "a.missing",
+                        Limit = "1.2",
+                        IsMissing = true,
+                    },
                 ],
             },
             loadModActive: false
         );
 
         Expect.AreEqual(
-            "A | B,a.old,Target,1.2,1.1-beta,False;A | B,a.new,Target,1.2,1.1-beta,True",
+            "A | B,a.old,Target,1.2,1.1-beta,False,False;"
+                + "A | B,a.new,Target,1.2,1.1-beta,True,False;"
+                + ",a.missing,,1.2,,False,True",
             string.Join(
                 ";",
                 loaded.AcknowledgedVersionMismatches.Select(m =>
                     $"{m.RequiringModName},{m.TargetModId},{m.TargetModName},{m.Limit},"
-                    + $"{m.ActualVersion},{m.IsTooNew}"
+                    + $"{m.ActualVersion},{m.IsTooNew},{m.IsMissing}"
                 )
             )
         );

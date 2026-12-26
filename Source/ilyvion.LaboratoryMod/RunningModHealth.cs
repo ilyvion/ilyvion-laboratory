@@ -12,27 +12,40 @@ namespace ilyvion.LaboratoryMod;
 internal static class RunningModHealth
 {
     /// <summary>
-    /// The mods with an assembly that references the library. The running mods and their assemblies
-    /// don't change after the game has started.
+    /// The mods with an assembly that references the library. It is another list once the game has
+    /// loaded all mods again.
     /// </summary>
-    internal static List<ModContentPack> LaboratoryMods =>
-        field ??= [
-            .. LoadedModManager.RunningMods.Where(mod =>
-                mod.assemblies.loadedAssemblies.Any(UsesLaboratory)
-            ),
-        ];
+    internal static List<ModContentPack> LaboratoryMods
+    {
+        get =>
+            field ??= [
+                .. LoadedModManager.RunningMods.Where(mod =>
+                    mod.assemblies.loadedAssemblies.Any(UsesLaboratory)
+                ),
+            ];
+        private set;
+    }
+
+    /// <summary>Has the mods found again, because the game loads all of them again.</summary>
+    internal static void Forget() => LaboratoryMods = null!;
 
     /// <summary>
     /// The mods from the worst to the best, with the events in the
-    /// <see cref="DiagnosticsRegistry"/>, or the <see cref="FakePatchProblems"/> while some are
-    /// shown.
+    /// <see cref="DiagnosticsRegistry"/> and the version mismatches, or the
+    /// <see cref="FakePatchProblems"/> while some are shown.
     /// </summary>
     internal static List<ModHealth<ModContentPack>> GetAll() =>
         ModHealth.ForMods(
-            LaboratoryMods,
+            // A mod without code can have version checks too.
+            LaboratoryMods.Concat(
+                RunningVersionChecks
+                    .All.Select(check => check.RequiringMod)
+                    .OfType<ModContentPack>()
+            ),
             FakePatchProblems.Shown ?? DiagnosticsRegistry.Current.GetEvents(),
             ModOf,
-            mod => mod.Name
+            mod => mod.Name,
+            FakePatchProblems.Shown == null ? RunningVersionChecks.GetEvents() : null
         );
 
     private static bool UsesLaboratory(Assembly assembly)

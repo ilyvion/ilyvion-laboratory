@@ -1,120 +1,26 @@
-using System.Diagnostics.CodeAnalysis;
 using ilyvion.Laboratory;
 
 namespace ilyvion.LaboratoryMod;
 
 /// <summary>
-/// An active mod whose version is older or newer than another mod's
+/// A mod that isn't active, or whose version is older or newer than another mod's
 /// <see cref="VersionCheckDef"/> accepts.
 /// </summary>
 /// <remarks>
 /// <see cref="RequiringMod"/> is <see langword="null"/> if it isn't known which mod the def is from.
-/// <see cref="Limit"/> is the oldest or, if <see cref="IsTooNew"/>, the newest accepted version.
+/// <see cref="Limit"/> is the oldest or, if <see cref="IsTooNew"/>, the newest accepted version. If
+/// <see cref="IsMissing"/>, it is the oldest one, or the newest one if there is no oldest one, and
+/// <see cref="ActualVersion"/> is empty.
 /// </remarks>
 internal sealed record VersionMismatch(
     string RequiringModName,
     ModMetaData? RequiringMod,
-    ModMetaData TargetMod,
+    CheckedMod TargetMod,
     Version Limit,
     string ActualVersion,
     bool IsTooNew
 )
 {
-    /// <summary>
-    /// The mismatches of <paramref name="defs"/>, with only the strictest limit for each pair of
-    /// mods.
-    /// </summary>
-    internal static List<VersionMismatch> FindAll(IEnumerable<VersionCheckDef> defs)
-    {
-        var mismatches =
-            new Dictionary<(string ModName, string TargetModId, bool IsTooNew), VersionMismatch>();
-
-        foreach (var def in defs)
-        {
-            var maxVersion = def.ParsedMaxVersion;
-            if (def.modName == null || (!def.HasRequiredVersion && maxVersion == null))
-            {
-                continue;
-            }
-
-            var targetMod = Utils.FindActiveMod(def.modId);
-            if (
-                targetMod == null
-                || !TryGetVersion(def, targetMod, out var version, out var versionText)
-            )
-            {
-                continue;
-            }
-
-            if (
-                def.HasRequiredVersion
-                && VersionCheck.IsOlderThanRequired(version, def.RequiredVersion)
-            )
-            {
-                Add(def.RequiredVersion, isTooNew: false);
-            }
-            if (maxVersion != null && VersionCheck.IsNewerThanMax(version, maxVersion))
-            {
-                Add(maxVersion, isTooNew: true);
-            }
-
-            void Add(Version limit, bool isTooNew)
-            {
-                var key = (def.modName, targetMod.PackageIdNonUnique, isTooNew);
-                if (mismatches.TryGetValue(key, out var existing))
-                {
-                    Laboratory.Logger.LogWarning(
-                        $"Multiple VersionCheckDefs present for mod '{def.modName}' that check the "
-                            + $"version of mod '{def.modId}'; keeping the "
-                            + (isTooNew ? "lowest maximum version." : "highest requested version.")
-                    );
-                    if (isTooNew ? existing.Limit <= limit : existing.Limit >= limit)
-                    {
-                        return;
-                    }
-                }
-                mismatches[key] = new VersionMismatch(
-                    def.modName,
-                    def.modContentPack?.ModMetaData,
-                    targetMod,
-                    limit,
-                    versionText,
-                    isTooNew
-                );
-            }
-        }
-
-        return [.. mismatches.Values];
-    }
-
-    /// <summary>
-    /// <see cref="VersionCheck.TryGetVersionOf"/>, with a warning that names the def if it fails.
-    /// </summary>
-    private static bool TryGetVersion(
-        VersionCheckDef def,
-        ModMetaData targetMod,
-        [NotNullWhen(true)] out Version? version,
-        [NotNullWhen(true)] out string? versionText
-    )
-    {
-        if (VersionCheck.TryGetVersionOf(targetMod, out version, out versionText))
-        {
-            return true;
-        }
-
-#if v1_3
-        Laboratory.Logger.LogWarning(
-            $"VersionCheckDef '{def.defName}' (from '{def.modName}') checks the version of "
-                + $"mod '{def.modId}', but checking the version of another mod isn't supported "
-                + "on RimWorld 1.3; skipping this version check."
-        );
-#else
-        Laboratory.Logger.LogWarning(
-            $"VersionCheckDef '{def.defName}' (from '{def.modName}') checks the version "
-                + $"of mod '{def.modId}', but that mod's version ('{versionText}') "
-                + "isn't a parseable version; skipping this version check."
-        );
-#endif
-        return false;
-    }
+    /// <summary>Whether <see cref="TargetMod"/> isn't active.</summary>
+    internal bool IsMissing => !TargetMod.IsActive;
 }

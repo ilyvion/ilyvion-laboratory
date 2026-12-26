@@ -93,6 +93,35 @@ public static class VersionCheck
         return comparable > maxVersion;
     }
 
+    /// <summary>
+    /// The one of two required versions that accepts the fewest versions, where
+    /// <see langword="null"/> accepts all of them.
+    /// </summary>
+    internal static Version? StrictestMin(Version? first, Version? second) =>
+        first == null || (second != null && second > first) ? second : first;
+
+    /// <summary>
+    /// The one of two maximum versions that accepts the fewest versions, where
+    /// <see langword="null"/> accepts all of them. 1.2.0 is stricter than 1.2, which accepts every
+    /// 1.2.x.
+    /// </summary>
+    internal static Version? StrictestMax(Version? first, Version? second)
+    {
+        return first == null || (second != null && NewestAccepted(second) < NewestAccepted(first))
+            ? second
+            : first;
+
+        static Version NewestAccepted(Version max)
+        {
+            return new Version(
+                max.Major,
+                max.Minor,
+                max.Build < 0 ? int.MaxValue : max.Build,
+                max.Revision < 0 ? int.MaxValue : max.Revision
+            );
+        }
+    }
+
     [SinceVersion(0, 5, 0)]
     public static bool IsAtLeastVersion(Version requiredVersion) => OurVersion >= requiredVersion;
 

@@ -44,23 +44,62 @@ internal abstract class HealthTab : Tab
     /// A tab for every subsystem, in the order in which they are shown. The
     /// <see cref="HealthWindow"/> and the copied health report both use them.
     /// </summary>
-    internal static IReadOnlyList<HealthTab> CreateAll() => [new PatchesHealthTab()];
+    internal static IReadOnlyList<HealthTab> CreateAll() =>
+        [new PatchesHealthTab(), new VersionsHealthTab()];
+}
+
+/// <summary>
+/// A tab that lists what it has about each of the selected mods, one mod after the other.
+/// </summary>
+internal abstract class ModListHealthTab : HealthTab
+{
+    protected const float Indent = 12f;
+
+    public override bool Show => Mods.Any(HasContents);
+
+    /// <summary>Whether there is anything to list about a mod.</summary>
+    protected abstract bool HasContents(ModHealth<ModContentPack> health);
+
+    /// <summary>
+    /// Draws what there is about a mod at the top of <paramref name="rect"/>, and takes the space it
+    /// needs off it.
+    /// </summary>
+    protected abstract void DrawMod(ref Rect rect, ModHealth<ModContentPack> health);
+
+    public override void DoTabContents(Rect inRect)
+    {
+        using var scrollView = GUIScope.ScrollView(inRect.ContractedBy(10f), ScrollStatus);
+        var remaining = scrollView.ViewRect;
+        foreach (var health in Mods.Where(HasContents))
+        {
+            if (ShowsAllMods)
+            {
+                HealthDisplay.DrawText(
+                    ref remaining,
+                    health.Mod?.Name ?? LanguageData.Diagnostics.UnknownMod
+                );
+                remaining.xMin += Indent;
+            }
+            DrawMod(ref remaining, health);
+            if (ShowsAllMods)
+            {
+                remaining.xMin -= Indent;
+            }
+        }
+        scrollView.Height = remaining.y;
+    }
 }
 
 /// <summary>
 /// The patches that mods could not apply, their integrations with other mods, and the patches that
 /// are in place.
 /// </summary>
-internal sealed class PatchesHealthTab : HealthTab
+internal sealed class PatchesHealthTab : ModListHealthTab
 {
-    private const float Indent = 12f;
-
     // Mods apply their patches while the game starts, so finding them once is enough.
     private RunningModPatches Patches => field ??= new RunningModPatches();
 
     public override string Title => LanguageData.Health.Tab.Patches;
-
-    public override bool Show => Mods.Any(HasContents);
 
     internal override HealthReportSection? ReportSection =>
         new("Patches in place", [.. Mods.Where(HasPatchesOrIntegrations).Select(ReportItem)]);
@@ -68,7 +107,7 @@ internal sealed class PatchesHealthTab : HealthTab
     private static IEnumerable<PatchProblemEvent> ProblemsOf(ModHealth<ModContentPack> health) =>
         health.Events.OfType<PatchProblemEvent>();
 
-    private bool HasContents(ModHealth<ModContentPack> health) =>
+    protected override bool HasContents(ModHealth<ModContentPack> health) =>
         ProblemsOf(health).Any() || HasPatchesOrIntegrations(health);
 
     private bool HasPatchesOrIntegrations(ModHealth<ModContentPack> health) =>
@@ -157,30 +196,56 @@ internal sealed class PatchesHealthTab : HealthTab
         }
     }
 
-    public override void DoTabContents(Rect inRect)
+    protected override void DrawMod(ref Rect rect, ModHealth<ModContentPack> health)
     {
-        using var scrollView = GUIScope.ScrollView(inRect.ContractedBy(10f), ScrollStatus);
-        var remaining = scrollView.ViewRect;
-        foreach (var health in Mods.Where(HasContents))
+        foreach (var problem in ProblemsOf(health))
         {
-            if (ShowsAllMods)
+            HealthDisplay.DrawStatusText(ref rect, problem.Status, problem.DisplayText);
+        }
+        DrawIntegrationsAndPatches(ref rect, health.Mod);
+    }
+}
+
+/// <summary>
+/// The versions of other mods that mods work with, compared with the installed ones.
+/// </summary>
+internal sealed class VersionsHealthTab : ModListHealthTab
+{
+    public override string Title => LanguageData.Health.Tab.Versions;
+
+    internal override HealthReportSection? ReportSection =>
+        new(
+            "Version checks without problems",
+            [
+                .. Mods.SelectMany(health => RunningVersionChecks.WithoutMismatchOf(health.Mod))
+                    .Select(check => check.ReportText),
+            ]
+        );
+
+    private static IEnumerable<VersionMismatchEvent> MismatchesOf(
+        ModHealth<ModContentPack> health
+    ) => health.Events.OfType<VersionMismatchEvent>();
+
+    protected override bool HasContents(ModHealth<ModContentPack> health) =>
+        MismatchesOf(health).Any() || RunningVersionChecks.WithoutMismatchOf(health.Mod).Any();
+
+    protected override void DrawMod(ref Rect rect, ModHealth<ModContentPack> health)
+    {
+        foreach (var mismatch in MismatchesOf(health))
+        {
+            HealthDisplay.DrawStatusText(ref rect, mismatch.Status, mismatch.DisplayText);
+        }
+        foreach (var check in RunningVersionChecks.WithoutMismatchOf(health.Mod))
+        {
+            if (check.InstalledVersion != null)
             {
-                HealthDisplay.DrawText(
-                    ref remaining,
-                    health.Mod?.Name ?? LanguageData.Diagnostics.UnknownMod
-                );
-                remaining.xMin += Indent;
+                HealthDisplay.DrawStatusText(ref rect, HealthStatus.Healthy, check.DisplayText);
             }
-            foreach (var problem in ProblemsOf(health))
+            else
             {
-                HealthDisplay.DrawStatusText(ref remaining, problem.Status, problem.DisplayText);
-            }
-            DrawIntegrationsAndPatches(ref remaining, health.Mod);
-            if (ShowsAllMods)
-            {
-                remaining.xMin -= Indent;
+                // Neither good nor bad, so it has no icon.
+                HealthDisplay.DrawText(ref rect, check.DisplayText);
             }
         }
-        scrollView.Height = remaining.y;
     }
 }

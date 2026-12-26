@@ -210,7 +210,7 @@ internal sealed class VersionCheckTests
     }
 
     [Test]
-    public static void DefForAModThatIsNotActiveIsSkipped()
+    public static void AModThatIsNotInstalledIsReported()
     {
         var texts = DialogTexts(
             "1.1.9",
@@ -220,7 +220,132 @@ internal sealed class VersionCheckTests
 
         Expect.AreEqual(1, texts.Count);
         ExpectRequirementLine(texts, HarmonyModId, "1.3.0");
-        Expect.IsFalse(texts[0].Contains("version 1.2.0,", StringComparison.Ordinal));
+        Expect.IsTrue(
+            texts[0]
+                .Contains(
+                    $"{RequiringMod} requires ilyvion.versionchecktest.notinstalled, which isn't "
+                        + "installed",
+                    StringComparison.Ordinal
+                ),
+            texts[0]
+        );
+    }
+
+    private const string MissingModId = "ilyvion.versionchecktest.missing";
+
+    [Test]
+    public static void AnInstalledModThatIsNotActiveIsReportedByName()
+    {
+        using var restorer = new StateRestorer();
+        var mod = (ModMetaData)RuntimeHelpers.GetUninitializedObject(typeof(ModMetaData));
+        mod.packageIdLowerCase = MissingModId;
+        mod.meta = new ModMetaData.ModMetaDataInternal
+        {
+            packageId = MissingModId,
+            name = "Inactive mod",
+            modVersion = "1.1.9",
+        };
+        ModLister.mods.Add(mod);
+        restorer.OnDispose(() => ModLister.mods.Remove(mod));
+
+        var texts = DialogTexts("1.1.9", RequirementOf(MissingModId, minorVersion: 2));
+
+        Expect.IsTrue(
+            texts
+                .Single()
+                .Contains(
+                    $"{RequiringMod} requires Inactive mod, which is installed but not active",
+                    StringComparison.Ordinal
+                ),
+            texts[0]
+        );
+        Expect.IsFalse(texts[0].Contains("newer version", StringComparison.Ordinal), texts[0]);
+    }
+
+    /// <summary>
+    /// Finds the mod that a def of the Laboratory checks, while the Laboratory's About.xml has
+    /// <paramref name="dependency"/> on it.
+    /// </summary>
+    private static CheckedMod? FindMissingMod(ModDependency dependency)
+    {
+        using var restorer = new StateRestorer();
+        var laboratory = IlyvionsLaboratoryMod._mod.Content;
+        var meta = laboratory.ModMetaData.meta;
+        dependency.packageId = "Ilyvion.VersionCheckTest.Missing";
+        restorer.Set(() => meta.modDependencies, v => meta.modDependencies = v, [dependency]);
+        var def = RequirementOf(MissingModId, minorVersion: 2);
+        def.modContentPack = laboratory;
+        return CheckedMod.Find(def);
+    }
+
+    [Test]
+    public static void AMissingModHasTheNameAndPagesOfTheDependencyOnIt()
+    {
+        var mod = FindMissingMod(
+            new ModDependency
+            {
+                displayName = "Missing mod",
+                steamWorkshopUrl = "steam://url/CommunityFilePage/42",
+                downloadUrl = "https://example.com/mod",
+            }
+        );
+
+        Expect.IsTrue(mod is { IsActive: false, Installed: null }, "It isn't installed");
+        Expect.AreEqual("Missing mod", mod!.Name);
+        var pages = ModPages.For([Mismatch("", new Version(1, 2)) with { TargetMod = mod }]);
+        Expect.AreEqual(
+            "Missing mod: steam://url/CommunityFilePage/42,https://example.com/mod",
+            string.Join(
+                ";",
+                pages.Select(p => $"{p.ModName}: {string.Join(",", p.Links.Select(l => l.Url))}")
+            )
+        );
+    }
+
+    [TestCase(
+        "https://steamcommunity.com/sharedfiles/filedetails/?id=42",
+        ExpectedResult = "steam://url/CommunityFilePage/42"
+    )]
+    [TestCase(
+        "https://steamcommunity.com/workshop/filedetails/?id=42&searchtext=",
+        ExpectedResult = "steam://url/CommunityFilePage/42"
+    )]
+    [TestCase("steam://run/42", ExpectedResult = "")]
+    [TestCase(null, ExpectedResult = "")]
+    public static string OnlyWorkshopPagesOfADependencyAreOpenedInSteam(string? url) =>
+        string.Join(
+            ",",
+            ModPages.LinksOf(new ModDependency { steamWorkshopUrl = url }).Select(link => link.Url)
+        );
+
+#if v1_7_OR_GREATER
+    [Test]
+    public static void AModIsNotMissingWhileAnAlternativeToItIsActive() =>
+        Expect.IsTrue(
+            FindMissingMod(new ModDependency { alternativePackageIds = [HarmonyModId] }) == null
+        );
+#endif
+
+    [Test]
+    public static void ADefThatNamesNoModIsSkipped() =>
+        Expect.AreEqual(0, DialogTexts("1.1.9", RequirementOf("", minorVersion: 2)).Count);
+
+    [Test]
+    public static void AWarningAboutAMissingModIsTurnedOffSeparately()
+    {
+        var active = Mismatch("", new Version(1, 2));
+        var missing = active with { TargetMod = active.TargetMod with { IsActive = false } };
+        var settings = new IlyvionsLaboratorySettings();
+
+        settings.Acknowledge([missing]);
+
+        Expect.IsTrue(settings.IsAcknowledged(missing), "Missing");
+        Expect.IsFalse(settings.IsAcknowledged(active), "Active");
+        Expect.AreEqual(
+            (string)
+                (TurnedOffKeys + "Missing").Translate(RequiringMod, ActiveMod(HarmonyModId).Name),
+            settings.AcknowledgedVersionMismatches.Single().Description
+        );
     }
 
     [Test]
@@ -375,6 +500,58 @@ internal sealed class VersionCheckTests
         Expect.IsTrue(texts[0].Contains("up to version 1.2,", StringComparison.Ordinal));
         Expect.IsFalse(texts[0].Contains("up to version 1.3,", StringComparison.Ordinal));
         Expect.IsFalse(texts[0].Contains("up to version 1.4,", StringComparison.Ordinal));
+    }
+
+    [Test]
+    [WarningsAllowed("Multiple VersionCheckDefs present for mod 'Version Check Test Mod'")]
+    public static void AMaxVersionWithMoreComponentsIsLowerThanOneThatAcceptsAnyOfThem()
+    {
+        var texts = DialogTexts(
+            "1.3.0",
+            LimitOf(HarmonyModId, "1.2"),
+            LimitOf(HarmonyModId, "1.2.0")
+        );
+
+        Expect.IsTrue(texts.Single().Contains("up to version 1.2.0,", StringComparison.Ordinal));
+    }
+
+    [Test]
+    public static void ResultsHaveBothLimitsAndTheChecksThatPassOrCannotBeCompared()
+    {
+        Expect.AreEqual("1.2.0-1.4: 1.3.0, mismatches: 0, warnings: 0", Describe("1.3.0"));
+        Expect.AreEqual("1.2.0-1.4: 1.5.0, mismatches: 1, warnings: 0", Describe("1.5.0"));
+        // One warning for each def.
+        Expect.AreEqual("1.2.0-1.4: ?, mismatches: 0, warnings: 2", Describe("not-a-version"));
+
+        static string Describe(string installed)
+        {
+            using var restorer = new StateRestorer();
+            VersionCheckDef[] defs =
+            [
+                RequirementOf(HarmonyModId, minorVersion: 2),
+                LimitOf(HarmonyModId, "1.4"),
+            ];
+            SetUpVersionCheck(restorer, installed, defs);
+            var warnings = new List<string>();
+            var result = VersionCheckResult.FindAll(defs, warnings.Add).Single();
+            return $"{result.MinVersion}-{result.MaxVersion}: "
+                + $"{result.InstalledVersion?.ToString() ?? "?"}, "
+                + $"mismatches: {result.Mismatches.Count()}, warnings: {warnings.Count}";
+        }
+    }
+
+    // A logged warning fails the test. The check at the main menu has logged it already.
+    [Test]
+    public static void FindingTheResultsForTheHealthWindowLogsNothing()
+    {
+        using var restorer = new StateRestorer();
+        SetUpVersionCheck(restorer, "not-a-version", RequirementOf(HarmonyModId, minorVersion: 2));
+        restorer.Set(() => RunningVersionChecks.All, v => RunningVersionChecks.All = v, null!);
+
+        Expect.AreEqual(
+            1,
+            RunningVersionChecks.All.Count(check => check.RequiringModName == RequiringMod)
+        );
     }
 
     [TestCase(-1, -1, "1.2", ExpectedResult = "")]
@@ -632,7 +809,7 @@ internal sealed class VersionCheckTests
         new(
             RequiringMod,
             null,
-            ActiveMod(HarmonyModId),
+            CheckedMod.Active(ActiveMod(HarmonyModId)),
             requiredVersion,
             installedVersion,
             IsTooNew: false

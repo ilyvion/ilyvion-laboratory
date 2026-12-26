@@ -20,8 +20,12 @@ internal sealed class HealthWindow : Window
     private const float RowPadding = 6f;
 
     private readonly ScrollViewStatus _listScrollStatus = new();
-    private readonly IReadOnlyList<HealthTab> _tabs = HealthTab.CreateAll();
+    private IReadOnlyList<HealthTab> _tabs = HealthTab.CreateAll();
     private Tab? _currentTab;
+
+    // Tells when the game has loaded the mods again, which makes the selected one and what the tabs
+    // know outdated.
+    private List<ModContentPack> _knownMods = RunningModHealth.LaboratoryMods;
 
     private bool _allSelected = true;
 
@@ -51,6 +55,14 @@ internal sealed class HealthWindow : Window
             );
         }
         inRect.yMin += TitleHeight;
+
+        if (_knownMods != RunningModHealth.LaboratoryMods)
+        {
+            _knownMods = RunningModHealth.LaboratoryMods;
+            _tabs = HealthTab.CreateAll();
+            _currentTab = null;
+            Select(all: true, mod: null);
+        }
 
         var mods = RunningModHealth.GetAll();
         DoList(inRect with { width = ListWidth }, mods);
