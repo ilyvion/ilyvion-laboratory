@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can use MainThreadDispatcher.EnqueueOnGUI and EnqueueOnGUIAlways to run code in the next GUI event, such as to move the keyboard focus from code that doesn't run while the interface is drawn.
 - Mods can use GameLifecycle.RunOnNextMapReady to run code once, for the next map that can be used.
 - Mods can get a component of a map with GetCachedComponent, which remembers the last one it found, so that it doesn't search all of the map's components each time like the game's GetComponent.
+- Mods can save data to a string and load it again with ScribeFileUtility.SaveToString and LoadFromString, such as to let players copy something to the clipboard and share it. HasRootNode checks whether a text is the expected kind of data before loading it.
 
 ## [0.36.0] - 2026-12-26
 

@@ -216,4 +216,135 @@ internal sealed class ScribeFileUtilityTests
             File.Delete(path);
         }
     }
+
+    private static string SaveValue(string? value, bool useIndentation = true) =>
+        ScribeFileUtility.SaveToString(
+            "TestRoot",
+            () => Scribe_Values.Look(ref value, "value"),
+            useIndentation
+        );
+
+    private static string? LoadValue(string text)
+    {
+        string? value = null;
+        ScribeFileUtility.LoadFromString(text, () => Scribe_Values.Look(ref value, "value"));
+        Expect.AreEqual(LoadSaveMode.Inactive, Scribe.mode);
+        return value;
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public static void RoundTripsTextThroughString(bool useIndentation)
+    {
+        const string Value = "Krivács <&> 日本語 😀";
+
+        var text = SaveValue(Value, useIndentation);
+
+        Expect.AreEqual(LoadSaveMode.Inactive, Scribe.mode);
+        Expect.IsTrue(text.StartsWith("<?xml", StringComparison.Ordinal));
+        Expect.IsTrue(text.Contains("<meta>", StringComparison.Ordinal));
+        Expect.AreEqual(useIndentation, text.Contains("\n\t<value>", StringComparison.Ordinal));
+        Expect.AreEqual(Value, LoadValue(text));
+    }
+
+    private sealed class ExposableWithArgument(int argument) : IExposable
+    {
+        public int Argument { get; } = argument;
+        public string? name;
+        public bool postLoadInitRan;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref name, "name");
+            postLoadInitRan |= Scribe.mode == LoadSaveMode.PostLoadInit;
+        }
+    }
+
+    [Test]
+    public static void RoundTripsExposableWithConstructorArgumentThroughString()
+    {
+        var saved = new ExposableWithArgument(1) { name = "first" };
+        var text = ScribeFileUtility.SaveToString(
+            "TestRoot",
+            () => Scribe_Deep.Look(ref saved, "item")
+        );
+
+        ExposableWithArgument? loaded = null;
+        ScribeFileUtility.LoadFromString(text, () => Scribe_Deep.Look(ref loaded, "item", 2));
+
+        Expect.IsNotNull(loaded);
+        Expect.AreEqual("first", loaded!.name);
+        Expect.AreEqual(2, loaded.Argument);
+        Expect.IsTrue(loaded.postLoadInitRan);
+    }
+
+    // The game's warning about data from an unknown version fails the test.
+    [Test]
+    public static void LoadsStringWithoutMetaHeaderWithoutWarning() =>
+        Expect.AreEqual("a", LoadValue("<TestRoot><value>a</value></TestRoot>"));
+
+    [Test]
+    public static void LoadsStringWithLeadingByteOrderMarkAndWhitespace() =>
+        Expect.AreEqual("a", LoadValue("\r\n \t\uFEFF" + SaveValue("a")));
+
+    [Test]
+    public static void SaveToStringStopsScribeAndPropagatesWhenLookThrows()
+    {
+        _ = Expect.Throws<InvalidOperationException>(() =>
+            ScribeFileUtility.SaveToString(
+                "TestRoot",
+                () => throw new InvalidOperationException("boom")
+            )
+        );
+
+        Expect.AreEqual(LoadSaveMode.Inactive, Scribe.mode);
+        Expect.AreEqual("a", LoadValue(SaveValue("a")));
+    }
+
+    [Test]
+    public static void LoadFromStringStopsScribeAndPropagatesWhenLookThrows()
+    {
+        var text = SaveValue("a");
+
+        _ = Expect.Throws<InvalidOperationException>(() =>
+            ScribeFileUtility.LoadFromString(
+                text,
+                () => throw new InvalidOperationException("boom")
+            )
+        );
+
+        Expect.AreEqual(LoadSaveMode.Inactive, Scribe.mode);
+        Expect.AreEqual("a", LoadValue(text));
+    }
+
+    [Test]
+    [ErrorsAllowed("Exception while init loading using custom StreamReader")]
+    public static void LoadFromStringPropagatesInvalidXml()
+    {
+        _ = Expect.Throws<System.Xml.XmlException>(() =>
+            ScribeFileUtility.LoadFromString("not XML", () => { })
+        );
+
+        Expect.AreEqual(LoadSaveMode.Inactive, Scribe.mode);
+    }
+
+    [Test]
+    public static void HasRootNodeRecognizesSavedString()
+    {
+        var text = SaveValue("a");
+
+        Expect.IsTrue(ScribeFileUtility.HasRootNode(text, "TestRoot"));
+        Expect.IsTrue(ScribeFileUtility.HasRootNode("\n\uFEFF" + text, "TestRoot"));
+        Expect.IsFalse(ScribeFileUtility.HasRootNode(text, "Test"));
+        Expect.IsFalse(ScribeFileUtility.HasRootNode(text, "value"));
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("TestRoot")]
+    [TestCase("<")]
+    [TestCase("<TestRoot")]
+    [TestCase("<!-- TestRoot -->")]
+    public static void HasRootNodeRejectsOtherText(string? text) =>
+        Expect.IsFalse(ScribeFileUtility.HasRootNode(text, "TestRoot"));
 }
