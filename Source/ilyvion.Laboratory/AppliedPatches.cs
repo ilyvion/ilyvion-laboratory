@@ -24,15 +24,36 @@ internal sealed record IntegrationResult(
 );
 
 /// <summary>
+/// A method that a <see cref="PatchSet"/> has patched.
+/// </summary>
+/// <param name="Method">The method.</param>
+/// <param name="Text">The method's name and the kinds of patches that the patch set has on it.</param>
+/// <param name="Obsolete">
+/// The attribute that marks the method as obsolete, or <see langword="null"/> if it isn't. The game
+/// often no longer calls such a method, which leaves the patch without an effect.
+/// </param>
+internal sealed record PatchedMethod(MethodBase Method, string Text, ObsoleteAttribute? Obsolete);
+
+/// <summary>
+/// The patches on a method that come from the same assembly and have the same Harmony id.
+/// </summary>
+/// <param name="Assembly">
+/// The assembly, or <see langword="null"/> if the patch method can't be found.
+/// </param>
+/// <param name="HarmonyId">The Harmony id they are applied with.</param>
+/// <param name="Kinds">The kinds of patches, such as 'prefix, postfix'.</param>
+internal sealed record PatchesOnMethod(Assembly? Assembly, string HarmonyId, string Kinds);
+
+/// <summary>
 /// Finds the patches that are in place in the running game.
 /// </summary>
 internal static class AppliedPatches
 {
     /// <summary>
-    /// Describes each method patched by one of <paramref name="patchSets"/>, by patch set. Goes
+    /// Finds each method patched by one of <paramref name="patchSets"/>, by patch set. Goes
     /// through every patched method in the game, so it is too slow to call each frame.
     /// </summary>
-    internal static ILookup<PatchSet, string> Describe(IEnumerable<PatchSet> patchSets)
+    internal static ILookup<PatchSet, PatchedMethod> Describe(IEnumerable<PatchSet> patchSets)
     {
         var sets = patchSets.ToHashSet();
         var ids = sets.Select(set => set.HarmonyId).ToHashSet();
@@ -48,13 +69,72 @@ internal static class AppliedPatches
                     .Select(kinds =>
                         (
                             Set: kinds.Key,
-                            Text: $"{NameOf(method)}: {string.Join(", ", kinds.Distinct())}"
+                            Patched: new PatchedMethod(
+                                method,
+                                $"{NameOf(method)}: {string.Join(", ", kinds.Distinct())}",
+                                ObsoleteAttributeOf(method)
+                            )
                         )
                     )
             )
-            .OrderBy(patched => patched.Text, StringComparer.Ordinal)
-            .ToLookup(patched => patched.Set, patched => patched.Text);
+            .OrderBy(patched => patched.Patched.Text, StringComparer.Ordinal)
+            .ToLookup(patched => patched.Set, patched => patched.Patched);
     }
+
+    /// <summary>
+    /// The attribute that marks <paramref name="method"/> as obsolete, or the property, event or
+    /// type it belongs to.
+    /// </summary>
+    internal static ObsoleteAttribute? ObsoleteAttributeOf(MethodBase method)
+    {
+        try
+        {
+            IEnumerable<MemberInfo> members = [method];
+            if (method.IsSpecialName && method.DeclaringType is { } declaringType)
+            {
+                members = members
+                    .Concat(
+                        declaringType
+                            .GetProperties(AccessTools.allDeclared)
+                            .Where(p => p.GetAccessors(nonPublic: true).Contains(method))
+                    )
+                    .Concat(
+                        declaringType
+                            .GetEvents(AccessTools.allDeclared)
+                            .Where(e =>
+                                e.GetAddMethod(nonPublic: true) == method
+                                || e.GetRemoveMethod(nonPublic: true) == method
+                            )
+                    );
+            }
+            for (var type = method.DeclaringType; type != null; type = type.DeclaringType)
+            {
+                members = members.Append(type);
+            }
+            return members
+                .Select(member => member.GetCustomAttribute<ObsoleteAttribute>(inherit: false))
+                .FirstOrDefault(attribute => attribute != null);
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - reading attributes can fail for a method of another mod, which must not hide the others
+        catch (Exception)
+        {
+            return null;
+        }
+#pragma warning restore CA1031
+    }
+
+    /// <summary>
+    /// The patches on <paramref name="method"/>, one item for each assembly and Harmony id that has
+    /// any.
+    /// </summary>
+    internal static IEnumerable<PatchesOnMethod> GetPatchesOn(MethodBase method) =>
+        PatchesOf(method)
+            .GroupBy(p => (Assembly: AssemblyOf(p.Patch), p.Patch.owner), p => p.Kind)
+            .Select(kinds => new PatchesOnMethod(
+                kinds.Key.Assembly,
+                kinds.Key.owner,
+                string.Join(", ", kinds.Distinct())
+            ));
 
     /// <summary>
     /// Describes the patches on <paramref name="method"/>, one for each assembly and Harmony id that
@@ -65,14 +145,9 @@ internal static class AppliedPatches
         string HarmonyId,
         string Text
     )> DescribePatchesOf(MethodBase method) =>
-        PatchesOf(method)
-            .GroupBy(p => (Assembly: AssemblyOf(p.Patch), p.Patch.owner), p => p.Kind)
-            .Select(kinds =>
-                (
-                    kinds.Key.Assembly,
-                    kinds.Key.owner,
-                    $"{NameOf(method)}: {string.Join(", ", kinds.Distinct())}"
-                )
+        GetPatchesOn(method)
+            .Select(patches =>
+                (patches.Assembly, patches.HarmonyId, $"{NameOf(method)}: {patches.Kinds}")
             );
 
     private static Assembly? AssemblyOf(Patch patch)

@@ -72,6 +72,26 @@ internal static class HealthDisplay
     }
 
     /// <summary>
+    /// Like <see cref="DrawText"/>, with an icon before the text that says whether what belongs to it
+    /// is expanded.
+    /// </summary>
+    /// <returns>Whether it was clicked, which should expand or collapse it.</returns>
+    internal static bool DrawExpandable(ref Rect rect, bool isExpanded, string text)
+    {
+        var row = rect;
+        GUI.DrawTexture(
+            new Rect(rect.x, rect.y + 2f, IconSize, IconSize),
+            isExpanded ? TexButton.Collapse : TexButton.Reveal
+        );
+        rect.xMin += IconSize + Gap;
+        DrawText(ref rect, text);
+        rect.xMin -= IconSize + Gap;
+        row.yMax = rect.yMin - Gap;
+        Widgets.DrawHighlightIfMouseover(row);
+        return Widgets.ButtonInvisible(row);
+    }
+
+    /// <summary>
     /// Like <see cref="DrawText"/>, with the icon of <paramref name="status"/> before the text.
     /// </summary>
     internal static void DrawStatusText(ref Rect rect, HealthStatus status, string text)

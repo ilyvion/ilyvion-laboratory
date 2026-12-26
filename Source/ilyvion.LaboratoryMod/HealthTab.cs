@@ -189,6 +189,9 @@ internal sealed class PatchesHealthTab : ModListHealthTab
     // Mods apply their patches while the game starts, so finding them once is enough.
     private RunningModPatches Patches => field ??= new RunningModPatches();
 
+    // The methods whose patches of other mods are shown.
+    private readonly HashSet<MethodBase> _expandedMethods = [];
+
     public override string Title => LanguageData.Health.Tab.Patches;
 
     internal override HealthReportSection? ReportSection =>
@@ -219,15 +222,40 @@ internal sealed class PatchesHealthTab : ModListHealthTab
             var patched = Patches.PatchedMethodsOf(result);
             lines.Add($"Integration with {integration.ModName} ({integration.PackageId}): active");
             lines.Add($"  Patched methods: {patched.Count}");
-            lines.AddRange(patched.Select(method => $"  {method}"));
+            lines.AddRange(ReportLines(patched, health.Mod).Select(line => $"  {line}"));
         }
         if (Patches.KnowsPatchesOf(health.Mod))
         {
             var methods = Patches.PatchedMethodsOf(health.Mod);
             lines.Add($"Methods patched by the mod itself: {methods.Count}");
-            lines.AddRange(methods);
+            lines.AddRange(ReportLines(methods, health.Mod));
         }
         return string.Join("\n", lines);
+    }
+
+    private IEnumerable<string> ReportLines(List<PatchedMethod> methods, ModContentPack? mod)
+    {
+        foreach (var method in methods)
+        {
+            yield return method.Text;
+            if (method.Obsolete is { } obsolete)
+            {
+                yield return string.IsNullOrWhiteSpace(obsolete.Message)
+                    ? "  Marked as obsolete"
+                    : $"  Marked as obsolete: {obsolete.Message}";
+            }
+            var others = Patches.OtherModsPatchesOn(method.Method, mod);
+            if (others.Count > 0)
+            {
+                yield return "  Also patched by: "
+                    + string.Join(
+                        "; ",
+                        others.Select(other =>
+                            $"{other.ModName ?? "Unknown mod"} [{other.HarmonyId}] ({other.Kinds})"
+                        )
+                    );
+            }
+        }
     }
 
     private void DrawIntegrationsAndPatches(ref Rect rect, ModContentPack? mod)
@@ -247,7 +275,8 @@ internal sealed class PatchesHealthTab : ModListHealthTab
                 DrawPatchedMethods(
                     ref rect,
                     LanguageData.Health.Patches.AppliedByIntegration(patched.Count),
-                    patched
+                    patched,
+                    mod
                 );
                 rect.xMin -= Indent;
             }
@@ -266,12 +295,18 @@ internal sealed class PatchesHealthTab : ModListHealthTab
             DrawPatchedMethods(
                 ref rect,
                 LanguageData.Health.Patches.AppliedByMod(patched.Count),
-                patched
+                patched,
+                mod
             );
         }
     }
 
-    private void DrawPatchedMethods(ref Rect rect, string title, List<string> methods)
+    private void DrawPatchedMethods(
+        ref Rect rect,
+        string title,
+        List<PatchedMethod> methods,
+        ModContentPack? mod
+    )
     {
         HealthDisplay.DrawText(ref rect, title);
         // With all mods selected, the lists would bury the problems of the mods further down.
@@ -280,9 +315,50 @@ internal sealed class PatchesHealthTab : ModListHealthTab
             rect.xMin += Indent;
             foreach (var method in methods)
             {
-                HealthDisplay.DrawText(ref rect, method);
+                HealthDisplay.DrawText(ref rect, method.Text);
+                rect.xMin += Indent;
+                if (method.Obsolete != null)
+                {
+                    HealthDisplay.DrawText(ref rect, LanguageData.Health.Patches.Obsolete);
+                }
+                DrawOtherModsPatches(ref rect, method.Method, mod);
+                rect.xMin -= Indent;
             }
             rect.xMin -= Indent;
+        }
+    }
+
+    // Without a status, since mods that patch the same method usually work together.
+    private void DrawOtherModsPatches(ref Rect rect, MethodBase method, ModContentPack? mod)
+    {
+        var others = Patches.OtherModsPatchesOn(method, mod);
+        if (others.Count == 0)
+        {
+            return;
+        }
+
+        var isExpanded = _expandedMethods.Contains(method);
+        var modCount = others.Select(other => other.ModName ?? other.HarmonyId).Distinct().Count();
+        var clicked = HealthDisplay.DrawExpandable(
+            ref rect,
+            isExpanded,
+            LanguageData.Health.Patches.OtherMods(modCount)
+        );
+        if (isExpanded)
+        {
+            rect.xMin += Indent;
+            foreach (var other in others)
+            {
+                HealthDisplay.DrawText(
+                    ref rect,
+                    $"{other.ModName ?? LanguageData.Diagnostics.UnknownMod} [{other.HarmonyId}]: {other.Kinds}"
+                );
+            }
+            rect.xMin -= Indent;
+        }
+        if (clicked)
+        {
+            _ = isExpanded ? _expandedMethods.Remove(method) : _expandedMethods.Add(method);
         }
     }
 

@@ -1,0 +1,135 @@
+// AppliedPatchesTests.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+namespace ilyvion.Laboratory.UnitTests;
+
+public sealed class AppliedPatchesTests : IDisposable
+{
+    private const string FirstId = "ilyvion.laboratory.unittests.applied.first";
+    private const string SecondId = "ilyvion.laboratory.unittests.applied.second";
+    private const string ClassName = "ilyvion.Laboratory.UnitTests.AppliedPatchesTests";
+
+    private static readonly Assembly _assembly = typeof(AppliedPatchesTests).Assembly;
+
+    private readonly Harmony _first = new(FirstId);
+    private readonly Harmony _second = new(SecondId);
+
+    public void Dispose()
+    {
+        foreach (var harmony in new[] { _first, _second })
+        {
+            foreach (var method in harmony.GetPatchedMethods().ToList())
+            {
+                harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
+            }
+        }
+    }
+
+    private static void Prefix() { }
+
+    private static void Postfix() { }
+
+    private static HarmonyMethod PatchMethod(string name) => new(typeof(AppliedPatchesTests), name);
+
+    private static MethodInfo Method(string name) =>
+        AccessTools.Method(typeof(AppliedPatchesTests), name);
+
+    private static int Current() => 1;
+
+    [Obsolete("Use Current.")]
+    internal static int Old() => 1;
+
+    [Obsolete("Use another property.")]
+    internal static int OldProperty => 1;
+
+    internal static int CurrentProperty => 1;
+
+    [Obsolete("Use another event.")]
+    internal static event Action OldEvent
+    {
+        add { }
+        remove { }
+    }
+
+    [Obsolete("Use another class.")]
+    private static class OldClass
+    {
+        internal static class Nested
+        {
+            internal static int Get() => 1;
+        }
+    }
+
+    [Fact]
+    public void ThePatchesOnAMethodAreGroupedByHarmonyId()
+    {
+        var method = Method(nameof(Current));
+        _ = _first.Patch(
+            method,
+            prefix: PatchMethod(nameof(Prefix)),
+            postfix: PatchMethod(nameof(Postfix))
+        );
+        _ = _second.Patch(method, postfix: PatchMethod(nameof(Postfix)));
+
+        Assert.Equal(
+            [
+                new PatchesOnMethod(_assembly, FirstId, "prefix, postfix"),
+                new PatchesOnMethod(_assembly, SecondId, "postfix"),
+            ],
+            AppliedPatches.GetPatchesOn(method).OrderBy(p => p.HarmonyId, StringComparer.Ordinal)
+        );
+    }
+
+    [Fact]
+    public void AMethodWithoutPatchesHasNone() =>
+        Assert.Empty(AppliedPatches.GetPatchesOn(Method(nameof(Current))));
+
+    [Fact]
+    public void APatchedMethodIsDescribedWithTheKindsOfItsOwnPatchSet()
+    {
+        var method = Method(nameof(Current));
+        PatchSet set = new(_assembly, FirstId);
+        _ = _first.Patch(method, prefix: PatchMethod(nameof(Prefix)));
+        _ = _second.Patch(method, postfix: PatchMethod(nameof(Postfix)));
+
+        Assert.Equal(
+            new PatchedMethod(method, $"{ClassName}.Current(): prefix", null),
+            Assert.Single(AppliedPatches.Describe([set])[set])
+        );
+    }
+
+    [Fact]
+    public void APatchedMethodThatIsObsoleteIsMarked()
+    {
+        PatchSet set = new(_assembly, FirstId);
+        _ = _first.Patch(Method("Old"), prefix: PatchMethod(nameof(Prefix)));
+
+        Assert.Equal(
+            "Use Current.",
+            Assert.Single(AppliedPatches.Describe([set])[set]).Obsolete?.Message
+        );
+    }
+
+    [Theory]
+    [InlineData("Old", "Use Current.")]
+    [InlineData("get_OldProperty", "Use another property.")]
+    [InlineData("add_OldEvent", "Use another event.")]
+    [InlineData("remove_OldEvent", "Use another event.")]
+    [InlineData("Current", null)]
+    [InlineData("get_CurrentProperty", null)]
+    public void AMethodIsObsoleteIfItOrItsPropertyOrEventIs(string name, string? message) =>
+        Assert.Equal(message, AppliedPatches.ObsoleteAttributeOf(Method(name))?.Message);
+
+    [Fact]
+    public void AMethodOfATypeInAnObsoleteOneIsObsolete()
+    {
+        var nested = typeof(AppliedPatchesTests)
+            .GetNestedType("OldClass", AccessTools.all)!
+            .GetNestedType("Nested", AccessTools.all)!;
+
+        Assert.Equal(
+            "Use another class.",
+            AppliedPatches.ObsoleteAttributeOf(AccessTools.Method(nested, "Get"))?.Message
+        );
+    }
+}

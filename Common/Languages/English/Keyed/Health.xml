@@ -11,6 +11,11 @@
     <!-- Shown below an integration. {0}: how many methods the integration has changed -->
     <!-- params: {0}: count -->
     <ilyvion.Laboratory.Health.Patches.AppliedByIntegration>Patched methods: {0}</ilyvion.Laboratory.Health.Patches.AppliedByIntegration>
+    <!-- Shown below a patched method that is marked as obsolete in the code of the game or mod it belongs to -->
+    <ilyvion.Laboratory.Health.Patches.Obsolete>This method is marked as obsolete, so it may no longer be used, and the patch may have no effect.</ilyvion.Laboratory.Health.Patches.Obsolete>
+    <!-- Shown below a patched method. Click it to list the mods. {0}: how many other mods have patched the same method -->
+    <!-- params: {0}: count -->
+    <ilyvion.Laboratory.Health.Patches.OtherMods>Other mods that patch this method: {0}</ilyvion.Laboratory.Health.Patches.OtherMods>
     <!-- {0}: the name of the other mod -->
     <!-- params: {0}: modName -->
     <ilyvion.Laboratory.Health.Patches.IntegrationActive>The integration with {0} is active.</ilyvion.Laboratory.Health.Patches.IntegrationActive>

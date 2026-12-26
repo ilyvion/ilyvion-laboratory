@@ -3,6 +3,7 @@
 
 using DevTools.Testing;
 using ilyvion.LaboratoryMod;
+using static ilyvion.Laboratory.Tests.PatchesHealthTabTests;
 
 namespace ilyvion.Laboratory.Tests;
 
@@ -12,7 +13,7 @@ internal sealed class HealthWindowTests
     private const string DiagnosticsKeys = "ilyvion.Laboratory.Diagnostics.";
     internal const string HealthKeys = "ilyvion.Laboratory.Health.";
 
-    private static ModContentPack Laboratory => IlyvionsLaboratoryMod._mod.Content;
+    internal static ModContentPack Laboratory => IlyvionsLaboratoryMod._mod.Content;
 
     // Translating with arguments changes the text's capitalization, even if there are none.
     internal static string Translated(string key, params NamedArgument[] args) =>
@@ -311,7 +312,7 @@ internal sealed class HealthWindowTests
         Expect.IsTrue(_labels.Contains(Translated(HealthKeys + "Summary.Broken", 1, 0)));
     }
 
-    private const string PatchedMethod =
+    internal const string PatchedMethod =
         "ilyvion.Laboratory.Tests.IlyvionModTests.PatchTarget(): postfix";
 
     private static string CountOfMod(int count) =>
@@ -339,19 +340,6 @@ internal sealed class HealthWindowTests
         _ = mod.CallPatchAll(IlyvionModTests.CustomHarmonyId);
         _ = mod.CallPatchIntegration("ilyvion.laboratory", IntegrationId);
         _ = mod.CallPatchIntegration("ilyvion.no.such.mod", IntegrationId);
-    }
-
-    private static List<string> PatchedMethods() =>
-        new RunningModPatches().PatchedMethodsOf(Laboratory);
-
-    private static List<string> MethodsPatchedByTheIntegration()
-    {
-        var patches = new RunningModPatches();
-        return patches.PatchedMethodsOf(
-            patches
-                .IntegrationsOf(Laboratory)
-                .Single(result => result.Integration.Status == ModIntegrationStatus.Active)
-        );
     }
 
     [Test]
@@ -399,7 +387,7 @@ internal sealed class HealthWindowTests
 
     // On RimWorld 1.6, Harmony's UnpatchAll also removes the patches that other Harmony ids have
     // made with the same patch methods.
-    private static void RemoveOnlyPatchesOf(string harmonyId)
+    internal static void RemoveOnlyPatchesOf(string harmonyId)
     {
         var harmony = new Harmony(harmonyId);
         foreach (var original in harmony.GetPatchedMethods().ToList())

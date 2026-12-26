@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can use GameLifecycle.RunOnNextMapReady to run code once, for the next map that can be used.
 - Mods can get a component of a map with GetCachedComponent, which remembers the last one it found, so that it doesn't search all of the map's components each time like the game's GetComponent.
 - Mods can save data to a string and load it again with ScribeFileUtility.SaveToString and LoadFromString, such as to let players copy something to the clipboard and share it. HasRootNode checks whether a text is the expected kind of data before loading it.
+- In the mod health window, select a mod to see how many other mods patch each method that it patches. Click the line to list them, with the kinds of patches they use. The copied health report lists them too. This doesn't change a mod's status, since mods that patch the same method usually work together.
+- The mod health window and the copied health report mark patched methods that are obsolete, since the game may no longer use them, which leaves the patch without an effect.
 
 ## [0.36.0] - 2026-12-26
 
