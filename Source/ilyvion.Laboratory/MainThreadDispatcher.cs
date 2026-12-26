@@ -16,11 +16,19 @@ namespace ilyvion.Laboratory;
 /// All methods can be called from any thread. In a coroutine, use
 /// <see cref="Coroutines.ResumeWhenTaskCompleted"/> to wait for work on another thread.
 /// </para>
+/// <para>
+/// Unity only allows most GUI functions, such as <see cref="GUI.FocusControl"/>, while it handles a
+/// GUI event. Queue actions that use them with <see cref="EnqueueOnGUI(Action)"/> or
+/// <see cref="EnqueueOnGUIAlways"/>, also when already on the main thread. These run at the start of
+/// the next GUI event, before the game draws its windows. There are several GUI events per frame, so
+/// one that is queued by another action runs in a later event, which can be in the same frame.
+/// </para>
 /// </remarks>
 [SinceVersion(0, 35, 0)]
 public static class MainThreadDispatcher
 {
     private static readonly MainThreadQueue Queue = new();
+    private static readonly MainThreadQueue GUIQueue = new();
 
     /// <summary>
     /// Queues an action that belongs to the current game, or to the main menu if there is no game.
@@ -68,10 +76,65 @@ public static class MainThreadDispatcher
     }
 
     /// <summary>
+    /// Queues an action that belongs to the current game, or to the main menu if there is no game, to
+    /// run in the next GUI event. It is dropped without running if the player has left or loaded a
+    /// game before its turn.
+    /// </summary>
+    /// <remarks><inheritdoc cref="Enqueue(Action)" path="/remarks/node()"/></remarks>
+    /// <param name="action">
+    /// The action to run in the next GUI event, which can be of any type, such as
+    /// <see cref="EventType.Layout"/>.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="action"/> is null.</exception>
+    [SinceVersion(0, 37, 0)]
+    public static void EnqueueOnGUI(Action action) => EnqueueOnGUI(action, Current.Game);
+
+    /// <summary>
+    /// Queues an action that belongs to the given game, to run in the next GUI event. It is dropped
+    /// without running if that isn't the current game when its turn comes.
+    /// </summary>
+    /// <param name="action">
+    /// <inheritdoc cref="EnqueueOnGUI(Action)" path="/param[@name='action']"/>
+    /// </param>
+    /// <param name="game">
+    /// <inheritdoc cref="Enqueue(Action, Game)" path="/param[@name='game']"/>
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="action"/> is null.</exception>
+    [SinceVersion(0, 37, 0)]
+    public static void EnqueueOnGUI(Action action, Game? game)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        GUIQueue.EnqueueForGame(action, game);
+    }
+
+    /// <summary>
+    /// Queues an action to run in the next GUI event, even if the player leaves or loads a game
+    /// before its turn. It must not rely on anything from the game it was queued in.
+    /// </summary>
+    /// <param name="action">
+    /// <inheritdoc cref="EnqueueOnGUI(Action)" path="/param[@name='action']"/>
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="action"/> is null.</exception>
+    [SinceVersion(0, 37, 0)]
+    public static void EnqueueOnGUIAlways(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        GUIQueue.EnqueueAlways(action);
+    }
+
+    /// <summary>
     /// Runs the queued actions. Must be called on the main thread, once per frame.
     /// </summary>
-    internal static void Drain() =>
-        Queue.Drain(static () => LongEventHandler.AnyEventNowOrWaiting, static () => Current.Game);
+    internal static void Drain() => Drain(Queue);
+
+    /// <summary>
+    /// Runs the actions queued for a GUI event. Must be called on the main thread, once per GUI
+    /// event.
+    /// </summary>
+    internal static void DrainOnGUI() => Drain(GUIQueue);
+
+    private static void Drain(MainThreadQueue queue) =>
+        queue.Drain(static () => LongEventHandler.AnyEventNowOrWaiting, static () => Current.Game);
 }
 
 /// <summary>

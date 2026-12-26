@@ -98,9 +98,62 @@ internal sealed class MainThreadDispatcherTests
         Expect.AreEqual("always, current", string.Join(", ", ran));
     }
 
+    // Unity throws when a GUI function is called outside a GUI event.
+    [Test]
+    public static IEnumerator ActionsQueuedForTheGUICanUseGUIFunctions()
+    {
+        var ran = 0;
+        var hadEvent = true;
+        void Action()
+        {
+            hadEvent &= Event.current != null;
+            _ = GUI.GetNameOfFocusedControl();
+            _ = GUILayoutUtility.GetRect(0f, 0f);
+            ran++;
+        }
+
+        MainThreadDispatcher.EnqueueOnGUI(Action);
+        MainThreadDispatcher.EnqueueOnGUIAlways(Action);
+        MainThreadDispatcher.Drain();
+        Expect.AreEqual(0, ran);
+
+        yield return WaitUntil(() => ran >= 2);
+        Expect.IsTrue(hadEvent);
+
+        yield return null;
+        yield return null;
+        Expect.AreEqual(2, ran);
+    }
+
+    [Test]
+    public static void ActionsQueuedForTheGUIOfAGameThatWasLeftAreDropped()
+    {
+        List<string> ran = [];
+        LeavingGameCoroutinesTests.WithGame(_ =>
+        {
+            MainThreadDispatcher.EnqueueOnGUI(() => ran.Add("queued before leaving"));
+            MainThreadDispatcher.EnqueueOnGUIAlways(() => ran.Add("always"));
+        });
+
+        LeavingGameCoroutinesTests.WithGame(_ =>
+        {
+            MainThreadDispatcher.EnqueueOnGUI(() => ran.Add("current"));
+            MainThreadDispatcher.DrainOnGUI();
+        });
+
+        Expect.AreEqual("always, current", string.Join(", ", ran));
+    }
+
     [Test]
     public static void QueuingNullThrowsRightAway()
     {
+        _ = Expect.Throws<ArgumentNullException>(() => MainThreadDispatcher.EnqueueOnGUI(null!));
+        _ = Expect.Throws<ArgumentNullException>(() =>
+            MainThreadDispatcher.EnqueueOnGUI(null!, null)
+        );
+        _ = Expect.Throws<ArgumentNullException>(() =>
+            MainThreadDispatcher.EnqueueOnGUIAlways(null!)
+        );
         _ = Expect.Throws<ArgumentNullException>(() => MainThreadDispatcher.Enqueue(null!));
         _ = Expect.Throws<ArgumentNullException>(() => MainThreadDispatcher.Enqueue(null!, null));
         _ = Expect.Throws<ArgumentNullException>(() => MainThreadDispatcher.EnqueueAlways(null!));

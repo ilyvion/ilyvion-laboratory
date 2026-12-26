@@ -35,7 +35,13 @@ public static class GameLifecycle
         game => Run(nameof(NewGameStarted), m => m.OnNewGameStarted, NewGameStarted, game),
         game => Run(nameof(GameLoaded), m => m.OnGameLoaded, GameLoaded, game),
         game => Run(nameof(GameEnding), m => m.OnGameEnding, GameEnding, game),
-        map => Run(nameof(MapReady), m => m.OnMapReady, MapReady, map),
+        map =>
+            Run(
+                nameof(MapReady),
+                m => m.OnMapReady,
+                MapReady + Interlocked.Exchange(ref NextMapReady, null),
+                map
+            ),
         map => Run(nameof(MapRemoved), m => m.OnMapRemoved, MapRemoved, map)
     );
 
@@ -88,6 +94,28 @@ public static class GameLifecycle
     [SinceVersion(0, 37, 0)]
     public static event Action<Map>? MapRemoved;
 
+    // An event, because adding to one is thread-safe.
+    private static event Action<Map>? NextMapReady;
+
+    /// <summary>
+    /// Runs an action once, the next time that <see cref="MapReady"/> comes, after the handlers of
+    /// that event.
+    /// </summary>
+    /// <remarks>
+    /// It waits for as long as it takes, also if the player leaves the current game first, so it can
+    /// get a map of another game. It must not rely on anything from the game it was queued in. An
+    /// action that is queued while a map is being reported runs for the one after it. Can be called
+    /// from any thread.
+    /// </remarks>
+    /// <param name="action">The action to run with the map.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="action"/> is null.</exception>
+    [SinceVersion(0, 37, 0)]
+    public static void RunOnNextMapReady(Action<Map> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        NextMapReady += action;
+    }
+
     internal static void Notify_NewGameStarted() => Tracker.NewGameStarted(Current.Game);
 
     internal static void Notify_GameLoaded() => Tracker.GameLoaded(Current.Game);
@@ -100,7 +128,12 @@ public static class GameLifecycle
 
     internal static void Notify_MapGenerated(Map map) => Tracker.MapGenerated(map);
 
-    internal static void Notify_MapRemoved(Map map) => Tracker.MapRemoved(map);
+    internal static void Notify_MapRemoved(Map map)
+    {
+        Tracker.MapRemoved(map);
+        // After the handlers, which can still look up the map's components.
+        MapComponentCaches.Clear();
+    }
 
     internal static void Notify_MainMenuReached() =>
         LifecycleCallbacks.Run(

@@ -138,10 +138,9 @@ internal sealed class GameLifecycleInGameTests : IWorldGeneration
 
     WorldGenerationSettings IWorldGeneration.WorldGenerationSettings => new();
 
-    [Test]
-    public static void GeneratingAndRemovingAMapIsReported()
+    // Generates a map, passes it to the action, and removes it if the action hasn't.
+    internal static void WithNewMap(Action<Map> action)
     {
-        using var recorder = new LifecycleRecorder();
         var settlement = (Settlement)WorldObjectMaker.MakeWorldObject(WorldObjectDefOf.Settlement);
         settlement.Tile = Enumerable
             .Range(0, Find.WorldGrid.TilesCount)
@@ -155,10 +154,17 @@ internal sealed class GameLifecycleInGameTests : IWorldGeneration
                 settlement,
                 Find.CurrentMap.generatorDef
             );
-            recorder.ExpectCalls("map ready, in game: True, has components: True");
-
-            Current.Game.DeinitAndRemoveMap(map, notifyPlayer: false);
-            recorder.ExpectCalls("map removed, in game: False, has components: True");
+            try
+            {
+                action(map);
+            }
+            finally
+            {
+                if (Current.Game.Maps.Contains(map))
+                {
+                    Current.Game.DeinitAndRemoveMap(map, notifyPlayer: false);
+                }
+            }
         }
         finally
         {
@@ -168,6 +174,63 @@ internal sealed class GameLifecycleInGameTests : IWorldGeneration
             }
         }
     }
+
+    [Test]
+    public static void GeneratingAndRemovingAMapIsReported()
+    {
+        using var recorder = new LifecycleRecorder();
+        WithNewMap(map =>
+        {
+            recorder.ExpectCalls("map ready, in game: True, has components: True");
+
+            Current.Game.DeinitAndRemoveMap(map, notifyPlayer: false);
+            recorder.ExpectCalls("map removed, in game: False, has components: True");
+        });
+    }
+
+    [Test]
+    public static void ActionsForTheNextMapRunOnceAfterTheHandlers()
+    {
+        List<string> calls = [];
+        List<Map> maps = [];
+        void Handler(Map map)
+        {
+            calls.Add("handler");
+        }
+        void QueuesAnother(Map map)
+        {
+            maps.Add(map);
+            calls.Add("first");
+            GameLifecycle.RunOnNextMapReady(_ => calls.Add("queued by first"));
+        }
+
+        GameLifecycle.RunOnNextMapReady(QueuesAnother);
+        GameLifecycle.RunOnNextMapReady(_ => calls.Add("second"));
+        GameLifecycle.MapReady += Handler;
+        try
+        {
+            Expect.AreEqual(0, calls.Count);
+            WithNewMap(map =>
+            {
+                Expect.AreEqual("handler, first, second", string.Join(", ", calls));
+                Expect.IsTrue(maps.Single() == map);
+            });
+
+            calls.Clear();
+            WithNewMap(_ => Expect.AreEqual("handler, queued by first", string.Join(", ", calls)));
+
+            calls.Clear();
+            WithNewMap(_ => Expect.AreEqual("handler", string.Join(", ", calls)));
+        }
+        finally
+        {
+            GameLifecycle.MapReady -= Handler;
+        }
+    }
+
+    [Test]
+    public static void QueuingNullForTheNextMapThrowsRightAway() =>
+        _ = Expect.Throws<ArgumentNullException>(() => GameLifecycle.RunOnNextMapReady(null!));
 
     [Test]
     [ExecutionPriority(DevTools.Testing.Priority.Last)]
