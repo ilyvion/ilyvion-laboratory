@@ -99,6 +99,53 @@ public sealed class MultiTickCachedValueTests : CoroutineTestBase
         Assert.Same(handle?.Exception, cached.LastFailure);
     }
 
+    // Regression guard: an updater that isn't an iterator throws when it is called, which failed the
+    // update without a log message or LastFailure.
+    [Fact]
+    [WarningsExpected(UpdateFailedLog)]
+    public void AnUpdaterThatThrowsWhenCalledIsReportedLikeOneThatFailsLater()
+    {
+        InvalidOperationException failure = new("expected");
+        MultiTickCachedValue<int> cached = new(42, _ => throw failure);
+
+        CoroutineHandle? handle = null;
+        var warnings = CaptureWarnings(() =>
+        {
+            handle = RunUpdate(cached);
+            _ = RunUpdate(cached, force: true);
+        });
+
+        Assert.Equal(42, cached.Value);
+        Assert.True(cached.IsFailed);
+        Assert.Same(failure, cached.LastFailure?.InnerException);
+        Assert.Same(failure, handle?.Exception?.InnerException);
+        _ = Assert.Single(warnings);
+    }
+
+    // The mod health window can cancel the updater's own coroutine, which has no value then.
+    [Fact]
+    public void CancellingTheUpdatersCoroutineKeepsTheValue() =>
+        WithScheduler(scheduler =>
+        {
+            static Coroutine Updater(AnyBoxed<int> box)
+            {
+                yield return new ResumeAfterTicks(5);
+                box.Value = 1;
+            }
+
+            MultiTickCachedValue<int> cached = new(42, Updater);
+            var update = cached.ForceUpdate();
+            scheduler.Tick();
+            scheduler.Tick();
+
+            Assert.Single(update.UnfinishedDescendants).Cancel();
+            scheduler.Tick();
+
+            Assert.True(update.IsCompleted);
+            Assert.Equal(42, cached.Value);
+            Assert.Null(cached.LastFailure);
+        });
+
     [Fact]
     [WarningsExpected(UpdateFailedLog, CoroutineFailedLog)]
     public void FailedMultiTickUpdatesAreLoggedOnceUntilAnUpdateSucceeds()

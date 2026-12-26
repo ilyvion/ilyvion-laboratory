@@ -194,24 +194,33 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
     private void ConfirmCancelling(CoroutineHandle handle)
     {
         string text = LanguageData.Health.Coroutines.Cancel.Confirm(handle.DebugHandle);
-        List<string> started = [.. handle.UnfinishedDescendants.Select(h => h.DebugHandle)];
+        List<CoroutineHandle> started = [.. handle.UnfinishedDescendants];
         if (started.Count > 0)
         {
-            var names = string.Join("\n", started);
+            var names = JoinNames(started);
             text += "\n\n" + LanguageData.Health.Coroutines.Cancel.ConfirmStarted(names);
+        }
+        var waiting = CoroutineScheduler.GetCoroutinesWaitingFor([handle, .. started]);
+        if (waiting.Count > 0)
+        {
+            var names = JoinNames(waiting);
+            text += "\n\n" + LanguageData.Health.Coroutines.Cancel.ConfirmWaiting(names);
         }
         Find.WindowStack.Add(
             Dialog_MessageBox.CreateConfirmation(
                 text,
                 () =>
                 {
-                    handle.Cancel();
+                    handle.CancelByPlayer();
                     RefreshSoon();
                 },
                 destructive: true
             )
         );
     }
+
+    private static string JoinNames(IEnumerable<CoroutineHandle> coroutines) =>
+        string.Join("\n", coroutines.Select(coroutine => coroutine.DebugHandle));
 
     private string ReportItem(ModHealth<ModContentPack> health)
     {
@@ -231,7 +240,7 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
             coroutine is { IsPausedItself: false, PausedAncestorDebugHandle: { } ancestor }
                 ? $"paused along with {ancestor}"
             : coroutine.IsPaused ? "paused"
-            : !coroutine.IsStarted ? "not started"
+            : !coroutine.IsStarted ? "waiting for its first run"
             : IsRunning(coroutine) ? "running"
             : $"waiting for {DebugActions.DescribeWait(coroutine)}";
         var average = coroutine.AverageMilliseconds is { } milliseconds

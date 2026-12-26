@@ -20,6 +20,7 @@ internal sealed class HealthWindow : Window
     private const float ColumnGap = 12f;
     private const float RowHeight = 30f;
     private const float RowPadding = 6f;
+    private const float TabPadding = 10f;
 
     private readonly ScrollViewStatus _listScrollStatus = new();
     private IReadOnlyList<HealthTab> _tabs = HealthTab.CreateAll();
@@ -196,6 +197,27 @@ internal sealed class HealthWindow : Window
         {
             tab.SetMods(selected, _allSelected);
         }
-        TabView.Draw(rect, _tabs, ref _currentTab, drawBackground: true);
+        TabView.Draw(
+            rect,
+            _tabs,
+            ref _currentTab,
+            maxTabsPerRow: GetMaxTabsPerRow(rect.width),
+            drawBackground: true
+        );
+    }
+
+    /// <summary>How many tabs fit next to each other without cutting off a label.</summary>
+    private int GetMaxTabsPerRow(float width)
+    {
+        using var font = GUIScope.Font(GameFont.Small);
+        var widestLabel = _tabs
+            .Where(tab => tab.Show)
+            .Select(tab => Verse.Text.CalcSize(tab.Title).x)
+            .DefaultIfEmpty(0f)
+            .Max();
+        // Each tab but the last one shares the overlap with the next.
+        const float Overlap = TabDrawer.TabHoriztonalOverlap;
+        var tabWidth = widestLabel + (2f * TabPadding);
+        return Mathf.Max(1, Mathf.FloorToInt((width - Overlap) / (tabWidth - Overlap)));
     }
 }

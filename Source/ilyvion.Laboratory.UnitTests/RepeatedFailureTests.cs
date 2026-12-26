@@ -200,6 +200,90 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
         Assert.Empty(_registry.GetEvents());
     }
 
+    private static Coroutine WaitsFor(CoroutineHandle awaited)
+    {
+        yield return awaited.ResumeWhenOtherCoroutineSucceeds();
+    }
+
+    private static Coroutine WaitsForever()
+    {
+        yield return new ResumeWhenTrue(() => false);
+    }
+
+    /// <summary>
+    /// Cancels a coroutine by cancelling the one that started it, while others wait for it directly
+    /// and through each other. Returns the coroutines that waited.
+    /// </summary>
+    private static CoroutineHandle[] CancelAwaitedCoroutine(Action<CoroutineHandle> cancel)
+    {
+        CoroutineHandle[] waiting = [];
+        WithScheduler(scheduler =>
+        {
+            CoroutineHandle? child = null;
+            Coroutine StartsChild()
+            {
+                child = CoroutineScheduler.StartCoroutine(WaitsForever());
+                yield return new ResumeWhenTrue(() => false);
+            }
+
+            var parent = CoroutineScheduler.StartCoroutine(StartsChild());
+            scheduler.Tick();
+            var direct = CoroutineScheduler.StartCoroutine(WaitsFor(child!), debugHandle: "direct");
+            var indirect = CoroutineScheduler.StartCoroutine(WaitsFor(direct));
+            waiting = [direct, indirect];
+            scheduler.Tick();
+            Assert.Equal([direct], CoroutineScheduler.GetCoroutinesWaitingFor([parent, child!]));
+
+            cancel(parent);
+            scheduler.Tick();
+            scheduler.Tick();
+        });
+        return waiting;
+    }
+
+    [Fact]
+    [WarningsExpected(ResumeConditionLog)]
+    public void WaitingForACoroutineThatThePlayerCancelledIsNotRecorded()
+    {
+        var waiting = CancelAwaitedCoroutine(handle => handle.CancelByPlayer());
+
+        Assert.All(
+            waiting,
+            handle => Assert.IsAssignableFrom<OperationCanceledException>(handle.Exception)
+        );
+        Assert.Empty(_registry.GetEvents());
+    }
+
+    // A mod that cancels a coroutine another one still waits for has a mistake in it.
+    [Fact]
+    [WarningsExpected(ResumeConditionLog)]
+    public void WaitingForACoroutineThatItsModCancelledIsRecorded()
+    {
+        _ = CancelAwaitedCoroutine(handle => handle.Cancel());
+
+        Assert.Contains("The resume condition of coroutine direct failed:", FirstLines());
+    }
+
+    [Fact]
+    [WarningsExpected(UpdateLog)]
+    public void AnUpdateThatWaitedForACoroutineThePlayerCancelledIsNotRecorded() =>
+        WithScheduler(scheduler =>
+        {
+            var awaited = CoroutineScheduler.StartCoroutine(WaitsForever());
+            MultiTickCachedValue<int> cached = new(42, _ => WaitsFor(awaited));
+            _ = cached.ForceUpdate();
+            scheduler.Tick();
+            scheduler.Tick();
+
+            awaited.CancelByPlayer();
+            scheduler.Tick();
+            scheduler.Tick();
+
+            Assert.True(cached.IsFailed);
+            Assert.Equal(42, cached.Value);
+            Assert.Empty(_registry.GetEvents());
+        });
+
     private static CoroutineFailedEvent Failure(string name, params Assembly[] sources) =>
         new(name, CoroutinePart.Body, new InvalidOperationException("expected"), sources);
 
@@ -285,6 +369,19 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
 
         recorded = Assert.IsType<CacheUpdateFailedEvent>(Assert.Single(_registry.GetEvents()));
         Assert.Equal(3, recorded.Count);
+        Assert.Equal(HealthStatus.Degraded, recorded.Status);
+    }
+
+    private static Coroutine ThrowingUpdater(AnyBoxed<int> box) =>
+        throw new InvalidOperationException("expected");
+
+    [Fact]
+    [WarningsExpected(UpdateLog)]
+    public void AnUpdaterThatThrowsWhenCalledIsRecorded()
+    {
+        Update(new MultiTickCachedValue<int>(42, ThrowingUpdater));
+
+        var recorded = Assert.IsType<CacheUpdateFailedEvent>(Assert.Single(_registry.GetEvents()));
         Assert.Equal(HealthStatus.Degraded, recorded.Status);
     }
 

@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Enabling the Coroutines category with IlyvionDebugLogCategories did nothing in the released version of the library. Its messages are now logged in development mode.
 - When an integration from IlyvionMod.PatchIntegration failed on RimWorld 1.6 and earlier, removing its patches also removed the mod's own patches, or those of another integration, if they used the same patch methods. Only the failed integration's patches are now removed.
+- When the updater of a MultiTickCachedValue threw an exception as soon as it was called, such as one that doesn't use yield, the update failed without a log message and LastFailure stayed null. It is now logged and reported like other failed updates.
 
 ## [0.35.0] - 2026-12-26
 

@@ -124,6 +124,20 @@ internal sealed class CoroutineScheduler
         return snapshots;
     }
 
+    /// <summary>
+    /// Gets the unfinished coroutines of the current game that wait for one of
+    /// <paramref name="awaited"/> and aren't among them.
+    /// </summary>
+    internal static List<CoroutineHandle> GetCoroutinesWaitingFor(List<CoroutineHandle> awaited) =>
+        GetCurrentScheduler()
+            ?._coroutines.FindAll(handle =>
+                !awaited.Contains(handle)
+                && handle.CurrentResumeCondition
+                    is ICoroutineResumeCondition { IsWaiting: true } condition
+                && condition.AwaitedCoroutines.Any(awaited.Contains)
+            )
+        ?? [];
+
     private static readonly ConcurrentDictionary<Type, string> sourceNames = new();
 
     /// <summary>
@@ -768,6 +782,10 @@ public class CoroutineHandle
     [SinceVersion(0, 30, 0)]
     public bool IsCancelled { get; private set; }
 
+    // Whether the player cancelled the coroutine, or the one that started it. Only used while
+    // IsCancelled is true.
+    private bool _isCancelledByPlayer;
+
     /// <summary>
     /// Whether <see cref="Pause"/> was called on this coroutine itself, as opposed to one of its
     /// parents.
@@ -1029,7 +1047,8 @@ public class CoroutineHandle
     }
 
     /// <summary>
-    /// Records an exception in the <see cref="DiagnosticsRegistry"/>.
+    /// Records an exception in the <see cref="DiagnosticsRegistry"/>, unless it is there because the
+    /// player cancelled a coroutine, which isn't a problem in the mod.
     /// </summary>
     /// <param name="part">What threw the exception.</param>
     /// <param name="exception">What was thrown.</param>
@@ -1038,6 +1057,10 @@ public class CoroutineHandle
     /// </param>
     private void RecordFailure(CoroutinePart part, Exception exception, Delegate? callback = null)
     {
+        if (exception is CoroutineCancelledByPlayerException)
+        {
+            return;
+        }
         var callbackSources = callback == null ? [] : DiagnosticEvent.SourcesOf(callback);
         DiagnosticsRegistry.Current.Record(
             new CoroutineFailedEvent(Name, part, exception, callbackSources.Append(OwnerAssembly))
@@ -1164,6 +1187,16 @@ public class CoroutineHandle
     }
 
     /// <summary>
+    /// Like <see cref="Cancel()"/>, for when the player asked for it. Coroutines that fail because
+    /// they waited for a coroutine cancelled this way aren't recorded as failures of their mods.
+    /// </summary>
+    internal void CancelByPlayer()
+    {
+        _isCancelledByPlayer = !IsCompleted;
+        Cancel();
+    }
+
+    /// <summary>
     /// Cancels the coroutine and the coroutines it started. Exceptions thrown by their
     /// <see langword="finally"/> blocks are logged as errors and added to
     /// <paramref name="exceptions"/>.
@@ -1183,6 +1216,10 @@ public class CoroutineHandle
         {
             var child = Children[0];
             Children.RemoveAt(0);
+            if (!child.IsCompleted)
+            {
+                child._isCancelledByPlayer = _isCancelledByPlayer;
+            }
             child.Cancel(ref exceptions);
         }
         Cleanup(ref exceptions);
@@ -1254,12 +1291,21 @@ public class CoroutineHandle
         }
         if (IsCancelled)
         {
-            throw new OperationCanceledException(
-                $"Coroutine {DebugHandle} was cancelled before it finished"
-            );
+            var message = $"Coroutine {DebugHandle} was cancelled before it finished";
+            throw _isCancelledByPlayer
+                ? new CoroutineCancelledByPlayerException(message)
+                : new OperationCanceledException(message);
         }
     }
 }
+
+#pragma warning disable CA1032 // Implement standard exception constructors
+/// <summary>
+/// What a coroutine fails with when it waits for one that the player has cancelled.
+/// </summary>
+internal sealed class CoroutineCancelledByPlayerException(string message)
+    : OperationCanceledException(message);
+#pragma warning restore CA1032 // Implement standard exception constructors
 
 /// <summary>
 /// The handle of a coroutine that gives a result, started with

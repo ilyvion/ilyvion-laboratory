@@ -601,18 +601,26 @@ public class MultiTickCachedValue<T>(
     private IEnumerable<IResumeCondition> UpdateValueCoroutine()
     {
         AnyBoxed<T?> newCount = new(default);
-        var updaterHandle = CoroutineScheduler.StartCoroutine(_updaterCoroutine(newCount));
+        CoroutineHandle updaterHandle;
+#pragma warning disable CA1031
+        try
+        {
+            updaterHandle = CoroutineScheduler.StartCoroutine(_updaterCoroutine(newCount));
+        }
+        catch (Exception e)
+        {
+            // An updater that isn't an iterator throws when it is called.
+            throw RecordFailure(CreateUpdaterFailure(e));
+        }
+#pragma warning restore CA1031
         yield return updaterHandle.ResumeWhenOtherCoroutineIsCompleted();
 
         if (updaterHandle.Exception is { } exception)
         {
-            throw RecordFailure(
-                new InvalidOperationException(
-                    $"{nameof(MultiTickCachedValue<>)}'s updater failed",
-                    exception
-                )
-            );
+            throw RecordFailure(CreateUpdaterFailure(exception));
         }
+        // A cancelled updater has no value, which isn't a failure of the updater.
+        updaterHandle.ThrowIfFailedOrCancelled();
 
         if (newCount.Value == null && !_allowNull)
         {
@@ -627,6 +635,9 @@ public class MultiTickCachedValue<T>(
         LastFailure = null;
     }
 
+    private static InvalidOperationException CreateUpdaterFailure(Exception exception) =>
+        new($"{nameof(MultiTickCachedValue<>)}'s updater failed", exception);
+
     // Only the first failure in a row is logged, since a failed update is retried every update
     // interval.
     private InvalidOperationException RecordFailure(InvalidOperationException failure)
@@ -639,6 +650,10 @@ public class MultiTickCachedValue<T>(
             );
         }
         LastFailure = failure;
+        if (failure.InnerException is CoroutineCancelledByPlayerException)
+        {
+            return failure;
+        }
         var updater = _updaterCoroutine.Method;
         DiagnosticsRegistry.Current.Record(
             new CacheUpdateFailedEvent(

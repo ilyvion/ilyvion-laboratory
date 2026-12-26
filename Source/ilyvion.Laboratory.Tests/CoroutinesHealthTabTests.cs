@@ -119,7 +119,7 @@ internal sealed class CoroutinesHealthTabTests
             "runs: running, started 2 ticks ago, 4.000 ms per run",
             "waits: waiting for runs, started 2 ticks ago, 0.000 ms per run",
             "paused: paused, started 2 ticks ago",
-            "new: not started, started 0 ticks ago",
+            "new: waiting for its first run, started 0 ticks ago",
             "```\n"
         );
         Expect.IsTrue(report.Contains(expected, StringComparison.Ordinal), report);
@@ -461,6 +461,61 @@ internal sealed class CoroutinesHealthTabTests
         Expect.IsTrue(family.All(handle => handle.IsCancelled), "Both are cancelled");
         yield return DrawWithButtons(window);
         Expect.AreEqual("", string.Join(",", _buttons));
+    }
+
+    private static void CloseWindowsOpenedByTheTest(StateRestorer restorer)
+    {
+        var before = Find.WindowStack.Windows.ToList();
+        restorer.OnDispose(() =>
+        {
+            foreach (var opened in Find.WindowStack.Windows.Except(before).ToList())
+            {
+                _ = Find.WindowStack.TryRemove(opened, doCloseSound: false);
+            }
+        });
+    }
+
+    // Regression guard: the coroutine that waited failed because the player cancelled the other one,
+    // which made its mod red.
+    [Test]
+    [WarningsAllowed("The resume condition of coroutine")]
+    public static IEnumerator CancellingACoroutineThatAnotherWaitsForDoesNotBreakTheMod()
+    {
+        using var restorer = PinState();
+        var scheduler = PinScheduler(restorer);
+        var family = StartParentAndChild(scheduler);
+        var waiting = CoroutineScheduler.StartCoroutine(
+            WaitsFor(family[1]),
+            debugHandle: "waiting"
+        );
+        scheduler.Tick();
+        Prefs.data.devMode = true;
+        CloseWindowsOpenedByTheTest(restorer);
+
+        yield return DrawWithButtons(new HealthWindow(), click: 0);
+        var dialog = Find.WindowStack.Windows.OfType<Dialog_MessageBox>().Last();
+        Expect.IsTrue(
+            dialog
+                .text.ToString()
+                .EndsWith(
+                    Translated(CoroutineKeys + "Cancel.ConfirmWaiting", "waiting"),
+                    StringComparison.Ordinal
+                ),
+            dialog.text.ToString()
+        );
+        dialog.buttonAAction();
+        scheduler.Tick();
+
+        Expect.IsTrue(
+            waiting.Exception is OperationCanceledException,
+            "The waiting one has failed"
+        );
+        Expect.AreEqual(0, DiagnosticsRegistry.Current.GetEvents().Count, "Problems");
+
+        static Coroutine WaitsFor(CoroutineHandle awaited)
+        {
+            yield return awaited.ResumeWhenOtherCoroutineSucceeds();
+        }
     }
 
     [Test]

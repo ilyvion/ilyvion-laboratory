@@ -364,7 +364,7 @@ internal sealed class VersionCheckTests
         ExpectedResult = "steam://url/CommunityFilePage/42"
     )]
     [TestCase("steam://run/42", ExpectedResult = "")]
-    [TestCase(null, ExpectedResult = "")]
+    [TestCase((string?)null, ExpectedResult = "")]
     public static string OnlyWorkshopPagesOfADependencyAreOpenedInSteam(string? url) =>
         string.Join(
             ",",

@@ -48,7 +48,7 @@
     <!-- A coroutine is a task of a mod that the game works on a bit at a time, over many ticks -->
     <ilyvion.Laboratory.Health.Tab.Coroutines>Coroutines</ilyvion.Laboratory.Health.Tab.Coroutines>
     <!-- What a coroutine is doing. These are used as {0} in the texts below -->
-    <ilyvion.Laboratory.Health.Coroutines.State.NotStarted>Not started yet</ilyvion.Laboratory.Health.Coroutines.State.NotStarted>
+    <ilyvion.Laboratory.Health.Coroutines.State.NotStarted>Waiting for its first run</ilyvion.Laboratory.Health.Coroutines.State.NotStarted>
     <ilyvion.Laboratory.Health.Coroutines.State.Running>Running</ilyvion.Laboratory.Health.Coroutines.State.Running>
     <ilyvion.Laboratory.Health.Coroutines.State.Paused>Paused</ilyvion.Laboratory.Health.Coroutines.State.Paused>
     <!-- {0}: the name of the coroutine that started this one -->
@@ -84,6 +84,9 @@
     <!-- Shown below the question. {0}: the names of the coroutines, one per line -->
     <!-- params: {0}: started -->
     <ilyvion.Laboratory.Health.Coroutines.Cancel.ConfirmStarted>These coroutines that it started are cancelled too:\n{0}</ilyvion.Laboratory.Health.Coroutines.Cancel.ConfirmStarted>
+    <!-- Shown below the question. {0}: the names of the coroutines, one per line -->
+    <!-- params: {0}: waiting -->
+    <ilyvion.Laboratory.Health.Coroutines.Cancel.ConfirmWaiting>These coroutines are waiting for one that is cancelled, so they may stop too:\n{0}</ilyvion.Laboratory.Health.Coroutines.Cancel.ConfirmWaiting>
 
     <!-- Values that a mod keeps for a while instead of working them out each time -->
     <ilyvion.Laboratory.Health.Tab.Caches>Cached values</ilyvion.Laboratory.Health.Tab.Caches>

@@ -13,6 +13,9 @@ internal static class HealthSummarySection
 {
     private const float ButtonHeight = 30f;
 
+    // The vertical spacing of the listing that the rest of the settings page is in.
+    private const float ButtonGap = 2f;
+
     /// <summary>
     /// Puts text on the clipboard. Tests substitute it, to leave the player's clipboard alone.
     /// </summary>
@@ -60,7 +63,7 @@ internal static class HealthSummarySection
     private static bool DoButton(ref Rect rect, string label, string tooltip)
     {
         var buttonRect = new Rect(rect.x, rect.y, rect.width, ButtonHeight);
-        rect.yMin += ButtonHeight + HealthDisplay.Gap;
+        rect.yMin += ButtonHeight + ButtonGap;
         TooltipHandler.TipRegion(buttonRect, tooltip);
         return Widgets.ButtonText(buttonRect, label);
     }

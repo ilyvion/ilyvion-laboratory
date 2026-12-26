@@ -81,6 +81,8 @@ internal sealed class HealthWindowTests
     internal static readonly List<HealthStatus> _icons = [];
     internal static readonly List<string> _tabs = [];
 
+    internal static readonly List<string> _cutOffTabs = [];
+
     private static void RecordLabel(string label)
     {
         if (_recording)
@@ -97,11 +99,15 @@ internal sealed class HealthWindowTests
         }
     }
 
-    private static void RecordTab(Verse.TabRecord __instance)
+    private static void RecordTab(Verse.TabRecord __instance, Rect rect)
     {
         if (_recording)
         {
             _tabs.Add(__instance.label);
+            if (HealthWindowTabsTests.IsCutOff(__instance.label, rect))
+            {
+                _cutOffTabs.Add(__instance.label);
+            }
         }
     }
 
@@ -128,13 +134,14 @@ internal sealed class HealthWindowTests
     /// <summary>
     /// Draws the contents of <paramref name="health"/> for a few frames, and keeps what the last
     /// one showed. The row of the list numbered <paramref name="clickRow"/> is clicked in the first.
+    /// The window has its initial size unless <paramref name="size"/> is given.
     /// </summary>
-    internal static IEnumerator Draw(HealthWindow health, int clickRow = -1)
+    internal static IEnumerator Draw(HealthWindow health, int clickRow = -1, Vector2? size = null)
     {
         _rowToClick = clickRow;
         var repaints = 0;
         var window = new TestWindow(
-            health.InitialSize,
+            size ?? health.InitialSize,
             rect =>
             {
                 if (Event.current.type == EventType.Repaint)
@@ -144,6 +151,7 @@ internal sealed class HealthWindowTests
                     _labels.Clear();
                     _icons.Clear();
                     _tabs.Clear();
+                    _cutOffTabs.Clear();
                 }
                 _recording = Event.current.type == EventType.Repaint;
                 try
@@ -318,7 +326,7 @@ internal sealed class HealthWindowTests
     /// Applies the patches of this assembly, which belong to the Laboratory, and integrates with an
     /// active mod and an inactive one.
     /// </summary>
-    private static void ApplyPatches(StateRestorer restorer)
+    internal static void ApplyPatches(StateRestorer restorer)
     {
         restorer.OnDispose(() =>
         {
@@ -480,7 +488,7 @@ internal sealed class HealthWindowTests
     /// A version check of the Laboratory, about itself, while <paramref name="installed"/> is
     /// installed.
     /// </summary>
-    private static VersionCheckResult Check(string? installed, string? min, string? max = null)
+    internal static VersionCheckResult Check(string? installed, string? min, string? max = null)
     {
         _ = VersionCheck.TryParseModVersion(installed, out var version);
         return new VersionCheckResult(

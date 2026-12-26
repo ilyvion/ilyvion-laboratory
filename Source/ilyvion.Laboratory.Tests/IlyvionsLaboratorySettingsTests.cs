@@ -228,9 +228,10 @@ internal sealed class IlyvionsLaboratorySettingsTests
     private static string? _buttonToClick;
     private static readonly HashSet<string> _buttonLabels = [];
     private static readonly HashSet<string> _inactiveButtonLabels = [];
+    private static readonly Dictionary<string, Rect> _buttonRects = [];
     private static readonly HashSet<string> _tooltips = [];
 
-    private static void ClickButton(string label, bool active, ref bool __result)
+    private static void ClickButton(Rect rect, string label, bool active, ref bool __result)
     {
         if (!_drawingSettings)
         {
@@ -238,6 +239,7 @@ internal sealed class IlyvionsLaboratorySettingsTests
         }
 
         _ = _buttonLabels.Add(label);
+        _buttonRects[label] = rect;
         if (!active)
         {
             _ = _inactiveButtonLabels.Add(label);
@@ -322,6 +324,7 @@ internal sealed class IlyvionsLaboratorySettingsTests
         Messages.liveMessages.Clear();
         _buttonLabels.Clear();
         _inactiveButtonLabels.Clear();
+        _buttonRects.Clear();
         _tooltips.Clear();
         _labels.Clear();
         _buttonToClick = buttonKey == null ? null : (string)FullKey(buttonKey).Translate();
@@ -621,6 +624,23 @@ internal sealed class IlyvionsLaboratorySettingsTests
         yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
 
         Expect.IsTrue(_labels.Contains((SummaryKeys + "Broken").Translate(1, 1)));
+    }
+
+    private static float SpaceBetween(string upperKey, string lowerKey) =>
+        _buttonRects[FullKey(lowerKey).Translate()].yMin
+        - _buttonRects[FullKey(upperKey).Translate()].yMax;
+
+    [Test]
+    public static IEnumerator TheHealthButtonsAreSpacedLikeTheOtherButtons()
+    {
+        using var restorer = PinState();
+
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
+
+        Expect.AreEqual(
+            SpaceBetween("ShowAllOldUpdates", "HideOldUpdates"),
+            SpaceBetween(ShowHealthKey, CopyReportKey)
+        );
     }
 
     [Test]
