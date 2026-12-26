@@ -494,4 +494,55 @@ public readonly record struct ScrollViewScope : IDisposable
         float entryHeight,
         float entryY
     ) => entryY + entryHeight < scrollY || entryY > scrollY + viewportHeight;
+
+    /// <summary>
+    /// Gets the rows of a list with rows of equal height that are at least partly visible, so that
+    /// a long list only has to loop over those: from <paramref name="first"/> up to, but not
+    /// including, <paramref name="end"/>. They are equal if no row is visible.
+    /// </summary>
+    /// <remarks>
+    /// Set <see cref="Height"/> to the height of all rows, not just the visible ones.
+    /// </remarks>
+    /// <param name="count">The number of rows in the list.</param>
+    /// <param name="rowHeight">The height of each row, including any gap below it.</param>
+    /// <param name="first">The index of the first visible row.</param>
+    /// <param name="end">The index after that of the last visible row.</param>
+    /// <param name="listY">Where the first row of the list starts in the scroll view.</param>
+    [SinceVersion(0, 37, 0)]
+    public void VisibleRange(
+        int count,
+        float rowHeight,
+        out int first,
+        out int end,
+        float listY = 0f
+    ) =>
+        (first, end) = RowsInViewport(
+            _scrollViewStatus.Position.y - listY,
+            _outRectHeight,
+            count,
+            rowHeight
+        );
+
+    /// <summary>
+    /// The rows that <see cref="IsOutsideViewport"/> counts as visible, for a list that starts at
+    /// 0, as the first index and the one after the last.
+    /// </summary>
+    internal static (int First, int End) RowsInViewport(
+        float scrollY,
+        float viewportHeight,
+        int count,
+        float rowHeight
+    )
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(rowHeight);
+
+        var first = Math.Ceiling((double)scrollY / rowHeight) - 1;
+        var end = Math.Floor(((double)scrollY + viewportHeight) / rowHeight) + 1;
+
+        // Limited before the conversion, since a double outside the range of int doesn't convert.
+        var firstIndex = (int)Math.Min(Math.Max(first, 0), count);
+        var endIndex = (int)Math.Min(Math.Max(end, firstIndex), count);
+        return (firstIndex, endIndex);
+    }
 }

@@ -275,4 +275,55 @@ internal sealed class GUIScopeTests
 
     [Test]
     public static void EntryTallerThanTheViewportIsNotCulled() => Expect.IsFalse(Culled(50f, 300f));
+
+    [Test]
+    public static void VisibleRowsAreThoseThatAreNotCulled()
+    {
+        const int Count = 20;
+        foreach (var rowHeight in new[] { 7f, 20f, 25f, 300f })
+        {
+            foreach (var scrollY in new[] { -500f, -30f, 0f, 1f, 50f, 100f, 110f, 350f, 9000f })
+            {
+                var (first, end) = ScrollViewScope.RowsInViewport(scrollY, 100f, Count, rowHeight);
+
+                var message = $"Rows of {rowHeight} scrolled to {scrollY}";
+                Expect.IsTrue(first >= 0 && first <= end && end <= Count, message);
+                for (var i = 0; i < Count; i++)
+                {
+                    Expect.AreEqual(
+                        !ScrollViewScope.IsOutsideViewport(scrollY, 100f, rowHeight, i * rowHeight),
+                        i >= first && i < end,
+                        $"{message}, row {i}"
+                    );
+                }
+            }
+        }
+    }
+
+    [Test]
+    public static void AnEmptyListHasNoVisibleRows() =>
+        Expect.AreEqual((0, 0), ScrollViewScope.RowsInViewport(0f, 100f, 0, 20f));
+
+    [Test]
+    public static void VisibleRowsNeedAPositiveRowHeight() =>
+        Expect.Throws<ArgumentOutOfRangeException>(() =>
+            ScrollViewScope.RowsInViewport(0f, 100f, 5, 0f)
+        );
+
+    [Test]
+    public static IEnumerator VisibleRangeUsesTheScrollPositionAndTheStartOfTheList() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var status = new ScrollViewStatus { Height = 10000f };
+            status.Position.y = 1010f;
+            using var scrollView = GUIScope.ScrollView(new Rect(0f, 0f, 100f, 95f), status);
+
+            scrollView.VisibleRange(400, 20f, out var first, out var end);
+            Expect.AreEqual((50, 56), (first, end));
+
+            scrollView.VisibleRange(400, 20f, out first, out end, listY: 200f);
+            Expect.AreEqual((40, 46), (first, end));
+
+            scrollView.Height = 10000f;
+        });
 }
