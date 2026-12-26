@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The dev mode debug action 'Fake patch problems...' opens the mod health window with made-up patch problems, to check how it looks.
 - The mod health window and the copied health report show the version checks that mods do with a VersionCheckDef: the mod that is checked, the accepted versions, the installed version, and whether that is too old, too new or fine, or the mod is missing. A mod is amber when another mod is missing or has a version that it doesn't work with, also if you turned off the warning about it, which is marked.
 - VersionCheckDef has optional. Set it to true for a mod that yours also works without: its version is only checked while it is active, and players without it aren't warned.
+- The mod health window lists the coroutines that are running in the current game, with the mod each belongs to, whether it is running, paused or waiting and for what, how many ticks ago it was started, and how long it takes on average each time it runs. It also shows how long all coroutines of a mod take together per tick. The times are only measured while the window is open. The copied health report lists the coroutines too.
 
 ### Changed
 

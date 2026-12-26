@@ -45,7 +45,7 @@ internal abstract class HealthTab : Tab
     /// <see cref="HealthWindow"/> and the copied health report both use them.
     /// </summary>
     internal static IReadOnlyList<HealthTab> CreateAll() =>
-        [new PatchesHealthTab(), new VersionsHealthTab()];
+        [new PatchesHealthTab(), new VersionsHealthTab(), new CoroutinesHealthTab()];
 }
 
 /// <summary>
@@ -55,7 +55,10 @@ internal abstract class ModListHealthTab : HealthTab
 {
     protected const float Indent = 12f;
 
-    public override bool Show => Mods.Any(HasContents);
+    public override bool Show => ListedMods.Any(HasContents);
+
+    /// <summary>The mods to list if there is anything about them.</summary>
+    protected virtual IEnumerable<ModHealth<ModContentPack>> ListedMods => Mods;
 
     /// <summary>Whether there is anything to list about a mod.</summary>
     protected abstract bool HasContents(ModHealth<ModContentPack> health);
@@ -70,7 +73,7 @@ internal abstract class ModListHealthTab : HealthTab
     {
         using var scrollView = GUIScope.ScrollView(inRect.ContractedBy(10f), ScrollStatus);
         var remaining = scrollView.ViewRect;
-        foreach (var health in Mods.Where(HasContents))
+        foreach (var health in ListedMods.Where(HasContents))
         {
             if (ShowsAllMods)
             {

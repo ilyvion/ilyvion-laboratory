@@ -1,7 +1,9 @@
 // HealthWindow.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
+using System.Diagnostics;
 using ilyvion.Laboratory;
+using ilyvion.Laboratory.Coroutines;
 using ilyvion.Laboratory.UI;
 
 namespace ilyvion.LaboratoryMod;
@@ -44,6 +46,26 @@ internal sealed class HealthWindow : Window
 
     /// <summary>Opens the window, in place of one that is already open.</summary>
     internal static void Open() => Find.WindowStack.Add(new HealthWindow());
+
+    // Measures coroutines while the window is open. If the player leaves the game with it open, the
+    // measuring ends together with the game.
+    public override void WindowUpdate()
+    {
+        base.WindowUpdate();
+        if (CoroutineScheduler.GetCurrentScheduler() is { } scheduler)
+        {
+            scheduler.CostMeter ??= new CoroutineCostMeter(Stopwatch.GetTimestamp);
+        }
+    }
+
+    public override void PostClose()
+    {
+        base.PostClose();
+        if (CoroutineScheduler.GetCurrentScheduler() is { } scheduler)
+        {
+            scheduler.CostMeter = null;
+        }
+    }
 
     public override void DoWindowContents(Rect inRect)
     {

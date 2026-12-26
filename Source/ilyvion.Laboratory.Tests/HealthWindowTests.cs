@@ -10,15 +10,15 @@ namespace ilyvion.Laboratory.Tests;
 internal sealed class HealthWindowTests
 {
     private const string DiagnosticsKeys = "ilyvion.Laboratory.Diagnostics.";
-    private const string HealthKeys = "ilyvion.Laboratory.Health.";
+    internal const string HealthKeys = "ilyvion.Laboratory.Health.";
 
     private static ModContentPack Laboratory => IlyvionsLaboratoryMod._mod.Content;
 
     // Translating with arguments changes the text's capitalization, even if there are none.
-    private static string Translated(string key, params NamedArgument[] args) =>
+    internal static string Translated(string key, params NamedArgument[] args) =>
         args.Length == 0 ? key.Translate() : key.Translate(args);
 
-    private static string UnknownMod => Translated(DiagnosticsKeys + "UnknownMod");
+    internal static string UnknownMod => Translated(DiagnosticsKeys + "UnknownMod");
 
     private static string Skipped(string target) =>
         Translated(DiagnosticsKeys + "SkippedPatch.NoMethod", target);
@@ -43,7 +43,7 @@ internal sealed class HealthWindowTests
         );
     }
 
-    private static StateRestorer PinState()
+    internal static StateRestorer PinState()
     {
         var restorer = new StateRestorer();
         restorer.Set(
@@ -65,9 +65,9 @@ internal sealed class HealthWindowTests
     private static bool _recording;
     private static int _rowToClick = -1;
     private static int _buttons;
-    private static readonly List<string> _labels = [];
-    private static readonly List<HealthStatus> _icons = [];
-    private static readonly List<string> _tabs = [];
+    internal static readonly List<string> _labels = [];
+    internal static readonly List<HealthStatus> _icons = [];
+    internal static readonly List<string> _tabs = [];
 
     private static void RecordLabel(string label)
     {
@@ -117,7 +117,7 @@ internal sealed class HealthWindowTests
     /// Draws the contents of <paramref name="health"/> for a few frames, and keeps what the last
     /// one showed. The row of the list numbered <paramref name="clickRow"/> is clicked in the first.
     /// </summary>
-    private static IEnumerator Draw(HealthWindow health, int clickRow = -1)
+    internal static IEnumerator Draw(HealthWindow health, int clickRow = -1)
     {
         _rowToClick = clickRow;
         var repaints = 0;
@@ -183,7 +183,7 @@ internal sealed class HealthWindowTests
     }
 
     /// <summary>Expects the last labels drawn to be <paramref name="expected"/>.</summary>
-    private static void ExpectDetails(params string[] expected) =>
+    internal static void ExpectDetails(params string[] expected) =>
         Expect.AreEqual(
             string.Join("\n", expected),
             string.Join("\n", _labels.Skip(_labels.Count - expected.Length))

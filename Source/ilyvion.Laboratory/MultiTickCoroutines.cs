@@ -33,13 +33,26 @@ internal sealed class CoroutineScheduler
     private bool _isLeavingGame;
 
     /// <summary>
+    /// How many game ticks this scheduler has run. Ticks don't pass while the game is paused.
+    /// </summary>
+    internal int TickCount { get; private set; }
+
+    /// <summary>
+    /// Measures how long the coroutines run, or <see langword="null"/> while nobody wants to know,
+    /// which makes it cost nothing. It belongs to the scheduler so that it goes away with the game.
+    /// </summary>
+    internal CoroutineCostMeter? CostMeter { get; set; }
+
+    /// <summary>
     /// Runs the coroutines that are due, as one game tick.
     /// </summary>
     internal void Tick()
     {
+        TickCount++;
+        CostMeter?.AddTick();
         // Consumers check for failures through the handle or failed callback of each coroutine.
         List<Exception>? exceptions = null;
-        RunSingleTick(_coroutines, isGamePaused: false, ref exceptions);
+        RunSingleTick(_coroutines, isGamePaused: false, CostMeter, ref exceptions);
     }
 
     // The real time between steps while the game is paused, matching ticks at normal speed.
@@ -70,8 +83,9 @@ internal sealed class CoroutineScheduler
         }
         _pausedTime -= PausedStepInterval;
 
+        CostMeter?.AddTick();
         List<Exception>? exceptions = null;
-        RunSingleTick(_coroutines, isGamePaused: true, ref exceptions);
+        RunSingleTick(_coroutines, isGamePaused: true, CostMeter, ref exceptions);
     }
 
     /// <summary>
@@ -103,7 +117,7 @@ internal sealed class CoroutineScheduler
             {
                 if (!handle.IsCompleted)
                 {
-                    snapshots.Add(new(handle));
+                    snapshots.Add(new(handle, scheduler));
                 }
             }
         }
@@ -173,6 +187,7 @@ internal sealed class CoroutineScheduler
     private static void RunSingleTick(
         List<CoroutineHandle> coroutines,
         bool isGamePaused,
+        CoroutineCostMeter? costMeter,
         ref List<Exception>? exceptions
     )
     {
@@ -200,6 +215,7 @@ internal sealed class CoroutineScheduler
                 0,
                 coroutineCount,
                 isGamePaused,
+                costMeter,
                 finishedCoroutines,
                 ref anyFinished,
                 ref exceptions
@@ -238,6 +254,7 @@ internal sealed class CoroutineScheduler
                     coroutineCount,
                     coroutines.Count,
                     isGamePaused,
+                    costMeter,
                     additionallyFinishedCoroutinesSpan,
                     ref anyFinished,
                     ref exceptions
@@ -293,6 +310,7 @@ internal sealed class CoroutineScheduler
             int start,
             int end,
             bool isGamePaused,
+            CoroutineCostMeter? costMeter,
             Span<bool> finishedCoroutines,
             ref bool anyFinished,
             ref List<Exception>? exceptions
@@ -313,6 +331,7 @@ internal sealed class CoroutineScheduler
                     var previouslyRunningCoroutine = currentlyRunningCoroutine;
                     currentlyRunningCoroutine = coroutine;
                     currentCoroutineList = coroutine.HomeList;
+                    var startTimestamp = costMeter?.GetTimestamp() ?? 0L;
                     try
                     {
                         if (resumeConditionException == null)
@@ -326,6 +345,7 @@ internal sealed class CoroutineScheduler
                     }
                     finally
                     {
+                        costMeter?.AddRun(coroutine, startTimestamp);
                         currentlyRunningCoroutine = previouslyRunningCoroutine;
                         currentCoroutineList = coroutines;
                     }
@@ -382,6 +402,7 @@ internal sealed class CoroutineScheduler
             );
         CoroutineHandle<T> handle = new(
             body.GetEnumerator(),
+            GetOwner(body, currentlyRunningCoroutine),
             result,
             currentlyRunningCoroutine,
             debugHandle ?? GetDefaultDebugHandle(body),
@@ -398,6 +419,8 @@ internal sealed class CoroutineScheduler
     /// <see cref="CoroutineHandle.SuppressFailureWarnings"/> for
     /// <paramref name="suppressFailureWarnings"/> and
     /// <see cref="CoroutineHandle.RunsWhileGamePaused"/> for <paramref name="runWhileGamePaused"/>.
+    /// <paramref name="owner"/> is the <see cref="CoroutineHandle.OwnerAssembly"/>, for a coroutine
+    /// of the library that does a mod's work.
     /// </summary>
     internal static CoroutineHandle StartCoroutineWithoutParent(
         IEnumerable<IResumeCondition> coroutine,
@@ -405,7 +428,8 @@ internal sealed class CoroutineScheduler
         Action<Exception>? coroutineFailedCallback = null,
         string? debugHandle = null,
         bool suppressFailureWarnings = false,
-        bool runWhileGamePaused = false
+        bool runWhileGamePaused = false,
+        Assembly? owner = null
     ) =>
         StartCoroutine(
             coroutine,
@@ -414,7 +438,8 @@ internal sealed class CoroutineScheduler
             coroutineFailedCallback,
             debugHandle,
             suppressFailureWarnings,
-            runWhileGamePaused
+            runWhileGamePaused,
+            owner
         );
 
     private static CoroutineHandle StartCoroutine(
@@ -424,13 +449,15 @@ internal sealed class CoroutineScheduler
         Action<Exception>? coroutineFailedCallback,
         string? debugHandle,
         bool suppressFailureWarnings = false,
-        bool runWhileGamePaused = false
+        bool runWhileGamePaused = false,
+        Assembly? owner = null
     )
     {
         ArgumentNullException.ThrowIfNull(coroutine);
 
         CoroutineHandle handle = new(
             coroutine.GetEnumerator(),
+            owner ?? GetOwner(coroutine, parent),
             parent,
             debugHandle ?? GetDefaultDebugHandle(coroutine),
             coroutineFinishedCallback,
@@ -440,6 +467,23 @@ internal sealed class CoroutineScheduler
         );
         Start(handle);
         return handle;
+    }
+
+    /// <summary>
+    /// Gets the assembly that the coroutine's code is in. A coroutine that is one of .NET's own
+    /// collections has no code, so it belongs to the one that started it, if any.
+    /// </summary>
+    private static Assembly GetOwner(
+        IEnumerable<IResumeCondition> coroutine,
+        CoroutineHandle? parent
+    )
+    {
+        var assembly = coroutine.GetType().Assembly;
+        return
+            parent != null
+            && (assembly == typeof(List<>).Assembly || assembly == typeof(Enumerable).Assembly)
+            ? parent.OwnerAssembly
+            : assembly;
     }
 
     private static string GetDefaultDebugHandle(IEnumerable<IResumeCondition> coroutine) =>
@@ -490,6 +534,7 @@ internal sealed class CoroutineScheduler
             "Coroutines"
         );
         handle.HomeList = targetList;
+        handle.StartTick = scheduler?.TickCount ?? 0;
         targetList.Add(handle);
     }
 
@@ -517,6 +562,7 @@ internal sealed class CoroutineScheduler
         immediateCompletionList.Add(
             new(
                 coroutine.GetEnumerator(),
+                GetOwner(coroutine, currentlyRunningCoroutine),
                 null,
                 $"Immediate({coroutine.GetHashCode()})",
                 null,
@@ -551,7 +597,13 @@ internal sealed class CoroutineScheduler
                 break;
             }
 
-            RunSingleTick(immediateCompletionList, isGamePaused: false, ref exceptions);
+            // If a coroutine called this, the time counts as its own.
+            RunSingleTick(
+                immediateCompletionList,
+                isGamePaused: false,
+                costMeter: null,
+                ref exceptions
+            );
             BorrowAwaitedCoroutines(immediateCompletionList);
 
             if (
@@ -721,6 +773,16 @@ public class CoroutineHandle
     internal List<CoroutineHandle>? HomeList { get; set; }
 
     /// <summary>
+    /// The assembly of the mod that the coroutine belongs to, as far as that can be told.
+    /// </summary>
+    internal Assembly OwnerAssembly { get; }
+
+    /// <summary>
+    /// The <see cref="CoroutineScheduler.TickCount"/> of the game when the coroutine was started.
+    /// </summary>
+    internal int StartTick { get; set; }
+
+    /// <summary>
     /// The resume condition last checked by <see cref="ShouldRun"/>, if it waits for other
     /// coroutines.
     /// </summary>
@@ -769,6 +831,7 @@ public class CoroutineHandle
 
     internal CoroutineHandle(
         IEnumerator<IResumeCondition> coroutine,
+        Assembly ownerAssembly,
         CoroutineHandle? parent,
         string debugHandle,
         Action? coroutineFinishedCallback,
@@ -778,6 +841,7 @@ public class CoroutineHandle
     )
     {
         _coroutine = coroutine;
+        OwnerAssembly = ownerAssembly;
         Parent = parent;
         parent?.Children.Add(this);
         DebugHandle = debugHandle;
@@ -1120,6 +1184,7 @@ public sealed class CoroutineHandle<T> : CoroutineHandle
 
     internal CoroutineHandle(
         IEnumerator<IResumeCondition> coroutine,
+        Assembly ownerAssembly,
         AnyBoxed<T?> result,
         CoroutineHandle? parent,
         string debugHandle,
@@ -1129,6 +1194,7 @@ public sealed class CoroutineHandle<T> : CoroutineHandle
     )
         : base(
             coroutine,
+            ownerAssembly,
             parent,
             debugHandle,
             coroutineFinishedCallback,

@@ -45,6 +45,24 @@
     <!-- Shown below TooOld, TooNew, NotActive or NotInstalled -->
     <ilyvion.Laboratory.Health.Versions.TurnedOff>You turned off the warning about this.</ilyvion.Laboratory.Health.Versions.TurnedOff>
 
+    <!-- A coroutine is a task of a mod that the game works on a bit at a time, over many ticks -->
+    <ilyvion.Laboratory.Health.Tab.Coroutines>Coroutines</ilyvion.Laboratory.Health.Tab.Coroutines>
+    <!-- What a coroutine is doing. These are used as {0} in the texts below -->
+    <ilyvion.Laboratory.Health.Coroutines.State.NotStarted>Not started yet</ilyvion.Laboratory.Health.Coroutines.State.NotStarted>
+    <ilyvion.Laboratory.Health.Coroutines.State.Running>Running</ilyvion.Laboratory.Health.Coroutines.State.Running>
+    <ilyvion.Laboratory.Health.Coroutines.State.Paused>Paused</ilyvion.Laboratory.Health.Coroutines.State.Paused>
+    <!-- {0}: the name of another coroutine, or a technical name such as 'ResumeAfterTicks' -->
+    <!-- params: {0}: awaited -->
+    <ilyvion.Laboratory.Health.Coroutines.State.Waiting>Waiting for {0}</ilyvion.Laboratory.Health.Coroutines.State.Waiting>
+    <!-- {0}: what the coroutine is doing, {1}: a number of game ticks, {2}: the average time in milliseconds, such as 0.125 -->
+    <!-- params: {0}: state, {1}: ticksAlive, {2}: averageMilliseconds -->
+    <ilyvion.Laboratory.Health.Coroutines.Details>{0}. Ticks since it was started: {1}. Average time per run: {2} ms.</ilyvion.Laboratory.Health.Coroutines.Details>
+    <!-- params: {0}: state, {1}: ticksAlive -->
+    <ilyvion.Laboratory.Health.Coroutines.DetailsNotRun>{0}. Ticks since it was started: {1}. It hasn't run since this window was opened.</ilyvion.Laboratory.Health.Coroutines.DetailsNotRun>
+    <!-- {0}: a time in milliseconds, such as 0.125 -->
+    <!-- params: {0}: millisecondsPerTick -->
+    <ilyvion.Laboratory.Health.Coroutines.Total>All coroutines of this mod together, on average since this window was opened: {0} ms per tick</ilyvion.Laboratory.Health.Coroutines.Total>
+
     <!-- What the color and the icon of a single mod mean -->
     <!-- group: ilyvion.Laboratory.Health.Status.{status: Laboratory.HealthStatus} -->
     <ilyvion.Laboratory.Health.Status.Healthy>OK: No problems found. Only the patches and version checks that the mod does with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Status.Healthy>
@@ -61,6 +79,6 @@
     <ilyvion.Laboratory.Health.Settings.Open>Show mod health</ilyvion.Laboratory.Health.Settings.Open>
     <ilyvion.Laboratory.Health.Settings.Open.Tip>Show the status of each mod that uses ilyvion's Laboratory, with the problems found in it.</ilyvion.Laboratory.Health.Settings.Open.Tip>
     <ilyvion.Laboratory.Health.Settings.Copy>Copy health report</ilyvion.Laboratory.Health.Settings.Copy>
-    <ilyvion.Laboratory.Health.Settings.Copy.Tip>Copy the problems found, the patches, integrations and version checks of each mod, the game's version and the list of active mods, so you can paste them into a bug report.\n\nYour user name is removed from file paths in the report, and Steam IDs are removed. The report is always in English.</ilyvion.Laboratory.Health.Settings.Copy.Tip>
+    <ilyvion.Laboratory.Health.Settings.Copy.Tip>Copy the problems found, the patches, integrations, version checks and running coroutines of each mod, the game's version and the list of active mods, so you can paste them into a bug report.\n\nYour user name is removed from file paths in the report, and Steam IDs are removed. The report is always in English.</ilyvion.Laboratory.Health.Settings.Copy.Tip>
     <ilyvion.Laboratory.Health.Settings.Copy.Done>Copied the health report.</ilyvion.Laboratory.Health.Settings.Copy.Done>
 </LanguageData>

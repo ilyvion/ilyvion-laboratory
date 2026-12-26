@@ -509,7 +509,8 @@ public class MultiTickCachedValue<T>(
                     debugHandle: $"{nameof(MultiTickCachedValue<>)}.{nameof(UpdateValueCoroutine)}",
                     // UpdateValueCoroutine logs the first of a run of failures itself.
                     suppressFailureWarnings: true,
-                    runWhileGamePaused: UpdateWhileGamePaused
+                    runWhileGamePaused: UpdateWhileGamePaused,
+                    owner: _updaterCoroutine.Method.Module.Assembly
                 );
             }
         }

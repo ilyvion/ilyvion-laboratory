@@ -56,8 +56,26 @@ public sealed class CoroutineSnapshot
     [SinceVersion(0, 34, 0)]
     public string? PredicateName { get; }
 
-    internal CoroutineSnapshot(CoroutineHandle handle)
+    /// <inheritdoc cref="CoroutineHandle.OwnerAssembly"/>
+    internal Assembly OwnerAssembly { get; }
+
+    /// <summary>
+    /// How many game ticks have passed since the coroutine was started.
+    /// </summary>
+    internal int TicksAlive { get; }
+
+    /// <summary>
+    /// How long the coroutine runs on average each time it is resumed, in milliseconds, or
+    /// <see langword="null"/> if it hasn't run while its scheduler had a
+    /// <see cref="CoroutineScheduler.CostMeter"/>.
+    /// </summary>
+    internal double? AverageMilliseconds { get; }
+
+    internal CoroutineSnapshot(CoroutineHandle handle, CoroutineScheduler scheduler)
     {
+        OwnerAssembly = handle.OwnerAssembly;
+        TicksAlive = scheduler.TickCount - handle.StartTick;
+        AverageMilliseconds = scheduler.CostMeter?.GetAverageMilliseconds(handle);
         var resumeCondition = handle.CurrentResumeCondition;
         while (resumeCondition is ResumeWithTimeout { Condition: var condition })
         {
