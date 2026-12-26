@@ -50,42 +50,28 @@ internal sealed class DiagnosticsRegistry
     }
 
     /// <summary>
-    /// Groups <paramref name="events"/> by the mod they belong to, with those of no known mod last,
-    /// under <see langword="null"/>.
+    /// The untranslated text of the events in <paramref name="mods"/>, for sending to mod authors.
+    /// Leaves out the mods without events.
     /// </summary>
-    /// <param name="events">The events to group.</param>
-    /// <param name="modOf">Gives the mod that has an assembly, if any.</param>
-    internal static List<IGrouping<TMod?, DiagnosticEvent>> GroupByMod<TMod>(
-        IEnumerable<DiagnosticEvent> events,
-        Func<Assembly, TMod?> modOf
-    )
-        where TMod : class =>
-        [
-            .. events
-                .GroupBy(e => e.Sources.Select(modOf).FirstOrDefault(mod => mod != null))
-                .OrderBy(group => group.Key == null),
-        ];
-
-    /// <summary>
-    /// The untranslated text of <paramref name="groups"/>, for sending to mod authors.
-    /// </summary>
-    /// <param name="groups">The events, grouped by mod.</param>
+    /// <param name="mods">The mods with their events.</param>
     /// <param name="nameOf">Gives the name to show for a mod.</param>
     internal static string FormatReport<TMod>(
-        IEnumerable<IGrouping<TMod?, DiagnosticEvent>> groups,
+        IEnumerable<ModHealth<TMod>> mods,
         Func<TMod, string> nameOf
     )
         where TMod : class
     {
         var report = new StringBuilder();
-        foreach (var group in groups)
+        foreach (var health in mods.Where(health => health.Events.Count > 0))
         {
             if (report.Length > 0)
             {
                 _ = report.Append('\n');
             }
-            _ = report.Append(group.Key == null ? "Unknown mod" : nameOf(group.Key)).Append(":\n");
-            foreach (var diagnosticEvent in group)
+            _ = report
+                .Append(health.Mod == null ? "Unknown mod" : nameOf(health.Mod))
+                .Append(":\n");
+            foreach (var diagnosticEvent in health.Events)
             {
                 _ = report.Append("- ").Append(diagnosticEvent.ReportText).Append('\n');
             }

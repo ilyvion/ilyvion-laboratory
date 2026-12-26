@@ -208,7 +208,10 @@ internal sealed class IlyvionsLaboratorySettingsTests
         "HideOldUpdates",
         "UnmarkAllAsSeen",
         TurnedOffWarningsKey,
+        ShowHealthKey,
     ];
+
+    private const string ShowHealthKey = "ilyvion.Laboratory.Health.Settings.Open";
 
     private const string TurnedOffWarningsKey =
         "ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings";
@@ -560,68 +563,72 @@ internal sealed class IlyvionsLaboratorySettingsTests
 
     private const string DiagnosticsKeys = "ilyvion.Laboratory.Diagnostics.";
     private const string CopyProblemsKey = DiagnosticsKeys + "Settings.Copy";
-    private const string UnknownModKey = DiagnosticsKeys + "UnknownMod";
-
-    // Leaves the registry with a fallback and a skipped patch of the Laboratory, whose assemblies
-    // include this one, and a skipped patch of an unknown mod.
-    private static void RecordProblems()
-    {
-        _ = HarmonyTargetUtility.ExpectSingle([], "patch Unknown.Target", Log.Error);
-        _ = TranspilerUtility.PatchOrOriginal(
-            [],
-            "patch Known.Fallback",
-            Log.Error,
-            _ => throw new TranspilerMismatchException("something not found.")
-        );
-        _ = HarmonyTargetUtility.ExpectSingle(
-            [],
-            "patch Known.Skipped",
-            IlyvionsLaboratoryMod._mod.LogError
-        );
-    }
+    private const string SummaryKeys = "ilyvion.Laboratory.Health.Summary.";
 
     [Test]
-    public static IEnumerator SettingsSayWhenThereAreNoPatchProblems()
+    public static IEnumerator SettingsSayWhenThereAreNoProblems()
     {
         using var restorer = PinState();
 
         yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
 
-        Expect.IsTrue(_labels.Contains((DiagnosticsKeys + "Settings.None").Translate()));
+        Expect.IsTrue(_labels.Contains((SummaryKeys + "Healthy").Translate()));
         Expect.IsFalse(_buttonLabels.Contains(CopyProblemsKey.Translate()), "Copy button drawn");
     }
 
     [Test]
     [ErrorsAllowed("Could not patch Unknown.Target", "Could not patch Known.")]
-    public static IEnumerator SettingsListPatchProblemsByMod()
+    public static IEnumerator SettingsSumUpTheProblemsWithoutListingThem()
     {
         using var restorer = PinState();
-        RecordProblems();
+        HealthWindowTests.RecordProblems();
 
         yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
 
-        string[] expected =
-        [
-            IlyvionsLaboratoryMod._mod.Content.Name,
-            (DiagnosticsKeys + "TranspilerFallback").Translate(
-                "patch Known.Fallback",
-                "something not found."
-            ),
-            (DiagnosticsKeys + "SkippedPatch.NoMethod").Translate("patch Known.Skipped"),
-            UnknownModKey.Translate(),
-            (DiagnosticsKeys + "SkippedPatch.NoMethod").Translate("patch Unknown.Target"),
-        ];
-        var start = _labels.IndexOf(expected[0]);
-        Expect.IsTrue(start >= 0, "The mod's name is shown");
-        Expect.AreEqual(
-            string.Join("\n", expected),
-            string.Join("\n", _labels.Skip(start).Take(expected.Length))
-        );
+        // The Laboratory and the unknown mod.
+        Expect.IsTrue(_labels.Contains((SummaryKeys + "Degraded").Translate(2)));
         Expect.IsFalse(
-            _labels.Contains((DiagnosticsKeys + "Settings.None").Translate()),
-            "Says there are no problems"
+            _labels.Contains(
+                (DiagnosticsKeys + "SkippedPatch.NoMethod").Translate("patch Known.Skipped")
+            ),
+            "Lists a problem"
         );
         Expect.IsTrue(_tooltips.Contains((CopyProblemsKey + ".Tip").Translate()), "Tooltip shown");
+    }
+
+    [Test]
+    public static IEnumerator SettingsCountBrokenAndIncompleteModsSeparately()
+    {
+        using var restorer = PinState();
+        DiagnosticsRegistry.Current.Record(
+            new TranspilerFallbackEvent(
+                "reverse patch Some.Method",
+                "something not found.",
+                "SomeFeature",
+                [typeof(IlyvionsLaboratoryMod).Assembly]
+            )
+        );
+        DiagnosticsRegistry.Current.Record(new SkippedPatchEvent("patch Some.Method", [], []));
+
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
+
+        Expect.IsTrue(_labels.Contains((SummaryKeys + "Broken").Translate(1, 1)));
+    }
+
+    [Test]
+    public static IEnumerator TheHealthWindowCanBeOpened()
+    {
+        using var restorer = PinState();
+        try
+        {
+            yield return DrawSettings(new IlyvionsLaboratorySettings(), ShowHealthKey);
+
+            Expect.IsTrue(Find.WindowStack.IsOpen<HealthWindow>(), "The window is open");
+        }
+        finally
+        {
+            _ = Find.WindowStack.TryRemove(typeof(HealthWindow), doCloseSound: false);
+        }
     }
 
     [Test]
@@ -631,11 +638,11 @@ internal sealed class IlyvionsLaboratorySettingsTests
         using var restorer = PinState();
         string? copied = null;
         restorer.Set(
-            () => PatchProblemsSection.CopyToClipboard,
-            v => PatchProblemsSection.CopyToClipboard = v,
+            () => HealthSummarySection.CopyToClipboard,
+            v => HealthSummarySection.CopyToClipboard = v,
             text => copied = text
         );
-        RecordProblems();
+        HealthWindowTests.RecordProblems();
 
         yield return DrawSettings(new IlyvionsLaboratorySettings(), CopyProblemsKey);
 
@@ -650,41 +657,6 @@ internal sealed class IlyvionsLaboratorySettingsTests
         );
         Expect.AreEqual(1, Messages.liveMessages.Count, "Messages shown");
         Messages.liveMessages.Clear();
-    }
-
-    [Test]
-    [ErrorsAllowed("Could not patch Unknown.Target", "Could not patch Known.")]
-    public static IEnumerator FakePatchProblemsAreShownInPlaceOfTheRealOnes()
-    {
-        using var restorer = PinState();
-        RecordProblems();
-        var realProblem = (string)
-            (DiagnosticsKeys + "SkippedPatch.NoMethod").Translate("patch Known.Skipped");
-
-        foreach (var (label, create) in FakePatchProblems.Scenarios)
-        {
-            FakePatchProblems.Shown = create();
-            yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
-
-            var shown = FakePatchProblems.Shown;
-            Expect.AreEqual(shown == null, _labels.Contains(realProblem), label);
-            Expect.AreEqual(
-                shown is { Count: 0 },
-                _labels.Contains((DiagnosticsKeys + "Settings.None").Translate()),
-                label
-            );
-            Expect.IsTrue(
-                shown == null || shown.All(problem => _labels.Contains(problem.DisplayText)),
-                label
-            );
-            // Problems that count as the same one can't be in the real list together.
-            Expect.IsTrue(
-                shown == null
-                    || shown.All(problem => shown.Count(problem.ReportsSameProblemAs) == 1),
-                label
-            );
-        }
-        Expect.AreEqual(3, DiagnosticsRegistry.Current.GetEvents().Count, "Real problems kept");
     }
 
     // Calling a reverse patch that didn't match throws, so it isn't shown as a harmless fallback.

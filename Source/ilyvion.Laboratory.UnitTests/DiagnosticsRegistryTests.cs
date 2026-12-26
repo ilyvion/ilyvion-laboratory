@@ -197,39 +197,71 @@ public sealed class DiagnosticsRegistryTests : IDisposable
         : assembly == _otherAssembly ? "Other mod"
         : null;
 
+    private static TranspilerFallbackEvent Unavailable(string target, params Assembly[] sources) =>
+        new(target, "detail", "SomeFeature", sources);
+
+    // The mods with their status and events, in order.
+    private static string Describe(params DiagnosticEvent[] events) =>
+        string.Join(
+            "; ",
+            ModHealth
+                .ForMods(["Zebra mod", "healthy mod"], events, ModOf, name => name)
+                .Select(health =>
+                    $"{health.Mod ?? "?"} {health.Status}:"
+                    + string.Join(",", health.Events.Select(e => e.Subject))
+                )
+        );
+
     [Fact]
-    public void EventsAreGroupedByTheFirstSourceThatIsAModWithUnknownModsLast()
-    {
-        var groups = DiagnosticsRegistry.GroupByMod(
-            [
+    public void EventsBelongToTheFirstSourceThatIsAModWithUnknownModsLast() =>
+        Assert.Equal(
+            "Other mod Degraded:b,d; Test mod Degraded:c; ? Degraded:a,e; "
+                + "healthy mod Healthy:; Zebra mod Healthy:",
+            Describe(
                 Fallback("a", _systemAssembly),
                 Fallback("b", _systemAssembly, _otherAssembly, _testAssembly),
                 Fallback("c", _testAssembly),
                 Fallback("d", _otherAssembly),
-                Fallback("e"),
-            ],
-            ModOf
-        );
-
-        Assert.Equal(
-            "Other mod:b,d;Test mod:c;:a,e",
-            string.Join(
-                ";",
-                groups.Select(g => $"{g.Key}:{string.Join(",", g.Select(e => e.Subject))}")
+                Fallback("e")
             )
         );
+
+    [Fact]
+    public void TheWorstEventDecidesAModsStatusAndTheWorstModsComeFirst() =>
+        Assert.Equal(
+            "Test mod Broken:b,c; ? Broken:d; Other mod Degraded:a; "
+                + "healthy mod Healthy:; Zebra mod Healthy:",
+            Describe(
+                Fallback("a", _otherAssembly),
+                Unavailable("b", _testAssembly),
+                Fallback("c", _testAssembly),
+                Unavailable("d")
+            )
+        );
+
+    [Fact]
+    public void OnlyAProblemThatMakesSomethingFailIsBroken()
+    {
+        Assert.Equal(HealthStatus.Degraded, Fallback("patch Target").Status);
+        Assert.Equal(
+            HealthStatus.Degraded,
+            new SkippedPatchEvent("patch Target", [], [_testAssembly]).Status
+        );
+        Assert.Equal(HealthStatus.Broken, Unavailable("reverse patch Target").Status);
     }
 
     [Fact]
     public void TheReportListsEveryEventUnderItsMod()
     {
-        var groups = DiagnosticsRegistry.GroupByMod(
+        var mods = ModHealth.ForMods(
+            ["Healthy mod"],
             [
                 Fallback("patch A", _systemAssembly),
                 Fallback("patch B", _testAssembly),
                 Fallback("patch C", _testAssembly),
             ],
-            ModOf
+            ModOf,
+            name => name
         );
 
         Assert.Equal(
@@ -239,7 +271,7 @@ public sealed class DiagnosticsRegistryTests : IDisposable
                 + "\n"
                 + "Unknown mod:\n"
                 + "- Could not patch A, IL does not match expectations: detail\n",
-            DiagnosticsRegistry.FormatReport(groups, name => name.ToUpperInvariant())
+            DiagnosticsRegistry.FormatReport(mods, name => name.ToUpperInvariant())
         );
     }
 }

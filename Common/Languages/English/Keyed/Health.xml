@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<LanguageData>
+    <ilyvion.Laboratory.Health.Title>Mod health</ilyvion.Laboratory.Health.Title>
+    <ilyvion.Laboratory.Health.AllMods>All mods</ilyvion.Laboratory.Health.AllMods>
+    <ilyvion.Laboratory.Health.Tab.Patches>Patches</ilyvion.Laboratory.Health.Tab.Patches>
+
+    <!-- What the color and the icon of a single mod mean -->
+    <!-- group: ilyvion.Laboratory.Health.Status.{status: Laboratory.HealthStatus} -->
+    <ilyvion.Laboratory.Health.Status.Healthy>OK: No problems found. Only the patches that the mod checks with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Status.Healthy>
+    <ilyvion.Laboratory.Health.Status.Degraded>Incomplete: The game runs, but without some of the mod's changes.</ilyvion.Laboratory.Health.Status.Degraded>
+    <ilyvion.Laboratory.Health.Status.Broken>Broken: Something in the mod doesn't work and causes errors when it is used.</ilyvion.Laboratory.Health.Status.Broken>
+
+    <!-- What the color and the icon of all mods together mean -->
+    <ilyvion.Laboratory.Health.Summary.Healthy>OK: No problems found. Only mods that check their patches with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Summary.Healthy>
+    <!-- params: {0}: incompleteCount -->
+    <ilyvion.Laboratory.Health.Summary.Degraded>Incomplete: The game runs, but without some of the mods' changes. Incomplete mods: {0}.</ilyvion.Laboratory.Health.Summary.Degraded>
+    <!-- params: {0}: brokenCount, {1}: incompleteCount -->
+    <ilyvion.Laboratory.Health.Summary.Broken>Broken: Something doesn't work and causes errors when it is used. Broken mods: {0}. Incomplete mods: {1}.</ilyvion.Laboratory.Health.Summary.Broken>
+
+    <ilyvion.Laboratory.Health.Settings.Open>Show mod health</ilyvion.Laboratory.Health.Settings.Open>
+    <ilyvion.Laboratory.Health.Settings.Open.Tip>Show the status of each mod that uses ilyvion's Laboratory, with the problems found in it.</ilyvion.Laboratory.Health.Settings.Open.Tip>
+</LanguageData>

@@ -9,15 +9,16 @@ using LudeonTK;
 namespace ilyvion.LaboratoryMod;
 
 /// <summary>
-/// Made-up patch problems, for checking how the settings page lists them. They are shown in place
-/// of the ones in the <see cref="DiagnosticsRegistry"/>, which stay recorded.
+/// Made-up patch problems, for checking how the <see cref="HealthWindow"/> and the settings page
+/// show them. They are shown in place of the ones in the <see cref="DiagnosticsRegistry"/>, which
+/// stay recorded.
 /// </summary>
 internal static class FakePatchProblems
 {
     private const int ManyProblemsPerMod = 8;
 
     /// <summary>
-    /// What the settings page lists, or <see langword="null"/> for the real problems.
+    /// What is shown, or <see langword="null"/> for the real problems.
     /// </summary>
     internal static List<DiagnosticEvent>? Shown { get; set; }
 
@@ -47,7 +48,8 @@ internal static class FakePatchProblems
     ];
 
     /// <summary>
-    /// Lets the player pick one of the <see cref="Scenarios"/>, then opens the mod settings.
+    /// Lets the player pick one of the <see cref="Scenarios"/>, then opens the
+    /// <see cref="HealthWindow"/>.
     /// </summary>
     internal static void OpenMenu() =>
         Find.WindowStack.Add(
@@ -58,19 +60,11 @@ internal static class FakePatchProblems
                     () =>
                     {
                         Shown = scenario.Create();
-                        OpenSettings();
+                        HealthWindow.Open();
                     }
                 ))
             )
         );
-
-    private static void OpenSettings() =>
-#if v1_3
-        // RimWorld 1.3 can't open the settings of a given mod; the player picks it in the window.
-        Find.WindowStack.Add(new Dialog_ModSettings());
-#else
-        Find.WindowStack.Add(new Dialog_ModSettings(IlyvionsLaboratoryMod._mod));
-#endif
 
     private static Assembly OwnAssembly => typeof(FakePatchProblems).Assembly;
 

@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 
 <LanguageData>
-    <ilyvion.Laboratory.Diagnostics.Settings.Title>Problems with mods' patches</ilyvion.Laboratory.Diagnostics.Settings.Title>
-    <ilyvion.Laboratory.Diagnostics.Settings.None>No problems found. This only covers mods that check their patches with ilyvion's Laboratory.</ilyvion.Laboratory.Diagnostics.Settings.None>
     <ilyvion.Laboratory.Diagnostics.Settings.Copy>Copy patch problems</ilyvion.Laboratory.Diagnostics.Settings.Copy>
-    <ilyvion.Laboratory.Diagnostics.Settings.Copy.Tip>Copy the problems listed below as text, so you can send them to the mods' authors.\n\nThe copied text is always in English.</ilyvion.Laboratory.Diagnostics.Settings.Copy.Tip>
+    <ilyvion.Laboratory.Diagnostics.Settings.Copy.Tip>Copy the problems with mods' patches as text, so you can send them to the mods' authors.\n\nThe copied text is always in English.</ilyvion.Laboratory.Diagnostics.Settings.Copy.Tip>
     <ilyvion.Laboratory.Diagnostics.Settings.Copy.Done>Copied the patch problems.</ilyvion.Laboratory.Diagnostics.Settings.Copy.Done>
     <ilyvion.Laboratory.Diagnostics.UnknownMod>Unknown mod</ilyvion.Laboratory.Diagnostics.UnknownMod>
     <!-- {0}: what the mod tried to do, in English, such as 'patch Dialog_Trade.DoWindowContents', {1}: what wasn't as expected, in English -->

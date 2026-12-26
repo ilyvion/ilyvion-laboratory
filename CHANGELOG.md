@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The mod settings of ilyvion's Laboratory list patches that mods could not apply, grouped by mod, such as after a game update changed the code they patch. A button copies the list as text, to send to the mods' authors. It covers patches that use TranspilerUtility.PatchOrOriginal or HarmonyTargetUtility.ExpectSingle; mods don't have to change anything to be included.
-- The dev mode debug action 'Fake patch problems...' fills the list of patch problems in the mod settings with made-up ones, to check how it looks.
+- A mod health window lists the mods that use ilyvion's Laboratory, with the patches they could not apply, such as after a game update changed the code they patch. Each mod is green when no problems were found, amber when the game runs without some of the mod's changes, and red when something in the mod causes errors when it is used. Each status also has its own icon and text. The window covers patches that use TranspilerUtility.PatchOrOriginal or HarmonyTargetUtility.ExpectSingle; mods don't have to change anything to be included.
+- The mod settings of ilyvion's Laboratory sum up the health of all mods, with a button that opens the mod health window and one that copies the patch problems as text, to send to the mods' authors.
+- The dev mode debug action 'Fake patch problems...' opens the mod health window with made-up patch problems, to check how it looks.
 
 ## [0.35.0] - 2026-12-26
 

@@ -22,6 +22,11 @@ internal abstract class DiagnosticEvent(string subject, IEnumerable<Assembly> so
     internal IReadOnlyList<Assembly> Sources { get; } = [.. sources.Distinct()];
 
     /// <summary>
+    /// How badly the problem affects the mod.
+    /// </summary>
+    internal abstract HealthStatus Status { get; }
+
+    /// <summary>
     /// The untranslated description, for mod authors to read.
     /// </summary>
     internal abstract string ReportText { get; }
@@ -53,6 +58,14 @@ internal abstract class DiagnosticEvent(string subject, IEnumerable<Assembly> so
 }
 
 /// <summary>
+/// A patch that a mod could not apply.
+/// </summary>
+/// <param name="target">What is being patched, including the verb.</param>
+/// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+internal abstract class PatchProblemEvent(string target, IEnumerable<Assembly> sources)
+    : DiagnosticEvent(target, sources);
+
+/// <summary>
 /// A transpiler that found other instructions than it expects, so its changes were not made.
 /// </summary>
 /// <param name="target">What is being patched, including the verb.</param>
@@ -67,8 +80,11 @@ internal sealed class TranspilerFallbackEvent(
     string detail,
     string? unavailableFeature,
     IEnumerable<Assembly> sources
-) : DiagnosticEvent(target, sources)
+) : PatchProblemEvent(target, sources)
 {
+    internal override HealthStatus Status =>
+        unavailableFeature == null ? HealthStatus.Degraded : HealthStatus.Broken;
+
     internal string LogText => $"Could not {Subject}, IL does not match expectations: {detail}";
 
     internal override string ReportText =>
@@ -90,8 +106,10 @@ internal sealed class SkippedPatchEvent(
     string target,
     IReadOnlyCollection<MethodBase> methods,
     IEnumerable<Assembly> sources
-) : DiagnosticEvent(target, sources)
+) : PatchProblemEvent(target, sources)
 {
+    internal override HealthStatus Status => HealthStatus.Degraded;
+
     private readonly int _count = methods.Count;
 
     private readonly string _names = string.Join(
