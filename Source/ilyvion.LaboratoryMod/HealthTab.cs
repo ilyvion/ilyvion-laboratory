@@ -51,6 +51,7 @@ internal abstract class HealthTab : Tab
             new CoroutinesHealthTab(),
             new CachesHealthTab(),
             new InjectedFieldsHealthTab(),
+            new BackCompatHealthTab(),
         ];
 }
 
@@ -65,6 +66,15 @@ internal abstract class ModListHealthTab : HealthTab
 
     /// <summary>The mods to list if there is anything about them.</summary>
     protected virtual IEnumerable<ModHealth<ModContentPack>> ListedMods => Mods;
+
+    /// <summary>
+    /// The mods and, if all are selected, the unknown one, which the window only lists when it has
+    /// events.
+    /// </summary>
+    protected IEnumerable<ModHealth<ModContentPack>> ModsAndUnknownOne =>
+        ShowsAllMods && Mods.All(health => health.Mod != null)
+            ? Mods.Append(new ModHealth<ModContentPack>(null, []))
+            : Mods;
 
     /// <summary>Whether there is anything to list about a mod.</summary>
     protected abstract bool HasContents(ModHealth<ModContentPack> health);
@@ -133,11 +143,7 @@ internal abstract class LiveHealthTab : ModListHealthTab
         }
     }
 
-    // The window only lists an unknown mod when it has events.
-    protected override IEnumerable<ModHealth<ModContentPack>> ListedMods =>
-        ShowsAllMods && Mods.All(health => health.Mod != null)
-            ? Mods.Append(new ModHealth<ModContentPack>(null, []))
-            : Mods;
+    protected override IEnumerable<ModHealth<ModContentPack>> ListedMods => ModsAndUnknownOne;
 
     /// <summary>
     /// The object that the data comes from. The data is read again immediately when it is another

@@ -64,12 +64,15 @@ internal sealed class CustomBackCompatibilityTests : IDisposable
         var subject = typeof(OldType).ToString();
 
         Expect.AreEqual(0, WarningCount(() => Register(typeof(NewType)), subject));
-        Expect.AreEqual(typeof(NewType), CustomBackCompatibility.TypeReplacements[typeof(OldType)]);
+        Expect.AreEqual(
+            typeof(NewType),
+            CustomBackCompatibility.TypeReplacements[typeof(OldType)].NewType
+        );
 
         Expect.AreEqual(1, WarningCount(() => Register(typeof(NewerType)), subject));
         Expect.AreEqual(
             typeof(NewerType),
-            CustomBackCompatibility.TypeReplacements[typeof(OldType)]
+            CustomBackCompatibility.TypeReplacements[typeof(OldType)].NewType
         );
     }
 
@@ -86,13 +89,13 @@ internal sealed class CustomBackCompatibilityTests : IDisposable
         Expect.AreEqual(0, WarningCount(() => Register(typeof(NewType)), className));
         Expect.AreEqual(
             typeof(NewType),
-            CustomBackCompatibility.ProvidedClassNameReplacements[className]
+            CustomBackCompatibility.ProvidedClassNameReplacements[className].NewType
         );
 
         Expect.AreEqual(1, WarningCount(() => Register(typeof(NewerType)), className));
         Expect.AreEqual(
             typeof(NewerType),
-            CustomBackCompatibility.ProvidedClassNameReplacements[className]
+            CustomBackCompatibility.ProvidedClassNameReplacements[className].NewType
         );
     }
 
@@ -208,8 +211,8 @@ internal sealed class CustomBackCompatibilityTests : IDisposable
 
         Type[] dummies =
         [
-            CustomBackCompatibility.TypeReplacements[typeof(OldType)],
-            CustomBackCompatibility.ProvidedClassNameReplacements[className],
+            CustomBackCompatibility.TypeReplacements[typeof(OldType)].NewType,
+            CustomBackCompatibility.ProvidedClassNameReplacements[className].NewType,
         ];
         foreach (var dummy in dummies)
         {

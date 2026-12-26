@@ -41,8 +41,8 @@ public delegate Type? GetBackCompatibleType(Type baseType, string providedClassN
 [SinceVersion(0, 5, 0)]
 public static partial class CustomBackCompatibility
 {
-    internal static Dictionary<Type, Type> TypeReplacements = [];
-    internal static Dictionary<string, Type> ProvidedClassNameReplacements = [];
+    internal static Dictionary<Type, TypeReplacement> TypeReplacements = [];
+    internal static Dictionary<string, TypeReplacement> ProvidedClassNameReplacements = [];
     internal static List<GetBackCompatibleType> CustomReplacements = [];
 
     /// <summary>
@@ -57,7 +57,16 @@ public static partial class CustomBackCompatibility
     /// <param name="newBaseType">The type to create.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     [SinceVersion(0, 5, 0)]
-    public static void RegisterBaseTypeReplacement(Type baseType, Type newBaseType)
+    // Not inlined, so that the calling assembly is that of the mod.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static void RegisterBaseTypeReplacement(Type baseType, Type newBaseType) =>
+        AddBaseTypeReplacement(baseType, newBaseType, Assembly.GetCallingAssembly());
+
+    private static void AddBaseTypeReplacement(
+        Type baseType,
+        Type newBaseType,
+        Assembly registeredBy
+    )
     {
         ArgumentNullException.ThrowIfNull(baseType);
         ArgumentNullException.ThrowIfNull(newBaseType);
@@ -68,7 +77,7 @@ public static partial class CustomBackCompatibility
                 $"A base type replacement for '{baseType}' is already registered; overwriting it."
             );
         }
-        TypeReplacements[baseType] = newBaseType;
+        TypeReplacements[baseType] = new TypeReplacement(newBaseType, registeredBy);
     }
 
     /// <summary>
@@ -82,7 +91,17 @@ public static partial class CustomBackCompatibility
     /// <param name="newType">The type to create.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     [SinceVersion(0, 5, 0)]
-    public static void RegisterProvidedClassNameReplacement(string providedClassName, Type newType)
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static void RegisterProvidedClassNameReplacement(
+        string providedClassName,
+        Type newType
+    ) => AddProvidedClassNameReplacement(providedClassName, newType, Assembly.GetCallingAssembly());
+
+    private static void AddProvidedClassNameReplacement(
+        string providedClassName,
+        Type newType,
+        Assembly registeredBy
+    )
     {
         ArgumentNullException.ThrowIfNull(providedClassName);
         ArgumentNullException.ThrowIfNull(newType);
@@ -94,7 +113,10 @@ public static partial class CustomBackCompatibility
                     + "registered; overwriting it."
             );
         }
-        ProvidedClassNameReplacements[providedClassName] = newType;
+        ProvidedClassNameReplacements[providedClassName] = new TypeReplacement(
+            newType,
+            registeredBy
+        );
     }
 
     /// <summary>
@@ -122,8 +144,9 @@ public static partial class CustomBackCompatibility
     /// <param name="baseType">The exact type objects are loaded as.</param>
     /// <exception cref="ArgumentNullException"><paramref name="baseType"/> is null.</exception>
     [SinceVersion(0, 5, 0)]
+    [MethodImpl(MethodImplOptions.NoInlining)]
     public static void RegisterBaseTypeDummy(Type baseType) =>
-        RegisterBaseTypeReplacement(baseType, typeof(ExposableDummy));
+        AddBaseTypeReplacement(baseType, typeof(ExposableDummy), Assembly.GetCallingAssembly());
 
     /// <summary>
     /// Like <see cref="RegisterProvidedClassNameReplacement"/>, with a type that loads nothing, for
@@ -136,6 +159,14 @@ public static partial class CustomBackCompatibility
     /// <paramref name="providedClassName"/> is null.
     /// </exception>
     [SinceVersion(0, 5, 0)]
+    [MethodImpl(MethodImplOptions.NoInlining)]
     public static void RegisterProvidedClassNameDummy(string providedClassName) =>
-        RegisterProvidedClassNameReplacement(providedClassName, typeof(ExposableDummy));
+        AddProvidedClassNameReplacement(
+            providedClassName,
+            typeof(ExposableDummy),
+            Assembly.GetCallingAssembly()
+        );
+
+    /// <summary>Whether <paramref name="type"/> is the one that loads nothing.</summary>
+    internal static bool IsDummy(Type type) => type == typeof(ExposableDummy);
 }

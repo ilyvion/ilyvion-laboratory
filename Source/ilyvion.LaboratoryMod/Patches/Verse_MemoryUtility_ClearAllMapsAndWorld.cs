@@ -1,3 +1,4 @@
+using ilyvion.Laboratory;
 using ilyvion.Laboratory.Coroutines;
 using Verse.Profile;
 
@@ -17,6 +18,7 @@ internal static class Verse_MemoryUtility_ClearAllMapsAndWorld
         if (__runOriginal)
         {
             MultiTickCoroutineManager.Notify_LeavingCurrentGame();
+            BackCompatConversions.Current.Clear();
         }
     }
 }

@@ -21,21 +21,23 @@ internal static class Verse_BackCompatibility_GetBackCompatibleType
     {
         if (
             CustomBackCompatibility.TypeReplacements.Count > 0
-            && CustomBackCompatibility.TypeReplacements.TryGetValue(baseType, out var newType)
+            && CustomBackCompatibility.TypeReplacements.TryGetValue(baseType, out var replacement)
         )
         {
-            __result = newType;
+            __result = replacement.NewType;
+            BackCompatConversions.Current.Record(providedClassName, replacement);
             return false;
         }
         if (
             CustomBackCompatibility.ProvidedClassNameReplacements.Count > 0
             && CustomBackCompatibility.ProvidedClassNameReplacements.TryGetValue(
                 providedClassName,
-                out newType
+                out replacement
             )
         )
         {
-            __result = newType;
+            __result = replacement.NewType;
+            BackCompatConversions.Current.Record(providedClassName, replacement);
             return false;
         }
         foreach (var customReplacement in CustomBackCompatibility.CustomReplacements)
@@ -46,6 +48,7 @@ internal static class Verse_BackCompatibility_GetBackCompatibleType
             )
             {
                 __result = type;
+                BackCompatConversions.Current.Record(providedClassName, type, customReplacement);
                 return false;
             }
         }
@@ -53,8 +56,8 @@ internal static class Verse_BackCompatibility_GetBackCompatibleType
     }
 
     /// <summary>
-    /// Gets the replacement's type, or null if it throws. Logs the first exception of each
-    /// replacement.
+    /// Gets the replacement's type, or null if it throws. Logs and records the first
+    /// exception of each replacement.
     /// </summary>
     private static Type? GetReplacementOrNull(
         GetBackCompatibleType customReplacement,
@@ -73,9 +76,15 @@ internal static class Verse_BackCompatibility_GetBackCompatibleType
         {
             if (_loggedReplacements.Add(customReplacement))
             {
-                var method = customReplacement.Method;
+                var failure = new BackCompatFailedEvent(
+                    customReplacement,
+                    baseType,
+                    providedClassName,
+                    e
+                );
+                DiagnosticsRegistry.Current.Record(failure);
                 Logger.LogError(
-                    $"Error in the custom type replacement {method.DeclaringType?.FullName}.{method.Name} for class '{providedClassName}' (base type '{baseType}'). Further errors from it are not logged.\nException: {e}"
+                    $"{failure.LogText} Further errors from it are not logged.\nException: {e}"
                 );
             }
             return null;

@@ -1,0 +1,92 @@
+// BackCompatConversionsTests.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+namespace ilyvion.Laboratory.UnitTests;
+
+public sealed class BackCompatConversionsTests
+{
+    private const string ClassName = "SomeMod.RemovedClass";
+
+    private static readonly Assembly Own = typeof(BackCompatConversionsTests).Assembly;
+
+    private static readonly GetBackCompatibleType Custom = (_, _, _) => typeof(int);
+
+    private readonly BackCompatConversions _conversions = new();
+
+    private static TypeReplacement Replacement() => new(typeof(string), Own);
+
+    private int Total() => _conversions.GetAll().Sum(conversion => conversion.Count);
+
+    [Fact]
+    public void ObjectsAreCountedPerClassAndReplacement()
+    {
+        var replacement = Replacement();
+        _conversions.BeginLoading();
+
+        _conversions.Record(ClassName, replacement);
+        _conversions.Record(ClassName, replacement);
+        _conversions.Record("Other", replacement);
+        for (var i = 0; i < 3; i++)
+        {
+            _conversions.Record(ClassName, typeof(int), Custom);
+        }
+
+        Assert.Equal(
+            ["Other String 1", "SomeMod.RemovedClass Int32 3", "SomeMod.RemovedClass String 2"],
+            _conversions
+                .GetAll()
+                .Select(c => $"{c.ClassName} {c.NewType.Name} {c.Count}")
+                .OrderBy(text => text, StringComparer.Ordinal)
+        );
+    }
+
+    [Fact]
+    public void ACustomReplacementBelongsToTheAssemblyOfItsFunction()
+    {
+        _conversions.BeginLoading();
+        _conversions.Record(ClassName, typeof(int), (_, _, _) => typeof(int));
+
+        Assert.Equal([Own], _conversions.GetAll().Single().Sources.Distinct());
+    }
+
+    [Fact]
+    public void NothingIsCountedWhileNoSaveIsLoaded()
+    {
+        _conversions.Record(ClassName, Replacement());
+        Assert.Equal(0, Total());
+
+        _conversions.BeginLoading();
+        _conversions.Record(ClassName, Replacement());
+        _conversions.EndLoading();
+        _conversions.Record(ClassName, Replacement());
+
+        Assert.Equal(1, Total());
+    }
+
+    [Fact]
+    public void LoadingAnotherSaveStartsOver()
+    {
+        _conversions.BeginLoading();
+        _conversions.Record(ClassName, Replacement());
+        _conversions.EndLoading();
+
+        _conversions.BeginLoading();
+
+        Assert.Equal(0, Total());
+    }
+
+    [Fact]
+    public void ClearForgetsTheConversions()
+    {
+        _conversions.BeginLoading();
+        _conversions.Record(ClassName, Replacement());
+
+        _conversions.Clear();
+
+        Assert.Equal(0, Total());
+    }
+
+    [Fact]
+    public void AReplacementMayBelongToTheModOfItsNewType() =>
+        Assert.Equal([Own, typeof(string).Assembly], Replacement().Sources);
+}

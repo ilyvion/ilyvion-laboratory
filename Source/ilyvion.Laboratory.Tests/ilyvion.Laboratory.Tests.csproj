@@ -55,6 +55,7 @@
         <Publicize Include="Assembly-CSharp:Verse.ModContentPack.packageIdPlayerFacingInt" />
         <Publicize Include="Assembly-CSharp:Verse.DefDatabase`1.Remove" />
         <Publicize Include="Assembly-CSharp:Verse.TickManager.curTimeSpeed" />
+        <Publicize Include="Assembly-CSharp:Verse.Game.maps" />
         <Publicize Include="Assembly-CSharp:Verse.Messages.liveMessages" />
     </ItemGroup>
     <ItemGroup Condition="'$(RimWorldVersion)' != '1.6' And '$(RimWorldVersion)' != '1.7'">

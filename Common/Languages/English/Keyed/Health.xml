@@ -80,14 +80,25 @@
     <!-- params: {0}: count -->
     <ilyvion.Laboratory.Health.InjectedFields.Unknown>Injected fields: {0}. RimWorld sets these up itself. If one doesn't work, the game's log has an error that begins with 'Field injection:'.</ilyvion.Laboratory.Health.InjectedFields.Unknown>
 
+    <!-- Objects in a save whose class a mod has replaced, such as one that an update of the mod has renamed or removed. This is normal for old saves -->
+    <ilyvion.Laboratory.Health.Tab.BackCompat>Save conversions</ilyvion.Laboratory.Health.Tab.BackCompat>
+    <!-- {0}: how many objects of all classes together -->
+    <!-- params: {0}: count -->
+    <ilyvion.Laboratory.Health.BackCompat.Total>Objects converted by this mod when the current save was loaded: {0}. This is normal for saves from older versions.</ilyvion.Laboratory.Health.BackCompat.Total>
+    <!-- {0}: the name of the class in the save, {1}: the name of the class that is used for it now, {2}: how many objects -->
+    <!-- params: {0}: className, {1}: newTypeName, {2}: count -->
+    <ilyvion.Laboratory.Health.BackCompat.Replaced>{0} was loaded as {1}. Objects: {2}.</ilyvion.Laboratory.Health.BackCompat.Replaced>
+    <!-- params: {0}: className, {1}: count -->
+    <ilyvion.Laboratory.Health.BackCompat.Dropped>{0} is no longer needed, so its data wasn't loaded. Objects: {1}.</ilyvion.Laboratory.Health.BackCompat.Dropped>
+
     <!-- What the color and the icon of a single mod mean -->
     <!-- group: ilyvion.Laboratory.Health.Status.{status: Laboratory.HealthStatus} -->
-    <ilyvion.Laboratory.Health.Status.Healthy>OK: No problems found. Only the patches, version checks, coroutines, cached values and, on RimWorld 1.6 and earlier, injected fields that the mod handles with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Status.Healthy>
+    <ilyvion.Laboratory.Health.Status.Healthy>OK: No problems found. Only the patches, version checks, coroutines, cached values, save conversions and, on RimWorld 1.6 and earlier, injected fields that the mod handles with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Status.Healthy>
     <ilyvion.Laboratory.Health.Status.Degraded>Incomplete: The game runs, but some of the mod's changes are missing, some of its values can't be updated, or another mod is missing or has a version that it doesn't work with.</ilyvion.Laboratory.Health.Status.Degraded>
     <ilyvion.Laboratory.Health.Status.Broken>Broken: Something in the mod doesn't work and causes errors when it is used.</ilyvion.Laboratory.Health.Status.Broken>
 
     <!-- What the color and the icon of all mods together mean -->
-    <ilyvion.Laboratory.Health.Summary.Healthy>OK: No problems found. Only the patches, version checks, coroutines, cached values and, on RimWorld 1.6 and earlier, injected fields that mods handle with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Summary.Healthy>
+    <ilyvion.Laboratory.Health.Summary.Healthy>OK: No problems found. Only the patches, version checks, coroutines, cached values, save conversions and, on RimWorld 1.6 and earlier, injected fields that mods handle with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Summary.Healthy>
     <!-- params: {0}: incompleteCount -->
     <ilyvion.Laboratory.Health.Summary.Degraded>Incomplete: The game runs, but some of the mods' changes are missing, some of their values can't be updated, or mods are missing or have versions that don't work together. Incomplete mods: {0}.</ilyvion.Laboratory.Health.Summary.Degraded>
     <!-- params: {0}: brokenCount, {1}: incompleteCount -->
@@ -96,6 +107,6 @@
     <ilyvion.Laboratory.Health.Settings.Open>Show mod health</ilyvion.Laboratory.Health.Settings.Open>
     <ilyvion.Laboratory.Health.Settings.Open.Tip>Show the status of each mod that uses ilyvion's Laboratory, with the problems found in it.</ilyvion.Laboratory.Health.Settings.Open.Tip>
     <ilyvion.Laboratory.Health.Settings.Copy>Copy health report</ilyvion.Laboratory.Health.Settings.Copy>
-    <ilyvion.Laboratory.Health.Settings.Copy.Tip>Copy the problems found, the patches, integrations, version checks, running coroutines, use of cached values and injected fields of each mod, the game's version and the list of active mods, so you can paste them into a bug report.\n\nYour user name is removed from file paths in the report, and Steam IDs are removed. The report is always in English.</ilyvion.Laboratory.Health.Settings.Copy.Tip>
+    <ilyvion.Laboratory.Health.Settings.Copy.Tip>Copy the problems found, the patches, integrations, version checks, running coroutines, use of cached values, injected fields and save conversions of each mod, the game's version and the list of active mods, so you can paste them into a bug report.\n\nYour user name is removed from file paths in the report, and Steam IDs are removed. The report is always in English.</ilyvion.Laboratory.Health.Settings.Copy.Tip>
     <ilyvion.Laboratory.Health.Settings.Copy.Done>Copied the health report.</ilyvion.Laboratory.Health.Settings.Copy.Done>
 </LanguageData>

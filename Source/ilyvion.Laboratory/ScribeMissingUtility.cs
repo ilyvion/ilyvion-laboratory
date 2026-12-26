@@ -350,7 +350,21 @@ public static class ScribeMissingUtility
         ArgumentNullException.ThrowIfNull(node);
 
         var className = node.GetAttribute("Class");
-        return !className.NullOrEmpty()
-            && BackCompatibility.GetBackCompatibleType(typeof(T), className, node) == null;
+        if (className.NullOrEmpty())
+        {
+            return false;
+        }
+
+        // The object isn't loaded here, so a replacement of its class must not be counted.
+        var wasOnlyLookingUp = BackCompatConversions.IsOnlyLookingUp;
+        BackCompatConversions.IsOnlyLookingUp = true;
+        try
+        {
+            return BackCompatibility.GetBackCompatibleType(typeof(T), className, node) == null;
+        }
+        finally
+        {
+            BackCompatConversions.IsOnlyLookingUp = wasOnlyLookingUp;
+        }
     }
 }

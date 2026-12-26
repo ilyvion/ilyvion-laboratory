@@ -58,6 +58,11 @@ internal sealed class HealthWindowTests
             v => RunningInjectedFields.Current = v,
             new RunningInjectedFields([], BindingIsKnown: true)
         );
+        restorer.Set(
+            () => BackCompatConversions.Current,
+            v => BackCompatConversions.Current = v,
+            new BackCompatConversions()
+        );
         var settings = IlyvionsLaboratoryMod._mod.Settings;
         restorer.Set(
             () => settings.AcknowledgedVersionMismatches,

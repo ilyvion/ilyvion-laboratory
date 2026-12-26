@@ -50,4 +50,8 @@
     <!-- {0}: the name of a part of the mod's code, {1}: the error messages, in English -->
     <!-- params: {0}: typeName, {1}: detail -->
     <ilyvion.Laboratory.Diagnostics.InjectedField.ScanSkipped>Could not look for injected fields in {0}, because it could not be loaded. If it has any, everything in the mod that uses them causes errors.\nDetails: {1}</ilyvion.Laboratory.Diagnostics.InjectedField.ScanSkipped>
+
+    <!-- A mod can have code that replaces classes in saves, such as ones that an update of the mod has renamed or removed. {0}: the name of that code, {1}: the name of the class in the save, {2}: the error messages, in English -->
+    <!-- params: {0}: name, {1}: className, {2}: detail -->
+    <ilyvion.Laboratory.Diagnostics.BackCompatFailed>The code {0}, which replaces classes in saves, had an error, so objects in the save may be missing or wrong. This happened first for the class {1}.\nDetails: {2}</ilyvion.Laboratory.Diagnostics.BackCompatFailed>
 </LanguageData>
