@@ -89,7 +89,21 @@ internal static class FakePatchProblems
             ),
             new SkippedPatchEvent("patch Fake.NoMethod", [], sources),
             new SkippedPatchEvent("patch Fake.SeveralMethods", GameMethods(2), sources),
+            // This one always belongs to the mod with the patches, so it is left out of the
+            // unknown mod's.
+            .. sources.Select(assembly => new PatchAllFailedEvent(
+                new PatchSet(assembly, "fake.id"),
+                FakeException()
+            )),
+            new IntegrationFailedEvent("fake.broken", "Fake broken mod", FakeException(), sources),
+            new IntegrationTooOldEvent("fake.old", "Fake old mod", "2.0.0", "1.9.3", sources),
         ];
+
+    private static InvalidOperationException FakeException() =>
+        new(
+            "Patching exception in method Fake.Broken",
+            new MissingMethodException("Fake.Helper not found")
+        );
 
     private static List<DiagnosticEvent> LongTexts(params Assembly[] sources)
     {

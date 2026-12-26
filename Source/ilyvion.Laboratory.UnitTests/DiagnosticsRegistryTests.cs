@@ -248,5 +248,77 @@ public sealed class DiagnosticsRegistryTests : IDisposable
             new SkippedPatchEvent("patch Target", [], [_testAssembly]).Status
         );
         Assert.Equal(HealthStatus.Broken, Unavailable("reverse patch Target").Status);
+        Assert.Equal(HealthStatus.Broken, PatchAllFailed("some.id").Status);
+        Assert.Equal(HealthStatus.Degraded, IntegrationFailed(_testAssembly).Status);
+        Assert.Equal(HealthStatus.Degraded, IntegrationTooOld().Status);
+    }
+
+    private static readonly Exception _nestedException = new InvalidOperationException(
+        "outer",
+        new ArgumentException("inner")
+    );
+
+    private static PatchAllFailedEvent PatchAllFailed(string harmonyId) =>
+        new(new PatchSet(_testAssembly, harmonyId), _nestedException);
+
+    private static IntegrationFailedEvent IntegrationFailed(params Assembly[] sources) =>
+        new("other.mod", "Other mod", _nestedException, sources);
+
+    private static IntegrationTooOldEvent IntegrationTooOld() =>
+        new("other.mod", "Other mod", "1.2.0", "1.1.9-beta", [_testAssembly]);
+
+    [Fact]
+    public void AFailureToApplyPatchesIsReportedWithTheWholeException()
+    {
+        var patches = PatchAllFailed("some.id");
+        var integration = IntegrationFailed(_testAssembly);
+
+        Assert.Equal(
+            $"Could not apply the patches in {_testAssembly.GetName().Name} as some.id:\n"
+                + _nestedException,
+            patches.ReportText
+        );
+        Assert.Equal(_testAssembly, Assert.Single(patches.Sources));
+        Assert.Equal(
+            "Integration with Other mod (other.mod) is disabled, its patches could not be applied:\n"
+                + _nestedException,
+            integration.ReportText
+        );
+    }
+
+    [Fact]
+    public void AnIntegrationWithATooOldModIsReportedWithBothVersions() =>
+        Assert.Equal(
+            "Integration with Other mod (other.mod) is skipped, it needs at least version 1.2.0 "
+                + "of the mod, but 1.1.9-beta is installed",
+            IntegrationTooOld().ReportText
+        );
+
+    [Fact]
+    public void TheMessagesOfAnExceptionIncludeThoseInsideItOnce() =>
+        Assert.Equal(
+            "outer\ninner",
+            PatchAllFailedEvent.MessagesOf(new InvalidOperationException("outer", _nestedException))
+        );
+
+    [Fact]
+    public void FailuresOfDifferentPatchesAreKeptApart()
+    {
+        _registry.Record(PatchAllFailed("some.id"));
+        _registry.Record(PatchAllFailed("other.id"));
+        _registry.Record(IntegrationFailed(_testAssembly));
+        _registry.Record(IntegrationFailed(_testAssembly, _otherAssembly));
+
+        Assert.Equal(4, _registry.GetEvents().Count);
+    }
+
+    [Fact]
+    public void PatchesAppliedTwiceAreKeptOnce()
+    {
+        _registry.Record(new PatchSet(_testAssembly, "some.id"));
+        _registry.Record(new PatchSet(_testAssembly, "some.id"));
+        _registry.Record(new PatchSet(_testAssembly, "other.id"));
+
+        Assert.Equal(["some.id", "other.id"], _registry.GetPatchSets().Select(s => s.HarmonyId));
     }
 }

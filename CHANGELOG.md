@@ -9,9 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A mod health window lists the mods that use ilyvion's Laboratory, with the patches they could not apply, such as after a game update changed the code they patch. Each mod is green when no problems were found, amber when the game runs without some of the mod's changes, and red when something in the mod causes errors when it is used. Each status also has its own icon and text. The window covers patches that use TranspilerUtility.PatchOrOriginal or HarmonyTargetUtility.ExpectSingle; mods don't have to change anything to be included.
+- A mod health window lists the mods that use ilyvion's Laboratory, with the patches they could not apply, such as after a game update changed the code they patch. Each mod is green when no problems were found, amber when the game runs without some of the mod's changes, and red when something in the mod causes errors when it is used. Each status also has its own icon and text. The window covers patches that use TranspilerUtility.PatchOrOriginal, HarmonyTargetUtility.ExpectSingle, IlyvionMod.PatchAll or IlyvionMod.PatchIntegration; mods don't have to change anything to be included.
+- The mod health window lists the game methods that each mod has patched with IlyvionMod.PatchAll, and whether its integrations with other mods from IlyvionMod.PatchIntegration are active, with the methods that each integration has patched. A mod is red when PatchAll failed, and amber when an integration failed or was skipped because the other mod is too old.
 - The mod settings of ilyvion's Laboratory sum up the health of all mods, with a button that opens the mod health window.
-- The 'Copy health report' button in the mod settings of ilyvion's Laboratory copies a report to paste into a bug report, such as a GitHub issue. It has the problems found in each mod, the version of the game, and the active mods with their versions. User names in file paths and Steam IDs are removed from it.
+- The 'Copy health report' button in the mod settings of ilyvion's Laboratory copies a report to paste into a bug report, such as a GitHub issue. It has the problems found in each mod, the patches and integrations that are in place, the version of the game, and the active mods with their versions. User names in file paths and Steam IDs are removed from it.
 - The dev mode debug action 'Fake patch problems...' opens the mod health window with made-up patch problems, to check how it looks.
 
 ## [0.35.0] - 2026-12-26

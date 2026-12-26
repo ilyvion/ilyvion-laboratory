@@ -8,9 +8,9 @@ namespace ilyvion.Laboratory.Tests;
 [TestFixture(TestType.MainMenu)]
 internal sealed class IlyvionModTests
 {
-    private const string CustomHarmonyId = "ilyvion.laboratory.tests.ilyvionmod";
+    internal const string CustomHarmonyId = "ilyvion.laboratory.tests.ilyvionmod";
 
-    private sealed class TestMod(ModContentPack content) : IlyvionMod(content)
+    internal sealed class TestMod(ModContentPack content) : IlyvionMod(content)
     {
         public Harmony CallPatchAll(string? harmonyId = null) => PatchAll(harmonyId);
 
@@ -33,7 +33,7 @@ internal sealed class IlyvionModTests
         }
     }
 
-    private static TestMod CreateMod() =>
+    internal static TestMod CreateMod() =>
         new(
             LoadedModManager.RunningModsListForReading.First(m =>
                 m.PackageId == "ilyvion.laboratory"
@@ -300,6 +300,119 @@ internal sealed class IlyvionModTests
             errors[0]
         );
         Expect.IsTrue(mod.Integrations.Single() == integration, "The integration is recorded");
+    }
+
+    private DiagnosticsRegistry? _originalRegistry;
+
+    // Keeps what the test mods do out of the health window.
+    [SetUp]
+    public void ReplaceRegistry()
+    {
+        _originalRegistry = DiagnosticsRegistry.Current;
+        DiagnosticsRegistry.Current = new DiagnosticsRegistry();
+    }
+
+    [TearDown]
+    public void RestoreRegistry() => DiagnosticsRegistry.Current = _originalRegistry!;
+
+    [Test]
+    public static void PatchAllThatFailsIsRecordedAndStillThrows()
+    {
+        using var restorer = new StateRestorer();
+        restorer.Set(() => _breakPatch, v => _breakPatch = v, true);
+        restorer.OnDispose(() => new Harmony(CustomHarmonyId).UnpatchAll(CustomHarmonyId));
+
+        Exception? thrown = null;
+        try
+        {
+            _ = CreateMod().CallPatchAll(CustomHarmonyId);
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - Harmony may wrap the exception
+        catch (Exception e)
+        {
+            thrown = e;
+        }
+#pragma warning restore CA1031
+
+        Expect.IsNotNull(thrown, "The exception reaches the caller");
+        var recorded = DiagnosticsRegistry.Current.GetEvents().Single();
+        Expect.AreEqual(typeof(PatchAllFailedEvent), recorded.GetType());
+        Expect.IsTrue(
+            recorded.ReportText.Contains(thrown!.ToString(), StringComparison.Ordinal),
+            recorded.ReportText
+        );
+        Expect.IsTrue(
+            recorded.DisplayText.Contains("The patch is broken", StringComparison.Ordinal),
+            recorded.DisplayText
+        );
+        ExpectOnlyOwnPatchSet();
+    }
+
+    private static void ExpectOnlyOwnPatchSet() =>
+        Expect.AreEqual(
+            new PatchSet(typeof(IlyvionModTests).Assembly, CustomHarmonyId),
+            DiagnosticsRegistry.Current.GetPatchSets().Single()
+        );
+
+    [Test]
+    public static void PatchAllThatSucceedsIsRecordedWithoutAProblem()
+    {
+        using var restorer = new StateRestorer();
+        restorer.OnDispose(() => new Harmony(CustomHarmonyId).UnpatchAll(CustomHarmonyId));
+
+        _ = CreateMod().CallPatchAll(CustomHarmonyId);
+
+        ExpectOnlyOwnPatchSet();
+        Expect.AreEqual(0, DiagnosticsRegistry.Current.GetEvents().Count, "Problems");
+    }
+
+    [Test]
+    public static void AnIntegrationWithAnInactiveModIsRecordedWithoutAProblem()
+    {
+        var integration = CreateMod().CallPatchIntegration("ilyvion.no.such.mod", CustomHarmonyId);
+
+        var recorded = DiagnosticsRegistry.Current.GetIntegrations().Single();
+        Expect.IsTrue(recorded.Integration == integration, "The integration is recorded");
+        Expect.AreEqual(typeof(IlyvionModTests).Assembly, recorded.Source);
+        Expect.AreEqual(0, DiagnosticsRegistry.Current.GetEvents().Count, "Problems");
+    }
+
+    [Test]
+    [WarningsAllowed("Integration with ilyvion's Laboratory: skipped")]
+    public static void AnIntegrationWithATooOldModIsAProblem()
+    {
+        _ = IntegrateWithVersion("1.1.9-beta.1");
+
+        var recorded = DiagnosticsRegistry.Current.GetEvents().Single();
+        Expect.AreEqual(HealthStatus.Degraded, recorded.Status);
+        Expect.AreEqual(
+            (string)
+                "ilyvion.Laboratory.Diagnostics.Integration.TooOld".Translate(
+                    "ilyvion's Laboratory",
+                    "1.2.0",
+                    "1.1.9-beta.1"
+                ),
+            recorded.DisplayText
+        );
+    }
+
+    [Test]
+    [ErrorsAllowed("Integration with ilyvion's Laboratory: disabled")]
+    public static void AnIntegrationThatFailsIsAProblem()
+    {
+        using var restorer = new StateRestorer();
+        restorer.Set(() => _breakPatch, v => _breakPatch = v, true);
+        restorer.OnDispose(() => new Harmony(CustomHarmonyId).UnpatchAll(CustomHarmonyId));
+
+        _ = CreateMod().CallPatchIntegration(ActiveModId, CustomHarmonyId);
+
+        var recorded = DiagnosticsRegistry.Current.GetEvents().Single();
+        Expect.AreEqual(typeof(IntegrationFailedEvent), recorded.GetType());
+        Expect.AreEqual(HealthStatus.Degraded, recorded.Status);
+        Expect.IsTrue(
+            recorded.DisplayText.Contains("The patch is broken", StringComparison.Ordinal),
+            recorded.DisplayText
+        );
     }
 
     [Test]

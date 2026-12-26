@@ -48,26 +48,120 @@ internal abstract class HealthTab : Tab
 }
 
 /// <summary>
-/// The patches that mods could not apply.
+/// The patches that mods could not apply, their integrations with other mods, and the patches that
+/// are in place.
 /// </summary>
 internal sealed class PatchesHealthTab : HealthTab
 {
     private const float Indent = 12f;
 
+    // Mods apply their patches while the game starts, so finding them once is enough.
+    private RunningModPatches Patches => field ??= new RunningModPatches();
+
     public override string Title => LanguageData.Health.Tab.Patches;
 
-    public override bool Show => Mods.Any(health => ProblemsOf(health).Any());
+    public override bool Show => Mods.Any(HasContents);
 
-    internal override HealthReportSection? ReportSection => null;
+    internal override HealthReportSection? ReportSection =>
+        new("Patches in place", [.. Mods.Where(HasPatchesOrIntegrations).Select(ReportItem)]);
 
     private static IEnumerable<PatchProblemEvent> ProblemsOf(ModHealth<ModContentPack> health) =>
         health.Events.OfType<PatchProblemEvent>();
+
+    private bool HasContents(ModHealth<ModContentPack> health) =>
+        ProblemsOf(health).Any() || HasPatchesOrIntegrations(health);
+
+    private bool HasPatchesOrIntegrations(ModHealth<ModContentPack> health) =>
+        Patches.KnowsPatchesOf(health.Mod) || Patches.IntegrationsOf(health.Mod).Any();
+
+    private string ReportItem(ModHealth<ModContentPack> health)
+    {
+        List<string> lines = [health.Mod?.Name ?? "Unknown mod"];
+        foreach (var result in Patches.IntegrationsOf(health.Mod))
+        {
+            var integration = result.Integration;
+            if (integration.Status != ModIntegrationStatus.Active)
+            {
+                lines.Add(
+                    $"Integration with {integration.PackageId}: skipped, the mod isn't active"
+                );
+                continue;
+            }
+            var patched = Patches.PatchedMethodsOf(result);
+            lines.Add($"Integration with {integration.ModName} ({integration.PackageId}): active");
+            lines.Add($"  Patched methods: {patched.Count}");
+            lines.AddRange(patched.Select(method => $"  {method}"));
+        }
+        if (Patches.KnowsPatchesOf(health.Mod))
+        {
+            var methods = Patches.PatchedMethodsOf(health.Mod);
+            lines.Add($"Methods patched by the mod itself: {methods.Count}");
+            lines.AddRange(methods);
+        }
+        return string.Join("\n", lines);
+    }
+
+    private void DrawIntegrationsAndPatches(ref Rect rect, ModContentPack? mod)
+    {
+        foreach (var result in Patches.IntegrationsOf(mod))
+        {
+            var integration = result.Integration;
+            if (integration.Status == ModIntegrationStatus.Active)
+            {
+                HealthDisplay.DrawStatusText(
+                    ref rect,
+                    HealthStatus.Healthy,
+                    LanguageData.Health.Patches.IntegrationActive(integration.ModName)
+                );
+                rect.xMin += Indent;
+                var patched = Patches.PatchedMethodsOf(result);
+                DrawPatchedMethods(
+                    ref rect,
+                    LanguageData.Health.Patches.AppliedByIntegration(patched.Count),
+                    patched
+                );
+                rect.xMin -= Indent;
+            }
+            else
+            {
+                HealthDisplay.DrawText(
+                    ref rect,
+                    LanguageData.Health.Patches.IntegrationNotNeeded(integration.PackageId)
+                );
+            }
+        }
+
+        if (Patches.KnowsPatchesOf(mod))
+        {
+            var patched = Patches.PatchedMethodsOf(mod);
+            DrawPatchedMethods(
+                ref rect,
+                LanguageData.Health.Patches.AppliedByMod(patched.Count),
+                patched
+            );
+        }
+    }
+
+    private void DrawPatchedMethods(ref Rect rect, string title, List<string> methods)
+    {
+        HealthDisplay.DrawText(ref rect, title);
+        // With all mods selected, the lists would bury the problems of the mods further down.
+        if (!ShowsAllMods)
+        {
+            rect.xMin += Indent;
+            foreach (var method in methods)
+            {
+                HealthDisplay.DrawText(ref rect, method);
+            }
+            rect.xMin -= Indent;
+        }
+    }
 
     public override void DoTabContents(Rect inRect)
     {
         using var scrollView = GUIScope.ScrollView(inRect.ContractedBy(10f), ScrollStatus);
         var remaining = scrollView.ViewRect;
-        foreach (var health in Mods.Where(health => ProblemsOf(health).Any()))
+        foreach (var health in Mods.Where(HasContents))
         {
             if (ShowsAllMods)
             {
@@ -81,6 +175,7 @@ internal sealed class PatchesHealthTab : HealthTab
             {
                 HealthDisplay.DrawStatusText(ref remaining, problem.Status, problem.DisplayText);
             }
+            DrawIntegrationsAndPatches(ref remaining, health.Mod);
             if (ShowsAllMods)
             {
                 remaining.xMin -= Indent;

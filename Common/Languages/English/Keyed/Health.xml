@@ -5,14 +5,27 @@
     <ilyvion.Laboratory.Health.AllMods>All mods</ilyvion.Laboratory.Health.AllMods>
     <ilyvion.Laboratory.Health.Tab.Patches>Patches</ilyvion.Laboratory.Health.Tab.Patches>
 
+    <!-- {0}: how many methods the mod has changed, without the ones changed by its integrations with other mods -->
+    <!-- params: {0}: count -->
+    <ilyvion.Laboratory.Health.Patches.AppliedByMod>Methods patched by the mod itself: {0}</ilyvion.Laboratory.Health.Patches.AppliedByMod>
+    <!-- Shown below an integration. {0}: how many methods the integration has changed -->
+    <!-- params: {0}: count -->
+    <ilyvion.Laboratory.Health.Patches.AppliedByIntegration>Patched methods: {0}</ilyvion.Laboratory.Health.Patches.AppliedByIntegration>
+    <!-- {0}: the name of the other mod -->
+    <!-- params: {0}: modName -->
+    <ilyvion.Laboratory.Health.Patches.IntegrationActive>The integration with {0} is active.</ilyvion.Laboratory.Health.Patches.IntegrationActive>
+    <!-- {0}: the package ID of the other mod, such as 'author.modname' -->
+    <!-- params: {0}: packageId -->
+    <ilyvion.Laboratory.Health.Patches.IntegrationNotNeeded>The integration with {0} isn't used, because that mod isn't active.</ilyvion.Laboratory.Health.Patches.IntegrationNotNeeded>
+
     <!-- What the color and the icon of a single mod mean -->
     <!-- group: ilyvion.Laboratory.Health.Status.{status: Laboratory.HealthStatus} -->
-    <ilyvion.Laboratory.Health.Status.Healthy>OK: No problems found. Only the patches that the mod checks with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Status.Healthy>
+    <ilyvion.Laboratory.Health.Status.Healthy>OK: No problems found. Only the patches that the mod applies or checks with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Status.Healthy>
     <ilyvion.Laboratory.Health.Status.Degraded>Incomplete: The game runs, but without some of the mod's changes.</ilyvion.Laboratory.Health.Status.Degraded>
     <ilyvion.Laboratory.Health.Status.Broken>Broken: Something in the mod doesn't work and causes errors when it is used.</ilyvion.Laboratory.Health.Status.Broken>
 
     <!-- What the color and the icon of all mods together mean -->
-    <ilyvion.Laboratory.Health.Summary.Healthy>OK: No problems found. Only mods that check their patches with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Summary.Healthy>
+    <ilyvion.Laboratory.Health.Summary.Healthy>OK: No problems found. Only mods that apply or check their patches with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Summary.Healthy>
     <!-- params: {0}: incompleteCount -->
     <ilyvion.Laboratory.Health.Summary.Degraded>Incomplete: The game runs, but without some of the mods' changes. Incomplete mods: {0}.</ilyvion.Laboratory.Health.Summary.Degraded>
     <!-- params: {0}: brokenCount, {1}: incompleteCount -->
@@ -21,6 +34,6 @@
     <ilyvion.Laboratory.Health.Settings.Open>Show mod health</ilyvion.Laboratory.Health.Settings.Open>
     <ilyvion.Laboratory.Health.Settings.Open.Tip>Show the status of each mod that uses ilyvion's Laboratory, with the problems found in it.</ilyvion.Laboratory.Health.Settings.Open.Tip>
     <ilyvion.Laboratory.Health.Settings.Copy>Copy health report</ilyvion.Laboratory.Health.Settings.Copy>
-    <ilyvion.Laboratory.Health.Settings.Copy.Tip>Copy the problems found, the game's version and the list of active mods, so you can paste them into a bug report.\n\nYour user name is removed from file paths in the report, and Steam IDs are removed. The report is always in English.</ilyvion.Laboratory.Health.Settings.Copy.Tip>
+    <ilyvion.Laboratory.Health.Settings.Copy.Tip>Copy the problems found, the patches and integrations of each mod, the game's version and the list of active mods, so you can paste them into a bug report.\n\nYour user name is removed from file paths in the report, and Steam IDs are removed. The report is always in English.</ilyvion.Laboratory.Health.Settings.Copy.Tip>
     <ilyvion.Laboratory.Health.Settings.Copy.Done>Copied the health report.</ilyvion.Laboratory.Health.Settings.Copy.Done>
 </LanguageData>

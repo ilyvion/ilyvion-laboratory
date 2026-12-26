@@ -126,3 +126,94 @@ internal sealed class SkippedPatchEvent(
             ? LanguageData.Diagnostics.SkippedPatch.NoMethod(Subject)
             : LanguageData.Diagnostics.SkippedPatch.SeveralMethods(Subject, _count, _names);
 }
+
+/// <summary>
+/// A call to <see cref="IlyvionMod.PatchAll"/> that threw an exception, so some or all of the mod's
+/// patches are missing.
+/// </summary>
+/// <param name="patches">The patches that were being applied.</param>
+/// <param name="exception">What was thrown.</param>
+internal sealed class PatchAllFailedEvent(PatchSet patches, Exception exception)
+    : PatchProblemEvent(
+        $"apply the patches in {patches.Assembly.GetName().Name} as {patches.HarmonyId}",
+        [patches.Assembly]
+    )
+{
+    internal override HealthStatus Status => HealthStatus.Broken;
+
+    internal override string ReportText => $"Could not {Subject}:\n{exception}";
+
+    internal override string DisplayText =>
+        LanguageData.Diagnostics.PatchAllFailed(
+            patches.Assembly.GetName().Name,
+            MessagesOf(exception)
+        );
+
+    /// <summary>
+    /// The messages of <paramref name="exception"/> and the ones inside it. Harmony wraps the
+    /// exceptions of patches in its own, which only name the patched method.
+    /// </summary>
+    internal static string MessagesOf(Exception exception)
+    {
+        List<string> messages = [];
+        for (var e = exception; e != null; e = e.InnerException)
+        {
+            messages.Add(e.Message);
+        }
+        return string.Join("\n", messages.Distinct());
+    }
+}
+
+/// <summary>
+/// An integration with another mod that was turned off because its patches could not be applied.
+/// </summary>
+/// <param name="packageId">The other mod's package id.</param>
+/// <param name="modName">The other mod's name.</param>
+/// <param name="exception">What was thrown.</param>
+/// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+internal sealed class IntegrationFailedEvent(
+    string packageId,
+    string modName,
+    Exception exception,
+    IEnumerable<Assembly> sources
+) : PatchProblemEvent($"integrate with {packageId}", sources)
+{
+    internal override HealthStatus Status => HealthStatus.Degraded;
+
+    internal override string ReportText =>
+        $"Integration with {modName} ({packageId}) is disabled, its patches could not be applied:\n"
+        + exception;
+
+    internal override string DisplayText =>
+        LanguageData.Diagnostics.Integration.Failed(
+            modName,
+            PatchAllFailedEvent.MessagesOf(exception)
+        );
+}
+
+/// <summary>
+/// An integration with another mod that was skipped because the installed version of that mod is too
+/// old.
+/// </summary>
+/// <param name="packageId">The other mod's package id.</param>
+/// <param name="modName">The other mod's name.</param>
+/// <param name="minVersion">The oldest version the integration works with.</param>
+/// <param name="installedVersion">The version that is installed.</param>
+/// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+internal sealed class IntegrationTooOldEvent(
+    string packageId,
+    string modName,
+    string minVersion,
+    string installedVersion,
+    IEnumerable<Assembly> sources
+) : PatchProblemEvent($"integrate with {packageId}", sources)
+{
+    internal override HealthStatus Status => HealthStatus.Degraded;
+
+    internal override string ReportText =>
+        $"Integration with {modName} ({packageId}) is skipped, it needs at least version "
+        + $"{minVersion} of the mod, but {installedVersion} is installed";
+
+    internal override string DisplayText =>
+        LanguageData.Diagnostics.Integration.TooOld(modName, minVersion, installedVersion);
+}

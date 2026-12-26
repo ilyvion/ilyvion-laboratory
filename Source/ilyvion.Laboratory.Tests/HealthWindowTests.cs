@@ -284,6 +284,166 @@ internal sealed class HealthWindowTests
         Expect.IsTrue(_labels.Contains(Translated(HealthKeys + "Summary.Broken", 1, 0)));
     }
 
+    private const string PatchedMethod =
+        "ilyvion.Laboratory.Tests.IlyvionModTests.PatchTarget(): postfix";
+
+    private static string CountOfMod(int count) =>
+        Translated(HealthKeys + "Patches.AppliedByMod", count);
+
+    private static string CountOfIntegration(int count) =>
+        Translated(HealthKeys + "Patches.AppliedByIntegration", count);
+
+    private const string IntegrationId = IlyvionModTests.CustomHarmonyId + ".integration";
+
+    /// <summary>
+    /// Applies the patches of this assembly, which belong to the Laboratory, and integrates with an
+    /// active mod and an inactive one.
+    /// </summary>
+    private static void ApplyPatches(StateRestorer restorer)
+    {
+        restorer.OnDispose(() =>
+        {
+            new Harmony(IntegrationId).UnpatchAll(IntegrationId);
+            new Harmony(IlyvionModTests.CustomHarmonyId).UnpatchAll(
+                IlyvionModTests.CustomHarmonyId
+            );
+        });
+        var mod = IlyvionModTests.CreateMod();
+        _ = mod.CallPatchAll(IlyvionModTests.CustomHarmonyId);
+        _ = mod.CallPatchIntegration("ilyvion.laboratory", IntegrationId);
+        _ = mod.CallPatchIntegration("ilyvion.no.such.mod", IntegrationId);
+    }
+
+    private static List<string> PatchedMethods() =>
+        new RunningModPatches().PatchedMethodsOf(Laboratory);
+
+    private static List<string> MethodsPatchedByTheIntegration()
+    {
+        var patches = new RunningModPatches();
+        return patches.PatchedMethodsOf(
+            patches
+                .IntegrationsOf(Laboratory)
+                .Single(result => result.Integration.Status == ModIntegrationStatus.Active)
+        );
+    }
+
+    [Test]
+    public static IEnumerator AModsPatchesAndIntegrationsAreListedWhenItIsSelected()
+    {
+        using var restorer = PinState();
+        ApplyPatches(restorer);
+        var methods = PatchedMethods();
+        var window = new HealthWindow();
+        window.Select(all: false, Laboratory);
+
+        yield return Draw(window);
+
+        Expect.IsTrue(methods.Contains(PatchedMethod), string.Join("\n", methods));
+        Expect.IsTrue(_icons.All(status => status == HealthStatus.Healthy), "Everything is green");
+        ExpectDetails([
+            Translated(HealthKeys + "Patches.IntegrationActive", Laboratory.Name),
+            CountOfIntegration(methods.Count),
+            .. methods,
+            Translated(HealthKeys + "Patches.IntegrationNotNeeded", "ilyvion.no.such.mod"),
+            CountOfMod(methods.Count),
+            .. methods,
+            // The tab's title is drawn after its contents.
+            Translated(HealthKeys + "Tab.Patches"),
+        ]);
+    }
+
+    [Test]
+    public static IEnumerator PatchedMethodsAreOnlyCountedWhenAllModsAreSelected()
+    {
+        using var restorer = PinState();
+        ApplyPatches(restorer);
+
+        yield return Draw(new HealthWindow());
+
+        ExpectDetails(
+            Translated(HealthKeys + "Patches.IntegrationActive", Laboratory.Name),
+            CountOfIntegration(MethodsPatchedByTheIntegration().Count),
+            Translated(HealthKeys + "Patches.IntegrationNotNeeded", "ilyvion.no.such.mod"),
+            CountOfMod(PatchedMethods().Count),
+            Translated(HealthKeys + "Tab.Patches")
+        );
+        Expect.IsFalse(_labels.Contains(PatchedMethod), "Lists the methods");
+    }
+
+    [Test]
+    public static void PatchesThatWereRemovedAreNotInPlace()
+    {
+        using var restorer = PinState();
+        ApplyPatches(restorer);
+
+        new Harmony(IlyvionModTests.CustomHarmonyId).UnpatchAll(IlyvionModTests.CustomHarmonyId);
+
+        var patches = new RunningModPatches();
+        Expect.IsTrue(patches.KnowsPatchesOf(Laboratory), "The patches are known");
+        Expect.AreEqual(0, patches.PatchedMethodsOf(Laboratory).Count);
+        // The integration has patched the same methods with another Harmony id.
+        Expect.IsTrue(MethodsPatchedByTheIntegration().Contains(PatchedMethod), "Integration");
+    }
+
+    [Test]
+    public static void AnIntegrationsPatchesThatWereRemovedAreNotInPlace()
+    {
+        using var restorer = PinState();
+        ApplyPatches(restorer);
+
+        new Harmony(IntegrationId).UnpatchAll(IntegrationId);
+
+        Expect.AreEqual(0, MethodsPatchedByTheIntegration().Count);
+        Expect.IsTrue(PatchedMethods().Contains(PatchedMethod), "The mod's own patches remain");
+    }
+
+    [Test]
+    public static void AMethodPatchedInSeveralWaysIsListedOnce()
+    {
+        using var restorer = PinState();
+        ApplyPatches(restorer);
+        _ = new Harmony(IlyvionModTests.CustomHarmonyId).Patch(
+            AccessTools.Method(typeof(IlyvionModTests), nameof(IlyvionModTests.PatchTarget)),
+            prefix: new HarmonyMethod(typeof(HealthWindowTests), nameof(EmptyPrefix))
+        );
+
+        Expect.AreEqual(
+            "ilyvion.Laboratory.Tests.IlyvionModTests.PatchTarget(): prefix, postfix",
+            string.Join(
+                "\n",
+                PatchedMethods().Where(m => m.Contains(".PatchTarget(", StringComparison.Ordinal))
+            )
+        );
+    }
+
+    private static void EmptyPrefix() { }
+
+    [Test]
+    public static void TheReportListsThePatchesAndIntegrations()
+    {
+        using var restorer = PinState();
+        ApplyPatches(restorer);
+        var methods = PatchedMethods();
+
+        var report = RunningHealthReport.Create(RunningModHealth.GetAll());
+
+        var expected = string.Join(
+            "\n  ",
+            [
+                "### Patches in place\n\n- ```text",
+                Laboratory.Name,
+                $"Integration with {Laboratory.Name} (ilyvion.laboratory): active",
+                $"  Patched methods: {methods.Count}",
+                .. methods.Select(method => $"  {method}"),
+                "Integration with ilyvion.no.such.mod: skipped, the mod isn't active",
+                $"Methods patched by the mod itself: {methods.Count}",
+                .. methods,
+                "```\n",
+            ]
+        );
+        Expect.IsTrue(report.Contains(expected, StringComparison.Ordinal), report);
+    }
+
     // The color can't be the only sign, for players who can't tell the colors apart.
     [Test]
     public static void EveryStatusHasItsOwnIconAndText()

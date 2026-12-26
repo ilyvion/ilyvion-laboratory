@@ -14,4 +14,13 @@
     <!-- {0}: what the mod tried to do, in English, such as 'patch Mineable.TrySpawnYield', {1}: how many methods were found, {2}: the names of the methods -->
     <!-- params: {0}: target, {1}: count, {2}: methods -->
     <ilyvion.Laboratory.Diagnostics.SkippedPatch.SeveralMethods>Could not {0}, because {1} methods were found where the mod expects one. The patch was skipped.\nFound: {2}</ilyvion.Laboratory.Diagnostics.SkippedPatch.SeveralMethods>
+    <!-- {0}: the name of the mod's code file with the patches, {1}: the error messages, in English -->
+    <!-- params: {0}: assembly, {1}: detail -->
+    <ilyvion.Laboratory.Diagnostics.PatchAllFailed>Could not apply all of the patches in {0}, because one of them failed. Parts of the mod are missing or don't work.\nDetails: {1}</ilyvion.Laboratory.Diagnostics.PatchAllFailed>
+    <!-- {0}: the name of the other mod, {1}: the error messages, in English -->
+    <!-- params: {0}: modName, {1}: detail -->
+    <ilyvion.Laboratory.Diagnostics.Integration.Failed>The integration with {0} is turned off, because one of its patches could not be applied. The rest of the mod isn't affected.\nDetails: {1}</ilyvion.Laboratory.Diagnostics.Integration.Failed>
+    <!-- {0}: the name of the other mod -->
+    <!-- params: {0}: modName, {1}: minVersion, {2}: installedVersion -->
+    <ilyvion.Laboratory.Diagnostics.Integration.TooOld>The integration with {0} is turned off, because it needs at least version {1} of that mod, but {2} is installed. Updating {0} may help.</ilyvion.Laboratory.Diagnostics.Integration.TooOld>
 </LanguageData>

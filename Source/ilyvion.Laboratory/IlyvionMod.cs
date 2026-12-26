@@ -27,7 +27,17 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     protected Harmony PatchAll(string? harmonyId = null)
     {
         var harmony = new Harmony(harmonyId ?? Content.PackageId);
-        harmony.PatchAll(GetType().Assembly);
+        var patches = new PatchSet(GetType().Assembly, harmony.Id);
+        DiagnosticsRegistry.Current.Record(patches);
+        try
+        {
+            harmony.PatchAll(patches.Assembly);
+        }
+        catch (Exception e)
+        {
+            DiagnosticsRegistry.Current.Record(new PatchAllFailedEvent(patches, e));
+            throw;
+        }
         return harmony;
     }
 
@@ -71,22 +81,17 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     {
         ArgumentNullException.ThrowIfNull(packageId);
 
-        var integration = ApplyIntegration(
-            packageId,
-            minVersion,
-            assembly ?? GetType().Assembly,
-            harmonyId
-        );
+        assembly ??= GetType().Assembly;
+        var patches = new PatchSet(assembly, harmonyId ?? assembly.GetName().Name ?? "");
+        var integration = ApplyIntegration(packageId, minVersion, patches);
         _integrations.Add(integration);
+        DiagnosticsRegistry.Current.Record(
+            new IntegrationResult(GetType().Assembly, integration, patches)
+        );
         return integration;
     }
 
-    private ModIntegration ApplyIntegration(
-        string packageId,
-        Version? minVersion,
-        Assembly assembly,
-        string? harmonyId
-    )
+    private ModIntegration ApplyIntegration(string packageId, Version? minVersion, PatchSet patches)
     {
         if (Utils.FindActiveMod(packageId) is not { } mod)
         {
@@ -109,14 +114,23 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
                     $"Integration with {mod.Name}: skipped, it needs at least version {minVersion} "
                         + $"of the mod, but {versionText} is installed"
                 );
+                DiagnosticsRegistry.Current.Record(
+                    new IntegrationTooOldEvent(
+                        packageId,
+                        mod.Name,
+                        minVersion.ToString(),
+                        versionText,
+                        [GetType().Assembly, patches.Assembly]
+                    )
+                );
                 return new(packageId, mod.Name, ModIntegrationStatus.ModTooOld);
             }
         }
 
-        var harmony = new Harmony(harmonyId ?? assembly.GetName().Name);
+        var harmony = new Harmony(patches.HarmonyId);
         try
         {
-            harmony.PatchAll(assembly);
+            harmony.PatchAll(patches.Assembly);
         }
 #pragma warning disable CA1031 // Do not catch general exception types - a broken integration must not break the rest of the mod
         catch (Exception e)
@@ -124,6 +138,14 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
             LogException(
                 $"Integration with {mod.Name}: disabled, its patches could not be applied",
                 e
+            );
+            DiagnosticsRegistry.Current.Record(
+                new IntegrationFailedEvent(
+                    packageId,
+                    mod.Name,
+                    e,
+                    [GetType().Assembly, patches.Assembly]
+                )
             );
             RemovePatches(harmony, mod.Name);
             return new(packageId, mod.Name, ModIntegrationStatus.Failed, e);

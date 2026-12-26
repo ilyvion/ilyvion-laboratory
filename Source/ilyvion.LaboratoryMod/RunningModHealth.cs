@@ -41,7 +41,7 @@ internal static class RunningModHealth
         return assembly.GetReferencedAssemblies().Any(reference => reference.Name == library);
     }
 
-    private static ModContentPack? ModOf(Assembly assembly) =>
+    internal static ModContentPack? ModOf(Assembly assembly) =>
         LoadedModManager.RunningMods.FirstOrDefault(mod =>
             mod.assemblies.loadedAssemblies.Contains(assembly)
         );
