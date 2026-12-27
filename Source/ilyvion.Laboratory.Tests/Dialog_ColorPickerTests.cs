@@ -127,6 +127,67 @@ internal sealed class Dialog_ColorPickerTests
         }
     }
 
+    private static readonly List<Rect> _handles = [];
+
+    private static void OnDrawBoxSolidWithOutline(Rect rect) => _handles.Add(rect);
+
+    // The window clips what is drawn outside its contents.
+    private static void ExpectHandlesInside(Dialog_ColorPicker picker, string message)
+    {
+        var contents = new Rect(Vector2.zero, picker.InitialSize - new Vector2(36f, 36f));
+        _handles.Clear();
+        using var hook = new ScopedMethodHook(
+            AccessTools.Method(typeof(Widgets), nameof(Widgets.DrawBoxSolidWithOutline)),
+            prefix: new HarmonyMethod(
+                typeof(Dialog_ColorPickerTests),
+                nameof(OnDrawBoxSolidWithOutline)
+            )
+        );
+
+        picker.DoWindowContents(contents);
+
+        Expect.AreEqual(3, _handles.Count, message);
+        foreach (var handle in _handles)
+        {
+            Expect.IsTrue(
+                handle.xMin >= contents.xMin
+                    && handle.xMax <= contents.xMax
+                    && handle.yMin >= contents.yMin
+                    && handle.yMax <= contents.yMax,
+                $"{message}: {handle} is inside {contents}"
+            );
+        }
+    }
+
+    [Test]
+    public static IEnumerator TheHandlesAreNotCutOffAtTheEdges() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var picker = Picker(Color.red);
+            try
+            {
+                picker.SetHsv(0.5f, 0.5f, 0.5f);
+                picker.SetOpacity(0.5f);
+                ExpectHandlesInside(picker, "Middle");
+                Expect.IsTrue(
+                    _handles.All(handle => Mathf.Approximately(handle.center.y, PickerSize / 2f)),
+                    "In the middle"
+                );
+
+                picker.SetHsv(0f, 0f, 0f);
+                picker.SetOpacity(0f);
+                ExpectHandlesInside(picker, "Lowest");
+
+                picker.SetHsv(1f, 1f, 1f);
+                picker.SetOpacity(1f);
+                ExpectHandlesInside(picker, "Highest");
+            }
+            finally
+            {
+                picker.PostClose();
+            }
+        });
+
     private static string DrawField(ColorPickerField<float> field, string? typed)
     {
         _typed = typed;

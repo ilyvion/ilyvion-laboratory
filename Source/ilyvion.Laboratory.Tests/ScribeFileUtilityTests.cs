@@ -339,7 +339,7 @@ internal sealed class ScribeFileUtilityTests
         Expect.IsFalse(ScribeFileUtility.HasRootNode(text, "value"));
     }
 
-    [TestCase(null)]
+    [TestCase((string?)null)]
     [TestCase("")]
     [TestCase("TestRoot")]
     [TestCase("<")]

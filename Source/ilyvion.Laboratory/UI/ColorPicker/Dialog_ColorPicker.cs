@@ -219,8 +219,16 @@ internal sealed class Dialog_ColorPicker : Window
         DrawStripHandle(opacityRect, Chosen.a);
         DrawHandle(
             new Rect(
-                squareRect.x + (_saturation * squareRect.width) - (HandleSize / 2f),
-                squareRect.yMax - (_brightness * squareRect.height) - (HandleSize / 2f),
+                HandleStart(
+                    squareRect.x + (_saturation * squareRect.width),
+                    squareRect.xMin,
+                    squareRect.xMax
+                ),
+                HandleStart(
+                    squareRect.yMax - (_brightness * squareRect.height),
+                    squareRect.yMin,
+                    squareRect.yMax
+                ),
                 HandleSize,
                 HandleSize
             )
@@ -244,11 +252,18 @@ internal sealed class Dialog_ColorPicker : Window
         DrawHandle(
             new Rect(
                 rect.x - 3f,
-                rect.yMax - (value * rect.height) - (HandleSize / 2f),
+                HandleStart(rect.yMax - (value * rect.height), rect.yMin, rect.yMax),
                 rect.width + 6f,
                 HandleSize
             )
         );
+
+    /// <summary>
+    /// Where a handle centred on <paramref name="position"/> starts, moved so that all of it is
+    /// between <paramref name="min"/> and <paramref name="max"/>, since the window clips the rest.
+    /// </summary>
+    private static float HandleStart(float position, float min, float max) =>
+        Mathf.Clamp(position - (HandleSize / 2f), min, max - HandleSize);
 
     private void DrawHandle(Rect rect) =>
         Widgets.DrawBoxSolidWithOutline(rect, Chosen with { a = 1f }, Color.gray);

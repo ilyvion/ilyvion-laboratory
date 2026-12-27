@@ -35,10 +35,14 @@ public sealed class ModChangeTests
     public void AModWithTheSameVersionIsUnchangedEvenIfItsFilesWereWrittenAgain() =>
         Assert.Equal("", Find([Mod("a", "1.0", 1)], [Mod("a", "1.0", 2)]));
 
-    // RimWorld 1.3 doesn't know the versions of mods, so a save from it has none.
+    // RimWorld 1.3 doesn't know the versions of mods, so a save from it has none. Later versions
+    // give an empty one for a mod without a version.
     [Theory]
     [InlineData(null, "1.0")]
     [InlineData("1.0", null)]
+    [InlineData("", "")]
+    [InlineData(" ", "1.0")]
+    [InlineData("1.0", "")]
     public void WithoutAVersionOnBothSidesTheFilesAreCompared(string? saved, string? current)
     {
         Assert.Equal("", Find([Mod("a", saved, 1)], [Mod("a", current, 1)]));
@@ -47,6 +51,16 @@ public sealed class ModChangeTests
             Find([Mod("a", saved, 1)], [Mod("a", current, 2)])
         );
     }
+
+    [Fact]
+    public void AnEmptyVersionIsReportedAsUnknown() =>
+        Assert.Equal(
+            """
+            Mod new [author.new]: added, unknown version
+            Mod gone [author.gone]: removed, unknown version
+            """,
+            Find([Mod("gone", "")], [Mod("new", "")])
+        );
 
     [Theory]
     [InlineData(null, 1L)]

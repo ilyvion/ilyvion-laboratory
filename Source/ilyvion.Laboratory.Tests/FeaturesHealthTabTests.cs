@@ -54,10 +54,8 @@ internal sealed class FeaturesHealthTabTests
     private static void EmptyPrefix() { }
 
     // The patch is the Laboratory's, so the failure belongs to no known mod here.
-    [Test]
-    public static void ModsWithPatchesInTheStackTraceAreNamed()
+    private static DiagnosticEvent FailInAPatchedMethod()
     {
-        using var restorer = PinState();
         using var hook = new ScopedMethodHook(
             AccessTools.Method(typeof(FeaturesHealthTabTests), nameof(Throws)),
             prefix: new HarmonyMethod(typeof(FeaturesHealthTabTests), nameof(EmptyPrefix))
@@ -73,7 +71,33 @@ internal sealed class FeaturesHealthTabTests
             );
         }
 
+        // Read while the method is patched, since the patches are only looked up then.
         var problem = DiagnosticsRegistry.Current.GetEvents().Single();
+        _ = problem.DisplayText;
+        return problem;
+    }
+
+    [Test]
+    public static void NamesOfModsWithPatchesInTheStackTraceAreShownUnchanged()
+    {
+        using var restorer = PinState();
+        restorer.Set(
+            () => InvolvedPatches.NameOfMod,
+            v => InvolvedPatches.NameOfMod = v,
+            _ => "lower-case mod"
+        );
+
+        var text = FailInAPatchedMethod().DisplayText;
+
+        Expect.IsTrue(text.Contains("lower-case mod", StringComparison.Ordinal), text);
+    }
+
+    [Test]
+    public static void ModsWithPatchesInTheStackTraceAreNamed()
+    {
+        using var restorer = PinState();
+
+        var problem = FailInAPatchedMethod();
 
         Expect.AreEqual(
             Translated(EventKeys + "Feature.Failed", "Radar", 1, "expected")

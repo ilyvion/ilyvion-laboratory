@@ -9,7 +9,8 @@ namespace ilyvion.Laboratory;
 /// <param name="Name">The mod's name.</param>
 /// <param name="PackageId">The mod's package ID.</param>
 /// <param name="Version">
-/// The version as the mod gives it, or <see langword="null"/> if it isn't known.
+/// The version as the mod gives it, or <see langword="null"/> if it isn't known. An empty one, which
+/// the game gives for a mod without a version, counts as not known.
 /// </param>
 /// <param name="WriteTime">
 /// What <see cref="ModWriteTime.Of"/> returned for the mod's folder.
@@ -23,7 +24,10 @@ internal sealed record ModSnapshot(
     string? Version,
     long? WriteTime,
     bool IsOfficial = false
-);
+)
+{
+    internal string? Version { get; } = string.IsNullOrWhiteSpace(Version) ? null : Version;
+}
 
 internal enum ModChangeKind
 {

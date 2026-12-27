@@ -52,7 +52,7 @@
 
     <!-- Shown below an error. {0}: the names of the mods -->
     <!-- params: {0}: mods -->
-    <ilyvion.Laboratory.Diagnostics.InvolvedMods>Other mods that change the code in which this happened, and may be involved: {0}</ilyvion.Laboratory.Diagnostics.InvolvedMods>
+    <ilyvion.Laboratory.Diagnostics.InvolvedMods>Other mods ({0}) change the code in which this happened, and may be involved.</ilyvion.Laboratory.Diagnostics.InvolvedMods>
 
     <!-- An injected field is a field that a mod adds to a class of the game or of another mod. {0}: the name of the field and what is wrong with it, in English -->
     <!-- params: {0}: detail -->

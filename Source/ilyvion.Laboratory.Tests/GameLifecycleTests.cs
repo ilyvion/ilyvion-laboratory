@@ -14,9 +14,18 @@ namespace ilyvion.Laboratory.Tests;
 /// </summary>
 internal sealed class LifecycleRecorder : IDisposable
 {
-    private sealed class RecordingMod(ModContentPack content, List<string> calls)
-        : IlyvionMod(content)
+    // The game makes one of these itself when it starts, as it does for every mod class, so it needs
+    // a constructor that only takes the content.
+    private sealed class RecordingMod(ModContentPack content) : IlyvionMod(content)
     {
+        private readonly List<string> calls = [];
+
+        internal RecordingMod(ModContentPack content, List<string> calls)
+            : this(content)
+        {
+            this.calls = calls;
+        }
+
         protected internal override void OnNewGameStarted(Game game) =>
             calls.Add(Describe("new game", game));
 
@@ -38,11 +47,14 @@ internal sealed class LifecycleRecorder : IDisposable
 
     internal List<string> EventCalls { get; } = [];
 
+    private readonly Mod _gamesMod;
+
     internal LifecycleRecorder()
     {
-        LoadedModManager.runningModClasses.Add(
-            typeof(RecordingMod),
-            new RecordingMod(IlyvionModTests.CreateMod().Content, OverrideCalls)
+        _gamesMod = LoadedModManager.runningModClasses[typeof(RecordingMod)];
+        LoadedModManager.runningModClasses[typeof(RecordingMod)] = new RecordingMod(
+            IlyvionModTests.CreateMod().Content,
+            OverrideCalls
         );
         GameLifecycle.NewGameStarted += OnNewGameStarted;
         GameLifecycle.GameLoaded += OnGameLoaded;
@@ -54,7 +66,7 @@ internal sealed class LifecycleRecorder : IDisposable
 
     public void Dispose()
     {
-        _ = LoadedModManager.runningModClasses.Remove(typeof(RecordingMod));
+        LoadedModManager.runningModClasses[typeof(RecordingMod)] = _gamesMod;
         GameLifecycle.NewGameStarted -= OnNewGameStarted;
         GameLifecycle.GameLoaded -= OnGameLoaded;
         GameLifecycle.GameEnding -= OnGameEnding;
