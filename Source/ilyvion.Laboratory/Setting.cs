@@ -14,7 +14,18 @@ internal interface ISetting
 
     DeclaredSettings? Owner { get; set; }
 
+    string? Section { get; }
+
     bool IsVisible { get; }
+
+    /// <summary>
+    /// The text that tells the player why they can't change the setting, or <see langword="null"/>
+    /// if they can.
+    /// </summary>
+    string? DisabledReason { get; }
+
+    /// <summary>Whether the label or tooltip matches <paramref name="filter"/>.</summary>
+    bool Matches(QuickSearchFilter filter);
 
     bool IsDefault { get; }
 
@@ -245,9 +256,50 @@ public sealed class Setting<T> : ISetting
     public Func<bool>? VisibleWhen { get; set; }
 
     /// <summary>
+    /// The name of the section of the settings page that the setting belongs to. If the settings on
+    /// the page belong to more than one section, each section is a tab, in the order in which they
+    /// are first used. Settings without a section share a tab named 'General'. Set it no later than
+    /// in the constructor of the settings class.
+    /// </summary>
+    /// <remarks>
+    /// The title of the tab is the translation of <see cref="DeclaredSettings.TranslationPrefix"/>
+    /// followed by <c>Section.</c> and this name with an upper case first letter, such as
+    /// <c>MyMod.Settings.Section.Advanced</c>.
+    /// </remarks>
+    [SinceVersion(0, 37, 0)]
+    public string? Section { get; set; }
+
+    /// <summary>
+    /// A setting that has to be on for the player to be able to change this one. While it is off,
+    /// this setting's row is disabled, and a tooltip names the setting to turn on. The value stays
+    /// as it is, and code and a reset of all settings can still change it.
+    /// </summary>
+    [SinceVersion(0, 37, 0)]
+    public Setting<bool>? DependsOn { get; set; }
+
+    /// <summary>
+    /// Returns a translated text that tells the player why they can't change the setting, or
+    /// <see langword="null"/> if they can. While it returns a text, the row is disabled like with
+    /// <see cref="DependsOn"/>, and the text is its tooltip, also if <see cref="DependsOn"/> is off.
+    /// </summary>
+    [SinceVersion(0, 37, 0)]
+    public Func<string?>? DisabledReason { get; set; }
+
+    /// <summary>
     /// Draws the setting's row on the settings page instead of the default one. Call
     /// <see cref="DrawDefaultRow"/> in it to add something above or below the default row.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The page's search box finds the setting by its <see cref="Label"/> and <see cref="Tooltip"/>,
+    /// so translate those even if the row doesn't show them.
+    /// </para>
+    /// <para>
+    /// While the setting is disabled, <see cref="GUI.enabled"/> is <see langword="false"/>. The
+    /// default row obeys that, but some of the game's widgets, such as checkboxes and sliders,
+    /// don't, so check it before using them.
+    /// </para>
+    /// </remarks>
     [SinceVersion(0, 37, 0)]
     public Action<Listing_Standard, Setting<T>>? DrawRow { get; set; }
 
@@ -405,6 +457,17 @@ public sealed class Setting<T> : ISetting
     }
 
     bool ISetting.IsVisible => VisibleWhen?.Invoke() ?? true;
+
+    string? ISetting.DisabledReason =>
+        DisabledReason?.Invoke()
+        ?? (
+            DependsOn is { Value: false } other
+                ? LanguageData.Settings.DependsOn(other.LabelText)
+                : (string?)null
+        );
+
+    bool ISetting.Matches(QuickSearchFilter filter) =>
+        filter.Matches(LabelText) || filter.Matches(TooltipText);
 
     bool ISetting.IsDefault => AreEqual(_value, Default);
 

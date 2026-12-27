@@ -60,6 +60,26 @@ internal sealed class DeclaredSettingsPageTests
     private static string? _shownText;
     private static bool _clickResetIcon;
     private static int _resetIcons;
+    private static readonly List<string> _disabledControls = [];
+    private static readonly List<string> _tooltips = [];
+    private static readonly List<Rect> _marks = [];
+    private static int _searchBoxes;
+    private static bool _clickOtherTab;
+
+    private static void OnTooltip(TipSignal tip) => _tooltips.Add(tip.text);
+
+    private static void OnBox(Rect rect, Color color)
+    {
+        if (color == DeclaredSettings.ChangedMarkColor)
+        {
+            _marks.Add(rect);
+        }
+    }
+
+    private static void OnSearchBox() => _searchBoxes++;
+
+    // With every tab clicked, the first one that isn't selected becomes the selected one.
+    private static void OnButtonInvisible(ref bool __result) => __result |= _clickOtherTab;
 
     private static bool OnLabel(string label)
     {
@@ -67,9 +87,13 @@ internal sealed class DeclaredSettingsPageTests
         return true;
     }
 
-    private static bool OnCheckbox(string label, ref bool checkOn)
+    private static bool OnCheckbox(string label, ref bool checkOn, bool disabled)
     {
         _labels.Add(label);
+        if (disabled)
+        {
+            _disabledControls.Add(label);
+        }
         if (label == _clickedCheckbox)
         {
             checkOn = !checkOn;
@@ -91,9 +115,13 @@ internal sealed class DeclaredSettingsPageTests
         return false;
     }
 
-    private static bool OnButtonText(string label, ref bool __result)
+    private static bool OnButtonText(string label, bool active, ref bool __result)
     {
         _buttons.Add(label);
+        if (!active)
+        {
+            _disabledControls.Add(label);
+        }
         __result = label == _clickedButton;
         return false;
     }
@@ -139,7 +167,31 @@ internal sealed class DeclaredSettingsPageTests
         _buttons.Clear();
         _sliders.Clear();
         _resetIcons = 0;
+        _disabledControls.Clear();
+        _tooltips.Clear();
+        _marks.Clear();
+        _searchBoxes = 0;
 
+        using var tooltip = new ScopedMethodHook(
+            AccessTools.Method(
+                typeof(TooltipHandler),
+                nameof(TooltipHandler.TipRegion),
+                [typeof(Rect), typeof(TipSignal)]
+            ),
+            prefix: new HarmonyMethod(typeof(DeclaredSettingsPageTests), nameof(OnTooltip))
+        );
+        using var box = new ScopedMethodHook(
+            AccessTools.Method(typeof(Widgets), nameof(Widgets.DrawBoxSolid)),
+            prefix: new HarmonyMethod(typeof(DeclaredSettingsPageTests), nameof(OnBox))
+        );
+        using var searchBox = new ScopedMethodHook(
+            AccessTools.Method(typeof(QuickSearchWidget), nameof(QuickSearchWidget.OnGUI)),
+            prefix: new HarmonyMethod(typeof(DeclaredSettingsPageTests), nameof(OnSearchBox))
+        );
+        using var buttonInvisible = new ScopedMethodHook(
+            AccessTools.Method(typeof(Widgets), nameof(Widgets.ButtonInvisible)),
+            postfix: new HarmonyMethod(typeof(DeclaredSettingsPageTests), nameof(OnButtonInvisible))
+        );
         using var label = Hook(
             nameof(Widgets.Label),
             nameof(OnLabel),
@@ -188,8 +240,14 @@ internal sealed class DeclaredSettingsPageTests
         _sliderPosition = null;
         _typedText = null;
         _clickResetIcon = false;
+        _clickOtherTab = false;
 
         _restorer = new StateRestorer();
+        for (var number = 0; number < DeclaredSettings.MinSettingsForSearch; number++)
+        {
+            _restorer.SetTranslation($"{Prefix}Many{number}", $"Many {number}");
+        }
+        _restorer.SetTranslation(Prefix + "Section.Advanced", "Advanced title");
         foreach (
             var name in new[]
             {
@@ -583,6 +641,188 @@ internal sealed class DeclaredSettingsPageTests
 
             Expect.AreEqual(1, errors);
             Expect.AreEqual("Flag text", string.Join(",", _labels));
+        });
+
+    /// <summary>As many settings as a page needs to have a search box, without sections.</summary>
+    private sealed class ManySettings : DeclaredSettings
+    {
+        public readonly Setting<bool> Many0 = new("many0", false);
+        public readonly Setting<bool> Many1 = new("many1", false);
+        public readonly Setting<bool> Many2 = new("many2", false);
+        public readonly Setting<bool> Many3 = new("many3", false);
+        public readonly Setting<bool> Many4 = new("many4", false);
+        public readonly Setting<bool> Many5 = new("many5", false);
+        public readonly Setting<bool> Many6 = new("many6", false);
+        public readonly Setting<bool> Many7 = new("many7", false);
+        public readonly Setting<bool> Many8 = new("many8", false);
+        public readonly Setting<bool> Many9 = new("many9", false);
+    }
+
+    private static string GeneralTitle => "ilyvion.Laboratory.Settings.GeneralSection".Translate();
+
+    [Test]
+    public static IEnumerator SettingsOfSeveralSectionsAreDividedIntoTabs() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            settings.Mode.Section = "advanced";
+            settings.Field.Section = "advanced";
+
+            DrawPage(settings);
+            Expect.IsTrue(_labels.Contains("Flag text"), "The first tab is selected");
+            Expect.IsFalse(_labels.Contains("Field text"), "The other tab's settings");
+            Expect.IsTrue(_labels.Contains(GeneralTitle), "Title of settings without a section");
+            Expect.IsTrue(_labels.Contains("Advanced title"), "Title of a section");
+
+            _clickOtherTab = true;
+            DrawPage(settings);
+            _clickOtherTab = false;
+            DrawPage(settings);
+            Expect.IsFalse(_labels.Contains("Flag text"), "The first tab is left");
+            Expect.IsTrue(_labels.Contains("Field text"), "The clicked tab is selected");
+            Expect.IsTrue(_labels.Contains("Mode text"), "All settings of the section");
+        });
+
+    [Test]
+    public static IEnumerator ThereAreNoTabsWhileOnlyOneSectionHasVisibleSettings() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            settings.Custom.Section = "advanced";
+
+            DrawPage(settings);
+            Expect.IsFalse(_labels.Contains("Advanced title"), "Hidden");
+            Expect.IsFalse(_labels.Contains(GeneralTitle), "The only section");
+            Expect.IsTrue(_labels.Contains("Flag text"), "The settings are drawn");
+
+            settings.Flag.Value = true;
+            DrawPage(settings);
+            Expect.IsTrue(_labels.Contains("Advanced title"), "Visible");
+        });
+
+    [Test]
+    public static IEnumerator OnlyAPageWithManySettingsHasASearchBox() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            DrawPage(new PageSettings());
+            Expect.AreEqual(0, _searchBoxes, "Few");
+
+            DrawPage(new ManySettings());
+            Expect.AreEqual(1, _searchBoxes, "Many");
+        });
+
+    [Test]
+    public static IEnumerator SearchingFindsSettingsOfAllSectionsByLabelAndTooltip() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new ManySettings();
+            settings.Many3.Section = "advanced";
+            settings.Many4.Section = "advanced";
+            // A setting that draws its own row is found by its texts too.
+            settings.Many4.DrawRow = (listing, _) =>
+                Widgets.Label(listing.GetRect(30f), "Custom row");
+            settings.Many4.Tooltip = () => "Has a NEEDLE in it";
+            settings.Many5.Tooltip = () => "Another needle";
+            settings.Many5.VisibleWhen = () => false;
+            settings.Many1.Label = () => "Needle";
+            DrawPage(settings);
+
+            settings.Search!.filter.Text = "needle";
+            DrawPage(settings);
+
+            Expect.AreEqual(
+                $"{GeneralTitle}|Needle|Advanced title|Custom row",
+                string.Join("|", _labels)
+            );
+            Expect.IsFalse(settings.Search.noResultsMatched);
+        });
+
+    [Test]
+    public static IEnumerator ASearchWithoutResultsSaysSo() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new ManySettings();
+            DrawPage(settings);
+
+            settings.Search!.filter.Text = "no such setting";
+            DrawPage(settings);
+
+            Expect.AreEqual(
+                "ilyvion.Laboratory.Settings.NoSearchResults".Translate().ToString(),
+                string.Join("|", _labels)
+            );
+            Expect.IsTrue(settings.Search.noResultsMatched);
+        });
+
+    [Test]
+    public static IEnumerator SettingsThatDifferFromTheirDefaultAreMarked() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            DrawPage(settings);
+            Expect.AreEqual(0, _marks.Count, "Unchanged");
+
+            settings.Flag.Value = true;
+            settings.Mode.Value = Mode.Fast;
+            DrawPage(settings);
+            Expect.AreEqual(2, _marks.Count, "Changed");
+            Expect.IsTrue(_marks[0].y < _marks[1].y, "Each beside its own row");
+
+            settings.Reset();
+            DrawPage(settings);
+            Expect.AreEqual(0, _marks.Count, "Reset");
+        });
+
+    [Test]
+    public static IEnumerator ASettingIsDisabledWhileTheOneItDependsOnIsOff() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            settings.Slider.DependsOn = settings.Flag;
+            settings.Mode.DependsOn = settings.Flag;
+            string reason = "ilyvion.Laboratory.Settings.DependsOn".Translate("Flag text");
+            _sliderPosition = 5f;
+
+            DrawPage(settings);
+            Expect.AreEqual(2, settings.Slider.Value, "The slider can't be moved");
+            Expect.AreEqual("Mode.Slow text", string.Join(",", _disabledControls));
+            Expect.AreEqual(2, _tooltips.Count(tooltip => tooltip == reason), "Tooltips");
+
+            settings.Flag.Value = true;
+            DrawPage(settings);
+            Expect.AreEqual(5, settings.Slider.Value, "The slider can be moved");
+            Expect.IsEmpty(_disabledControls);
+            Expect.IsFalse(_tooltips.Contains(reason));
+        });
+
+    [Test]
+    public static IEnumerator ASettingCanBeDisabledForAnyReason() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            var reason = "Another mod is in control";
+            settings.Flag.DisabledReason = () => reason;
+            settings.Flag.Value = true;
+            var enabledInCustomRow = true;
+            settings.Custom.DisabledReason = () => reason;
+            settings.Custom.DrawRow = (listing, setting) =>
+            {
+                enabledInCustomRow = GUI.enabled;
+                listing.Gap(30f);
+            };
+
+            DrawPage(settings);
+            Expect.AreEqual("Flag text", string.Join(",", _disabledControls));
+            Expect.IsTrue(_tooltips.Contains(reason));
+            Expect.IsFalse(enabledInCustomRow, "A custom row can tell");
+            Expect.AreEqual(1, _marks.Count, "It is still marked as changed");
+            Expect.AreEqual(0, _resetIcons, "It can't be reset by itself");
+
+            reason = null;
+            DrawPage(settings);
+            Expect.IsEmpty(_disabledControls);
+            Expect.IsTrue(enabledInCustomRow);
+            Expect.AreEqual(1, _resetIcons);
         });
 
     private sealed class PageMod(ModContentPack content) : IlyvionMod(content);

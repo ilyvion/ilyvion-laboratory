@@ -4,7 +4,8 @@
 namespace ilyvion.Laboratory.UI;
 
 /// <summary>
-/// The default rows of declared settings.
+/// The default rows of declared settings. While <see cref="GUI.enabled"/> is
+/// <see langword="false"/>, they show the value, but the player can't change it.
 /// </summary>
 internal static class SettingRows
 {
@@ -31,6 +32,15 @@ internal static class SettingRows
         {
             Widgets.Label(rect, text);
         }
+    }
+
+    /// <summary>
+    /// Draws the title of a section as the next row of <paramref name="listing"/>.
+    /// </summary>
+    public static void SectionHeading(Listing_Standard listing, string title)
+    {
+        Widgets.Label(listing.GetRect(TextCache.Height(title, listing.ColumnWidth)), title);
+        listing.GapLine(6f);
     }
 
     /// <summary>Returns what draws the default row of <paramref name="setting"/>.</summary>
@@ -73,7 +83,7 @@ internal static class SettingRows
 
         DrawTooltip(rect, setting.TooltipText);
         var value = setting.Value;
-        Widgets.CheckboxLabeled(rect, label, ref value);
+        Widgets.CheckboxLabeled(rect, label, ref value, disabled: !GUI.enabled);
         setting.Value = value;
     }
 
@@ -143,6 +153,14 @@ internal static class SettingRows
                 Widgets.Label(valueRect, setting.ValueText(setting.Value));
             }
 
+#if !v1_3
+            // The game's slider doesn't obey GUI.enabled, but it only reacts to a mouse event.
+            if (!GUI.enabled && Event.current.type is not (EventType.Layout or EventType.Repaint))
+            {
+                return;
+            }
+#endif
+
             var sliderRect = rect;
             sliderRect.xMin = valueRect.xMax + Spacing;
             // A value outside the limits must not count as moved by the player, which would change
@@ -159,7 +177,7 @@ internal static class SettingRows
                 (float)max,
                 middleAlignment: true
             );
-            if (newPosition != position)
+            if (GUI.enabled && newPosition != position)
             {
                 setting.Value = fromDouble(
                     SettingUtility.Snap(newPosition, min, max, setting.Step ?? defaultStep)
@@ -172,7 +190,7 @@ internal static class SettingRows
         where T : struct
     {
         var rect = LabeledRow(listing, setting);
-        if (Widgets.ButtonText(rect, setting.ValueText(setting.Value)))
+        if (Widgets.ButtonText(rect, setting.ValueText(setting.Value), active: GUI.enabled))
         {
             var options = Enum.GetValues(typeof(T))
                 .Cast<T>()

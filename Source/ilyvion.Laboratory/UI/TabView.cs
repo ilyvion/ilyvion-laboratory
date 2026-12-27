@@ -15,6 +15,8 @@ public static class TabView
     [SinceVersion(0, 33, 0)]
     public const float TabRowHeight = 31f;
 
+    private const float TabPadding = 10f;
+
     private static readonly Color UnselectedLabelColor = new(0.6f, 0.6f, 0.6f);
 
     /// <summary>
@@ -85,6 +87,23 @@ public static class TabView
             // and even if they throw, so that another tab can still be selected.
             DrawTabRows(inRect, visibleTabs, rowSizes, ref currentTab);
         }
+    }
+
+    /// <summary>
+    /// How many of the visible tabs fit next to each other in <paramref name="width"/> without
+    /// cutting off a label.
+    /// </summary>
+    internal static int GetMaxTabsPerRow(IReadOnlyList<Tab> tabs, float width)
+    {
+        using var font = GUIScope.Font(GameFont.Small);
+        var widestLabel = tabs.Where(tab => tab.Show)
+            .Select(tab => Verse.Text.CalcSize(tab.Title).x)
+            .DefaultIfEmpty(0f)
+            .Max();
+        // Each tab but the last one shares the overlap with the next.
+        const float Overlap = TabDrawer.TabHoriztonalOverlap;
+        var tabWidth = widestLabel + (2f * TabPadding);
+        return Mathf.Max(1, Mathf.FloorToInt((width - Overlap) / (tabWidth - Overlap)));
     }
 
     internal static Tab? SelectVisibleTab(List<Tab> visibleTabs, Tab? currentTab) =>

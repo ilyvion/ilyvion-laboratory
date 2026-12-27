@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 
 <LanguageData>
+    <!-- params: {0}: settingLabel -->
+    <ilyvion.Laboratory.Settings.DependsOn>Turn on '{0}' to change this setting.</ilyvion.Laboratory.Settings.DependsOn>
+    <ilyvion.Laboratory.Settings.GeneralSection>General</ilyvion.Laboratory.Settings.GeneralSection>
     <ilyvion.Laboratory.Settings.NeedsRestart>This change takes effect after you restart the game.</ilyvion.Laboratory.Settings.NeedsRestart>
+    <ilyvion.Laboratory.Settings.NoSearchResults>No settings match your search.</ilyvion.Laboratory.Settings.NoSearchResults>
     <ilyvion.Laboratory.Settings.Reset.Tip>Reset to default</ilyvion.Laboratory.Settings.Reset.Tip>
     <ilyvion.Laboratory.Settings.ResetAll>Reset all to default</ilyvion.Laboratory.Settings.ResetAll>
     <ilyvion.Laboratory.Settings.ResetAll.Confirm>Reset all of this mod's settings to their default values?</ilyvion.Laboratory.Settings.ResetAll.Confirm>

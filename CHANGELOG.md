@@ -33,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can refuse values of a declared setting that aren't valid, such as numbers outside a range, with Validator and the ready-made checks in SettingValidators. A number that isn't valid is red while it is typed, and a saved value that isn't valid or can't be read, such as after editing the settings file by hand, is replaced with the default.
 - Mods can run code when a declared setting changes, with OnChanged, or with OnChangeFinished to wait until the player has released the slider or is done typing. OnLoaded runs when the settings are loaded instead, such as to correct settings that don't fit together.
 - Mods can mark a declared setting with NeedsRestart, so that the settings page tells players to restart the game after they change it.
+- Mods can divide their declared settings into sections with Section. The settings page then shows each section as a tab.
+- A settings page with 10 or more declared settings has a search box, which finds settings in all sections by their name and tooltip.
+- On the settings page of a mod with declared settings, a coloured line marks each setting that differs from its default.
+- Mods can make a declared setting depend on another with DependsOn, or turn it off under any condition with DisabledReason. The player can't change such a setting, and its tooltip says why.
 
 ### Fixed
 

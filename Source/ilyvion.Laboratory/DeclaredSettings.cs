@@ -27,6 +27,10 @@ namespace ilyvion.Laboratory;
 /// <see cref="Mod.DoSettingsWindowContents"/>.
 /// </para>
 /// <para>
+/// A page with many settings has a search box. With <see cref="Setting{T}.Section"/>, the settings
+/// are divided into tabs.
+/// </para>
+/// <para>
 /// To keep two settings consistent, let each correct the other once the player is done changing it,
 /// in the constructor of the settings class. Loading doesn't run these callbacks, and the settings
 /// file may have been edited, so also correct one of them when it is loaded:
@@ -40,11 +44,30 @@ namespace ilyvion.Laboratory;
 [SinceVersion(0, 37, 0)]
 public abstract class DeclaredSettings : ModSettings
 {
+    /// <summary>The number of declared settings from which the page has a search box.</summary>
+    internal const int MinSettingsForSearch = 10;
+
     private const float ResetIconSize = 20f;
     private const float ResetColumnWidth = 28f;
+    private const float MarkWidth = 3f;
+    private const float MarkColumnWidth = 8f;
+    private const float SearchWidth = 300f;
+    private const float SearchGap = 10f;
+    private const float SectionPadding = 10f;
+
+    internal static readonly Color ChangedMarkColor = new(0.95f, 0.7f, 0.15f);
 
     private readonly List<ISetting> _settings;
     private readonly ScrollViewStatus _scrollViewStatus = new();
+    private readonly ScrollViewStatus _resultsScrollStatus = new();
+
+    // Where the rows of settings that differ from their default are, from the last time that rows
+    // were drawn.
+    private readonly List<(float Top, float Height)> _changedRows = [];
+
+    // Null until the page is drawn, when the constructors of derived classes have set the sections.
+    private List<Section>? _sections;
+    private Tab? _currentSection;
 
     /// <summary>Finds the settings declared in the class.</summary>
     /// <exception cref="InvalidOperationException">
@@ -113,6 +136,9 @@ public abstract class DeclaredSettings : ModSettings
     /// </summary>
     internal SettingInput? PageInput { get; private set; }
 
+    /// <summary>The search box of the page, once it has been drawn with one.</summary>
+    internal QuickSearchWidget? Search { get; private set; }
+
     /// <summary>Finishes the changes that the player may not have been done with.</summary>
     internal void FinishChanges()
     {
@@ -136,9 +162,15 @@ public abstract class DeclaredSettings : ModSettings
     }
 
     /// <summary>
-    /// Draws a scrollable page with a row for each visible setting, each with a button to reset it
-    /// if it doesn't have its default value, and a button that resets all settings.
+    /// Draws a scrollable page with a row for each visible setting, and a button that resets all
+    /// settings. A setting that doesn't have its default value is marked, and has a button to reset
+    /// it.
     /// </summary>
+    /// <remarks>
+    /// If the settings belong to more than one <see cref="Setting{T}.Section"/>, each section is a
+    /// tab. With 10 or more settings, there is a search box that finds settings of all sections by
+    /// their label and tooltip.
+    /// </remarks>
     /// <param name="inRect">The rectangle to draw the page within.</param>
     [SinceVersion(0, 37, 0)]
     public void DrawPage(Rect inRect) => DrawPage(inRect, SettingInput.Current);
@@ -148,7 +180,7 @@ public abstract class DeclaredSettings : ModSettings
         PageInput = input;
         try
         {
-            DrawRows(inRect);
+            DrawContents(inRect);
         }
         finally
         {
@@ -161,39 +193,167 @@ public abstract class DeclaredSettings : ModSettings
         }
     }
 
-    private void DrawRows(Rect inRect)
+    private void DrawContents(Rect inRect)
     {
-        using var scrollView = GUIScope.ScrollView(inRect, _scrollViewStatus);
+        _sections ??=
+        [
+            .. _settings
+                .GroupBy(setting => setting.Section.NullOrEmpty() ? null : setting.Section)
+                .Select(settings => new Section(this, settings.Key, [.. settings])),
+        ];
+
+        if (_settings.Count >= MinSettingsForSearch)
+        {
+            Search ??= new QuickSearchWidget();
+            var searchRect = new Rect(
+                inRect.x,
+                inRect.y,
+                Math.Min(SearchWidth, inRect.width),
+                QuickSearchWidget.WidgetHeight
+            );
+            Search.OnGUI(searchRect, () => _resultsScrollStatus.Position = Vector2.zero);
+            inRect.yMin = searchRect.yMax + SearchGap;
+        }
+
+        var hasTabs = _sections.Count(section => section.Show) > 1;
+        if (Search is { filter.Active: true })
+        {
+            DrawSearchResults(inRect, Search, _sections, hasTabs);
+        }
+        else if (hasTabs)
+        {
+            var section = _currentSection;
+            TabView.Draw(
+                inRect,
+                _sections,
+                ref section,
+                TabView.GetMaxTabsPerRow(_sections, inRect.width),
+                drawBackground: true
+            );
+            if (section != _currentSection)
+            {
+                // The keyboard focus would move to a text field of the other tab.
+                Verse.UI.UnfocusCurrentControl();
+                _currentSection = section;
+            }
+        }
+        else
+        {
+            DrawSettings(inRect, _scrollViewStatus, _settings);
+        }
+    }
+
+    private void DrawSearchResults(
+        Rect inRect,
+        QuickSearchWidget search,
+        List<Section> sections,
+        bool withHeadings
+    ) =>
+        DrawListing(
+            inRect,
+            _resultsScrollStatus,
+            listing =>
+            {
+                search.noResultsMatched = true;
+                foreach (var section in sections)
+                {
+                    var matches = section.Settings.FindAll(setting =>
+                        setting.IsVisible && setting.Matches(search.filter)
+                    );
+                    if (matches.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    if (withHeadings)
+                    {
+                        if (!search.noResultsMatched)
+                        {
+                            listing.Gap();
+                        }
+                        SettingRows.SectionHeading(listing, section.Title);
+                    }
+                    search.noResultsMatched = false;
+                    foreach (var setting in matches)
+                    {
+                        DrawRow(listing, setting);
+                    }
+                }
+
+                if (search.noResultsMatched)
+                {
+                    string text = LanguageData.Settings.NoSearchResults;
+                    Widgets.Label(
+                        listing.GetRect(TextCache.Height(text, listing.ColumnWidth)),
+                        text
+                    );
+                }
+            }
+        );
+
+    private void DrawSettings(
+        Rect inRect,
+        ScrollViewStatus scrollViewStatus,
+        List<ISetting> settings
+    ) =>
+        DrawListing(
+            inRect,
+            scrollViewStatus,
+            listing =>
+            {
+                foreach (var setting in settings)
+                {
+                    if (setting.IsVisible)
+                    {
+                        DrawRow(listing, setting);
+                    }
+                }
+
+                listing.Gap();
+                DrawResetAll(listing);
+            }
+        );
+
+    private void DrawListing(
+        Rect inRect,
+        ScrollViewStatus scrollViewStatus,
+        Action<Listing_Standard> drawRows
+    )
+    {
+        using var scrollView = GUIScope.ScrollView(inRect, scrollViewStatus);
         var listingRect = scrollView.ViewRect;
+        listingRect.xMin += MarkColumnWidth;
         listingRect.height = 99999f;
 
+        _changedRows.Clear();
         var listing = new Listing_Standard { maxOneColumn = true };
         listing.Begin(listingRect);
         try
         {
             listing.ColumnWidth = listingRect.width - ResetColumnWidth;
-            foreach (var setting in _settings)
-            {
-                if (setting.IsVisible)
-                {
-                    DrawRow(listing, setting);
-                }
-            }
-
-            listing.Gap();
-            DrawResetAll(listing);
+            drawRows(listing);
             scrollView.Height = listing.CurHeight;
         }
         finally
         {
             listing.End();
         }
+
+        // The listing clips what is drawn to the left of it.
+        foreach (var (top, height) in _changedRows)
+        {
+            Widgets.DrawBoxSolid(new Rect(0f, top, MarkWidth, height), ChangedMarkColor);
+        }
     }
 
-    private static void DrawRow(Listing_Standard listing, ISetting setting)
+    private void DrawRow(Listing_Standard listing, ISetting setting)
     {
         var top = listing.CurHeight;
-        setting.Draw(listing);
+        var disabledReason = setting.DisabledReason;
+        using (GUIScope.Enabled(GUI.enabled && disabledReason == null))
+        {
+            setting.Draw(listing);
+        }
         var height = listing.CurHeight - top;
         if (height <= 0f)
         {
@@ -201,7 +361,18 @@ public abstract class DeclaredSettings : ModSettings
         }
         if (!setting.IsDefault)
         {
-            DrawResetButton(listing, setting, top, height);
+            _changedRows.Add((top, height - listing.verticalSpacing));
+            if (disabledReason == null)
+            {
+                DrawResetButton(listing, setting, top, height);
+            }
+        }
+        if (disabledReason != null)
+        {
+            TooltipHandler.TipRegion(
+                new Rect(0f, top, listing.ColumnWidth, height),
+                disabledReason
+            );
         }
         if (setting.IsWaitingForRestart)
         {
@@ -299,5 +470,26 @@ public abstract class DeclaredSettings : ModSettings
             }
         }
         return settings;
+    }
+
+    /// <summary>The settings with the same <see cref="Setting{T}.Section"/>, as a tab.</summary>
+    private sealed class Section(DeclaredSettings owner, string? name, List<ISetting> settings)
+        : Tab
+    {
+        private readonly ScrollViewStatus _scrollViewStatus = new();
+
+        public List<ISetting> Settings => settings;
+
+        public override string Title =>
+            name == null
+                ? LanguageData.Settings.GeneralSection
+                : SettingUtility
+                    .TranslationKey(owner.TranslationPrefix + "Section.", name)
+                    .Translate();
+
+        public override bool Show => settings.Any(setting => setting.IsVisible);
+
+        public override void DoTabContents(Rect inRect) =>
+            owner.DrawSettings(inRect.ContractedBy(SectionPadding), _scrollViewStatus, settings);
     }
 }
