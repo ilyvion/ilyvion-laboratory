@@ -18,9 +18,39 @@ internal interface ISetting
 
     bool IsDefault { get; }
 
+    /// <summary>Whether the value needs a restart to take effect.</summary>
+    bool IsWaitingForRestart { get; }
+
     void Reset();
 
+    /// <summary>
+    /// Sets the default value without running callbacks, and returns whether
+    /// <see cref="NotifyChanged"/> has to be called to run them.
+    /// </summary>
+    bool ResetValue();
+
+    /// <summary>Runs the callbacks for a changed value.</summary>
+    void NotifyChanged();
+
     void Expose();
+
+    /// <summary>
+    /// Replaces a loaded value that isn't valid with the default, and makes the value the one that
+    /// later changes are compared with.
+    /// </summary>
+    void AcceptLoadedValue();
+
+    /// <summary>Runs the callback for a loaded value.</summary>
+    void NotifyLoaded();
+
+    /// <summary>
+    /// Finishes a change made on the settings page if <paramref name="input"/> shows that the player
+    /// is done with it.
+    /// </summary>
+    void FinishChangeIfDone(SettingInput input);
+
+    /// <summary>Finishes a change made on the settings page, if there is one.</summary>
+    void FinishChange();
 
     void Draw(Listing_Standard listing);
 }
@@ -41,6 +71,12 @@ internal interface ISetting
 /// A field initializer can't refer to other instance fields, so set a property that depends on
 /// another setting, such as <see cref="VisibleWhen"/>, in the constructor of the settings class.
 /// </para>
+/// <para>
+/// <see cref="OnChanged"/> and <see cref="OnChangeFinished"/> run when the player, code or a reset
+/// changes the value, but not when the settings are loaded, which runs <see cref="OnLoaded"/>. When
+/// all settings are reset, they run once every setting has its default value. An error in a callback
+/// is logged, and the setting keeps its new value.
+/// </para>
 /// </remarks>
 /// <typeparam name="T">The type of the setting's value.</typeparam>
 [SinceVersion(0, 37, 0)]
@@ -48,6 +84,15 @@ public sealed class Setting<T> : ISetting
     where T : struct
 {
     private T _value;
+
+    // The value that OnChangeFinished last ran for.
+    private T _finishedValue;
+
+    // The value the game was started with.
+    private T _loadedValue;
+
+    // How the player made a change on the settings page that they may not be done with.
+    private SettingInput? _unfinishedChange;
     private Action<Listing_Standard>? _drawDefaultRow;
 
     /// <summary>Declares a setting.</summary>
@@ -70,6 +115,8 @@ public sealed class Setting<T> : ISetting
         Name = name;
         Default = defaultValue;
         _value = defaultValue;
+        _finishedValue = defaultValue;
+        _loadedValue = defaultValue;
     }
 
     /// <summary>The name the setting is saved under.</summary>
@@ -80,13 +127,76 @@ public sealed class Setting<T> : ISetting
     [SinceVersion(0, 37, 0)]
     public T Default { get; }
 
-    /// <summary>The current value. It isn't limited to <see cref="Min"/> and <see cref="Max"/>.</summary>
+    /// <summary>
+    /// The current value. Setting it to a value that <see cref="Validator"/> refuses does nothing.
+    /// It isn't limited to <see cref="Min"/> and <see cref="Max"/>.
+    /// </summary>
     [SinceVersion(0, 37, 0)]
     public T Value
     {
         get => _value;
-        set => _value = value;
+        set
+        {
+            if (IsValid(value) && Assign(value))
+            {
+                NotifyChanged();
+            }
+        }
     }
+
+    /// <summary>
+    /// Returns whether a value is valid, such as one of <see cref="SettingValidators"/>; by default,
+    /// every value is.
+    /// </summary>
+    /// <remarks>
+    /// The setting keeps its value when it is set to one that isn't valid. On the settings page, a
+    /// number that isn't valid is red while it is typed, and a choice that isn't valid can't be
+    /// selected. A saved value that isn't valid or can't be read is replaced with
+    /// <see cref="Default"/> when the settings are loaded. <see cref="Default"/> itself isn't checked when the setting is reset.
+    /// </remarks>
+    [SinceVersion(0, 37, 0)]
+    public Func<T, bool>? Validator { get; set; }
+
+    /// <summary>
+    /// Runs with the new value each time the value changes, which is many times while the player
+    /// drags a slider or types a number.
+    /// </summary>
+    [SinceVersion(0, 37, 0)]
+    public Action<T>? OnChanged { get; set; }
+
+    /// <summary>
+    /// Runs with the new value once the player is done changing it: when they release the mouse, or
+    /// after typing, when they leave the text field, press the mouse or close the settings page. It
+    /// doesn't run if the value ends up the same as before. When something other than the settings
+    /// page changes the value, it runs right after <see cref="OnChanged"/>.
+    /// </summary>
+    /// <remarks>
+    /// Use it for work that is too slow for <see cref="OnChanged"/>, and to keep two settings
+    /// consistent, since a number that is being typed is often too low until its last digit.
+    /// </remarks>
+    [SinceVersion(0, 37, 0)]
+    public Action<T>? OnChangeFinished { get; set; }
+
+    /// <summary>
+    /// Runs with the setting's value after the settings are loaded from their file, whether or not
+    /// the value was saved in it. Someone may have edited the file, so use it to correct values that
+    /// <see cref="Validator"/> can't, such as two settings that don't fit together.
+    /// </summary>
+    /// <remarks>
+    /// It runs once all settings are loaded and checked, and setting values in it doesn't run
+    /// <see cref="OnChanged"/> or <see cref="OnChangeFinished"/>. It doesn't run if there is no
+    /// settings file yet. A mod that loads its settings in its constructor does so before the game
+    /// has loaded any defs.
+    /// </remarks>
+    [SinceVersion(0, 37, 0)]
+    public Action<T>? OnLoaded { get; set; }
+
+    /// <summary>
+    /// Whether a change only takes effect after the game is restarted. The settings page then tells
+    /// the player so while the value differs from the one that was loaded.
+    /// </summary>
+    [SinceVersion(0, 37, 0)]
+    public bool NeedsRestart { get; set; }
 
     /// <summary>
     /// Returns the translated label. By default, it is the translation of
@@ -143,7 +253,18 @@ public sealed class Setting<T> : ISetting
 
     /// <summary>Sets the setting to its default value.</summary>
     [SinceVersion(0, 37, 0)]
-    public void Reset() => _value = Default;
+    public void Reset()
+    {
+        if (Assign(Default))
+        {
+            NotifyChanged();
+        }
+    }
+
+    /// <summary>Returns whether <see cref="Validator"/> accepts <paramref name="value"/>.</summary>
+    /// <param name="value">The value to check.</param>
+    [SinceVersion(0, 37, 0)]
+    public bool IsValid(T value) => Validator?.Invoke(value) ?? true;
 
     /// <summary>
     /// Draws the default row for the setting's type as the next one of <paramref name="listing"/>.
@@ -212,6 +333,71 @@ public sealed class Setting<T> : ISetting
             _ => value.ToString() ?? "",
         };
 
+    /// <summary>
+    /// Sets the value, and returns whether that is a change to run the callbacks for.
+    /// </summary>
+    private bool Assign(T value)
+    {
+        if (AreEqual(_value, value))
+        {
+            return false;
+        }
+
+        _value = value;
+        if (Owner is { IsLoading: true })
+        {
+            UseAsLoadedValue();
+            return false;
+        }
+        return true;
+    }
+
+    private void NotifyChanged()
+    {
+        Run(OnChanged);
+        if (Owner?.PageInput is { } input)
+        {
+            _unfinishedChange = input;
+        }
+        else
+        {
+            FinishChange();
+        }
+    }
+
+    private void FinishChange()
+    {
+        _unfinishedChange = null;
+        if (!AreEqual(_finishedValue, _value))
+        {
+            _finishedValue = _value;
+            Run(OnChangeFinished);
+        }
+    }
+
+    private void Run(Action<T>? callback)
+    {
+        try
+        {
+            callback?.Invoke(_value);
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - a broken callback must not stop the page from being drawn or saved
+        catch (Exception e)
+        {
+            Log.Error($"A callback of the setting '{Name}' of {Owner?.GetType()} failed: {e}");
+        }
+#pragma warning restore CA1031
+    }
+
+    private void UseAsLoadedValue()
+    {
+        _unfinishedChange = null;
+        _finishedValue = _value;
+        _loadedValue = _value;
+    }
+
+    private static bool AreEqual(T a, T b) => EqualityComparer<T>.Default.Equals(a, b);
+
     DeclaredSettings? ISetting.Owner
     {
         get => Owner;
@@ -220,9 +406,83 @@ public sealed class Setting<T> : ISetting
 
     bool ISetting.IsVisible => VisibleWhen?.Invoke() ?? true;
 
-    bool ISetting.IsDefault => EqualityComparer<T>.Default.Equals(_value, Default);
+    bool ISetting.IsDefault => AreEqual(_value, Default);
 
-    void ISetting.Expose() => Scribe_Values.Look(ref _value, Name, Default);
+    bool ISetting.IsWaitingForRestart => NeedsRestart && !AreEqual(_value, _loadedValue);
+
+    bool ISetting.ResetValue() => Assign(Default);
+
+    void ISetting.NotifyChanged() => NotifyChanged();
+
+    void ISetting.Expose()
+    {
+        if (Scribe.mode == LoadSaveMode.LoadingVars)
+        {
+            _value = ReadSavedValue();
+        }
+        else
+        {
+            Scribe_Values.Look(ref _value, Name, Default);
+        }
+    }
+
+    /// <summary>
+    /// Reads the saved value like <see cref="Scribe_Values.Look{T}(ref T, string, T, bool)"/>, which
+    /// gives 0 or <see langword="false"/> and not the default for a text that isn't a value.
+    /// </summary>
+    private T ReadSavedValue()
+    {
+        if (Scribe.loader.curXmlParent?[Name] is not { } node)
+        {
+            return Default;
+        }
+
+        try
+        {
+            return ParseHelper.FromString<T>(node.InnerText);
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - what parsing throws depends on the type, and one bad value must not lose the others
+        catch (Exception e)
+        {
+            Log.Warning(
+                $"The saved value '{node.InnerText}' of the setting '{Name}' of {Owner?.GetType()} "
+                    + $"can't be read. Using the default, {Default}. {e.Message}"
+            );
+            return Default;
+        }
+#pragma warning restore CA1031
+    }
+
+    void ISetting.NotifyLoaded() => Run(OnLoaded);
+
+    void ISetting.AcceptLoadedValue()
+    {
+        if (!AreEqual(_value, Default) && !IsValid(_value))
+        {
+            Log.Warning(
+                $"The saved value {_value} of the setting '{Name}' of {Owner?.GetType()} isn't "
+                    + $"valid. Using the default, {Default}."
+            );
+            _value = Default;
+        }
+        UseAsLoadedValue();
+    }
+
+    void ISetting.FinishChangeIfDone(SettingInput input)
+    {
+        if (_unfinishedChange is { } change && input.Finishes(change))
+        {
+            FinishChange();
+        }
+    }
+
+    void ISetting.FinishChange()
+    {
+        if (_unfinishedChange != null)
+        {
+            FinishChange();
+        }
+    }
 
     void ISetting.Draw(Listing_Standard listing)
     {

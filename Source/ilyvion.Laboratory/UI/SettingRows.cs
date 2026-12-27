@@ -16,6 +16,23 @@ internal static class SettingRows
     // The limits of the game's numeric fields.
     private const float FieldLimit = 1E+09f;
 
+    private static readonly Color _noticeColor = new(0.95f, 0.7f, 0.15f);
+
+    /// <summary>
+    /// Draws a text that tells the player to restart the game as the next row of
+    /// <paramref name="listing"/>.
+    /// </summary>
+    public static void RestartNotice(Listing_Standard listing)
+    {
+        string text = LanguageData.Settings.NeedsRestart;
+        var rect = listing.GetRect(TextCache.Height(text, listing.ColumnWidth));
+        listing.Gap(listing.verticalSpacing);
+        using (GUIScope.Color(_noticeColor))
+        {
+            Widgets.Label(rect, text);
+        }
+    }
+
     /// <summary>Returns what draws the default row of <paramref name="setting"/>.</summary>
     public static Action<Listing_Standard> DefaultFor<T>(Setting<T> setting)
         where T : struct
@@ -69,6 +86,10 @@ internal static class SettingRows
         where T : struct, IFormattable
     {
         NumericField<T>? field = null;
+        // While the player types a number that isn't valid, the field keeps it, and not the value of
+        // the setting.
+        int? refusedInControl = null;
+        T valueWhenRefused = default;
         return listing =>
         {
             var rect = LabeledRow(listing, setting);
@@ -79,16 +100,38 @@ internal static class SettingRows
             }
 
             field ??= new NumericField<T>(setting.Value);
-            field.Value = setting.Value;
             if (
-                field.DrawAndCheckChanged(
+                refusedInControl != GUIUtility.keyboardControl
+                || !EqualityComparer<T>.Default.Equals(setting.Value, valueWhenRefused)
+            )
+            {
+                refusedInControl = null;
+                field.Value = setting.Value;
+            }
+
+            bool changed;
+            using (GUIScope.Color(refusedInControl != null ? Color.red : GUI.color))
+            {
+                changed = field.DrawAndCheckChanged(
                     rect,
                     (float)(setting.Min ?? -FieldLimit),
                     (float)(setting.Max ?? FieldLimit)
-                )
-            )
+                );
+            }
+            if (!changed)
             {
+                return;
+            }
+
+            if (setting.IsValid(field.Value))
+            {
+                refusedInControl = null;
                 setting.Value = field.Value;
+            }
+            else
+            {
+                refusedInControl = GUIUtility.keyboardControl;
+                valueWhenRefused = setting.Value;
             }
         };
 
@@ -136,7 +179,7 @@ internal static class SettingRows
                 .Distinct()
                 .Select(value => new FloatMenuOption(
                     setting.ValueText(value),
-                    () => setting.Value = value
+                    setting.IsValid(value) ? () => setting.Value = value : null
                 ))
                 .ToList();
             Find.WindowStack.Add(new FloatMenu(options));

@@ -52,6 +52,7 @@
         <Publicize Include="Assembly-CSharp:Verse.ModLister.modsByPackageIdIgnorePostfix" />
         <Publicize Include="Assembly-CSharp:Verse.ModLister.mods" />
         <Publicize Include="Assembly-CSharp:Verse.LoadedModManager.runningModClasses" />
+        <Publicize Include="Assembly-CSharp:Verse.LoadedModManager.GetSettingsFilename" />
         <Publicize Include="Assembly-CSharp:Verse.ModContentPack.rootDirInt" />
         <Publicize Include="Assembly-CSharp:Verse.ModContentPack.nameInt" />
         <Publicize Include="Assembly-CSharp:Verse.ModContentPack.packageIdPlayerFacingInt" />

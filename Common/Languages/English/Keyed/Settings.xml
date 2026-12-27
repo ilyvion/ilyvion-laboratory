@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 
 <LanguageData>
+    <ilyvion.Laboratory.Settings.NeedsRestart>This change takes effect after you restart the game.</ilyvion.Laboratory.Settings.NeedsRestart>
     <ilyvion.Laboratory.Settings.Reset.Tip>Reset to default</ilyvion.Laboratory.Settings.Reset.Tip>
     <ilyvion.Laboratory.Settings.ResetAll>Reset all to default</ilyvion.Laboratory.Settings.ResetAll>
     <ilyvion.Laboratory.Settings.ResetAll.Confirm>Reset all of this mod's settings to their default values?</ilyvion.Laboratory.Settings.ResetAll.Confirm>

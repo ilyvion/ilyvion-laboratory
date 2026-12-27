@@ -23,9 +23,19 @@ namespace ilyvion.Laboratory;
 /// </code>
 /// <para>
 /// An <see cref="IlyvionMod"/> draws them on its settings page once it has loaded them with
-/// <see cref="Mod.GetSettings{T}"/>. Other mods call <see cref="DrawPage"/> in
+/// <see cref="Mod.GetSettings{T}"/>. Other mods call <see cref="DrawPage(Rect)"/> in
 /// <see cref="Mod.DoSettingsWindowContents"/>.
 /// </para>
+/// <para>
+/// To keep two settings consistent, let each correct the other once the player is done changing it,
+/// in the constructor of the settings class. Loading doesn't run these callbacks, and the settings
+/// file may have been edited, so also correct one of them when it is loaded:
+/// </para>
+/// <code>
+/// Lower.OnChangeFinished = lower => Upper.Value = Math.Max(lower, Upper);
+/// Upper.OnChangeFinished = upper => Lower.Value = Math.Min(upper, Lower);
+/// Lower.OnLoaded = lower => Upper.Value = Math.Max(lower, Upper);
+/// </code>
 /// </remarks>
 [SinceVersion(0, 37, 0)]
 public abstract class DeclaredSettings : ModSettings
@@ -57,7 +67,9 @@ public abstract class DeclaredSettings : ModSettings
 
     /// <summary>
     /// Saves or loads all settings. An override that calls this first can save more, convert old
-    /// settings or correct the loaded values.
+    /// settings or correct the loaded values. Convert old settings while <see cref="Scribe.mode"/> is
+    /// <see cref="LoadSaveMode.LoadingVars"/>, so that <see cref="Setting{T}.OnLoaded"/>, which runs
+    /// in the <see cref="LoadSaveMode.PostLoadInit"/> pass, gets the converted values.
     /// </summary>
     public override void ExposeData()
     {
@@ -65,6 +77,48 @@ public abstract class DeclaredSettings : ModSettings
         foreach (var setting in _settings)
         {
             setting.Expose();
+        }
+
+        // A validator can compare settings, so all of them have to be loaded first.
+        if (Scribe.mode == LoadSaveMode.LoadingVars)
+        {
+            foreach (var setting in _settings)
+            {
+                setting.AcceptLoadedValue();
+            }
+        }
+        // By this pass, an override has also converted old settings.
+        else if (Scribe.mode == LoadSaveMode.PostLoadInit)
+        {
+            foreach (var setting in _settings)
+            {
+                setting.NotifyLoaded();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether <see cref="ExposeData"/>, including an override of it, is loading these settings.
+    /// </summary>
+    internal bool IsLoading =>
+        Scribe.mode
+            is LoadSaveMode.LoadingVars
+                or LoadSaveMode.ResolvingCrossRefs
+                or LoadSaveMode.PostLoadInit
+        && ReferenceEquals(Scribe.loader.curParent, this);
+
+    /// <summary>
+    /// What the player is doing, while the rows of the page are drawn; otherwise
+    /// <see langword="null"/>.
+    /// </summary>
+    internal SettingInput? PageInput { get; private set; }
+
+    /// <summary>Finishes the changes that the player may not have been done with.</summary>
+    internal void FinishChanges()
+    {
+        foreach (var setting in _settings)
+        {
+            setting.FinishChange();
         }
     }
 
@@ -74,9 +128,10 @@ public abstract class DeclaredSettings : ModSettings
     [SinceVersion(0, 37, 0)]
     public virtual void Reset()
     {
-        foreach (var setting in _settings)
+        // The callbacks run last, so that one that compares settings doesn't see old values.
+        foreach (var setting in _settings.Where(setting => setting.ResetValue()).ToList())
         {
-            setting.Reset();
+            setting.NotifyChanged();
         }
     }
 
@@ -86,7 +141,27 @@ public abstract class DeclaredSettings : ModSettings
     /// </summary>
     /// <param name="inRect">The rectangle to draw the page within.</param>
     [SinceVersion(0, 37, 0)]
-    public void DrawPage(Rect inRect)
+    public void DrawPage(Rect inRect) => DrawPage(inRect, SettingInput.Current);
+
+    internal void DrawPage(Rect inRect, SettingInput input)
+    {
+        PageInput = input;
+        try
+        {
+            DrawRows(inRect);
+        }
+        finally
+        {
+            PageInput = null;
+        }
+
+        foreach (var setting in _settings)
+        {
+            setting.FinishChangeIfDone(input);
+        }
+    }
+
+    private void DrawRows(Rect inRect)
     {
         using var scrollView = GUIScope.ScrollView(inRect, _scrollViewStatus);
         var listingRect = scrollView.ViewRect;
@@ -120,11 +195,27 @@ public abstract class DeclaredSettings : ModSettings
         var top = listing.CurHeight;
         setting.Draw(listing);
         var height = listing.CurHeight - top;
-        if (setting.IsDefault || height <= 0f)
+        if (height <= 0f)
         {
             return;
         }
+        if (!setting.IsDefault)
+        {
+            DrawResetButton(listing, setting, top, height);
+        }
+        if (setting.IsWaitingForRestart)
+        {
+            SettingRows.RestartNotice(listing);
+        }
+    }
 
+    private static void DrawResetButton(
+        Listing_Standard listing,
+        ISetting setting,
+        float top,
+        float height
+    )
+    {
         var buttonRect = new Rect(
             listing.ColumnWidth + ResetColumnWidth - ResetIconSize,
             top + ((Math.Min(height, SettingRows.RowHeight) - ResetIconSize) / 2f),

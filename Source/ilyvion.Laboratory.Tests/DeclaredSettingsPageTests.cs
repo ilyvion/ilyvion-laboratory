@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
 using DevTools.Testing;
+using ilyvion.Laboratory.UI;
 
 namespace ilyvion.Laboratory.Tests;
 
@@ -56,6 +57,7 @@ internal sealed class DeclaredSettingsPageTests
     private static string? _clickedButton;
     private static float? _sliderPosition;
     private static string? _typedText;
+    private static string? _shownText;
     private static bool _clickResetIcon;
     private static int _resetIcons;
 
@@ -84,6 +86,7 @@ internal sealed class DeclaredSettingsPageTests
 
     private static bool OnTextField(string text, ref string __result)
     {
+        _shownText = text;
         __result = _typedText ?? text;
         return false;
     }
@@ -391,6 +394,176 @@ internal sealed class DeclaredSettingsPageTests
             Find.WindowStack.Windows.OfType<Dialog_MessageBox>().Single().buttonAAction();
             Expect.AreEqual(2, settings.Slider.Value);
             Expect.IsFalse(settings.Custom.Value, "A hidden setting is reset too");
+        });
+
+    /// <summary>
+    /// Records the calls of the callbacks of <see cref="PageSettings.Slider"/> and
+    /// <see cref="PageSettings.Field"/>.
+    /// </summary>
+    private static List<string> RecordChanges(PageSettings settings)
+    {
+        var calls = new List<string>();
+        foreach (var setting in new[] { settings.Slider, settings.Field })
+        {
+            setting.OnChanged = value => calls.Add($"{value}");
+            setting.OnChangeFinished = value => calls.Add($"finished {value}");
+        }
+        return calls;
+    }
+
+    private static void DrawPage(DeclaredSettings settings, SettingInput input) =>
+        DrawHooked(() => settings.DrawPage(new Rect(0f, 0f, 800f, 600f), input));
+
+    [Test]
+    public static IEnumerator DraggingASliderFinishesTheChangeWhenTheMouseIsReleased() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            var calls = RecordChanges(settings);
+            var held = new SettingInput(IsMouseHeld: true, IsTyping: false, FocusedControl: 0);
+
+            _sliderPosition = 5f;
+            DrawPage(settings, held);
+            _sliderPosition = 7f;
+            DrawPage(settings, held);
+            Expect.AreEqual("5,7", string.Join(",", calls));
+
+            _sliderPosition = null;
+            DrawPage(settings, held with { IsMouseHeld = false });
+            DrawPage(settings, held with { IsMouseHeld = false });
+            Expect.AreEqual("5,7,finished 7", string.Join(",", calls));
+        });
+
+    [Test]
+    public static IEnumerator ASliderThatIsDraggedBackDoesNotFinishAChange() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            var calls = RecordChanges(settings);
+            var held = new SettingInput(IsMouseHeld: true, IsTyping: false, FocusedControl: 0);
+
+            _sliderPosition = 5f;
+            DrawPage(settings, held);
+            _sliderPosition = 2f;
+            DrawPage(settings, held);
+            _sliderPosition = null;
+            DrawPage(settings, held with { IsMouseHeld = false });
+
+            Expect.AreEqual("5,2", string.Join(",", calls));
+        });
+
+    [Test]
+    public static IEnumerator TypingANumberFinishesTheChangeWhenTheFieldIsLeft() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            var calls = RecordChanges(settings);
+            var typing = new SettingInput(IsMouseHeld: false, IsTyping: true, FocusedControl: 7);
+
+            _typedText = "7";
+            DrawPage(settings, typing);
+            _typedText = "75";
+            DrawPage(settings, typing);
+            _typedText = null;
+            DrawPage(settings, typing with { IsTyping = false });
+            Expect.AreEqual("7,75", string.Join(",", calls));
+
+            DrawPage(settings, new SettingInput(false, false, FocusedControl: 0));
+            Expect.AreEqual("7,75,finished 75", string.Join(",", calls));
+        });
+
+    [Test]
+    public static IEnumerator SavingTheSettingsFinishesAChangeFirst() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            settings.Field.OnChangeFinished = _ => settings.Slider.Value = 9;
+            _typedText = "75";
+            DrawPage(settings, new SettingInput(false, IsTyping: true, FocusedControl: 7));
+            Expect.AreEqual(2, settings.Slider.Value, "Not finished");
+
+            const string Identifier = "ilyvion.Laboratory.Tests";
+            const string Handle = nameof(SavingTheSettingsFinishesAChangeFirst);
+            try
+            {
+                LoadedModManager.WriteModSettings(Identifier, Handle, settings);
+                Expect.AreEqual(9, settings.Slider.Value, "Finished");
+
+                var saved = LoadedModManager.ReadModSettings<PageSettings>(Identifier, Handle);
+                Expect.AreEqual(75, saved.Field.Value);
+                Expect.AreEqual(9, saved.Slider.Value, "Saved what the callback changed");
+            }
+            finally
+            {
+                File.Delete(LoadedModManager.GetSettingsFilename(Identifier, Handle));
+            }
+        });
+
+    [Test]
+    public static IEnumerator ATypedNumberThatIsNotValidStaysInTheFieldUntilItIsLeft() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            settings.Field.Validator = value => value % 100 == 0;
+            var focusedControl = GUIUtility.keyboardControl;
+            try
+            {
+                GUIUtility.keyboardControl = 7;
+                _typedText = "75";
+                DrawPage(settings);
+                Expect.AreEqual(600, settings.Field.Value, "Refused");
+
+                // The field would show the setting's value again if it had dropped the number.
+                _typedText = null;
+                DrawPage(settings);
+                Expect.AreEqual("75", _shownText, "While typing");
+
+                GUIUtility.keyboardControl = 8;
+                DrawPage(settings);
+                Expect.AreEqual("600", _shownText, "After leaving the field");
+
+                _typedText = "700";
+                DrawPage(settings);
+                Expect.AreEqual(700, settings.Field.Value, "Accepted");
+            }
+            finally
+            {
+                GUIUtility.keyboardControl = focusedControl;
+            }
+        });
+
+    [Test]
+    public static IEnumerator ChoicesThatAreNotValidCanNotBeSelected() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            settings.Mode.Validator = mode => mode != Mode.Fast;
+            _clickedButton = "Mode.Slow text";
+
+            DrawPage(settings);
+
+            var options = Find.WindowStack.Windows.OfType<FloatMenu>().Single().options;
+            Expect.IsFalse(options[0].Disabled, "Slow");
+            Expect.IsTrue(options[1].Disabled, "Fast");
+        });
+
+    [Test]
+    public static IEnumerator AChangeThatNeedsARestartIsToldBelowItsRow() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            string notice = "ilyvion.Laboratory.Settings.NeedsRestart".Translate();
+            var settings = new PageSettings();
+            settings.Slider.NeedsRestart = true;
+            DrawPage(settings);
+            Expect.IsFalse(_labels.Contains(notice), "Unchanged");
+
+            settings.Slider.Value = 7;
+            DrawPage(settings);
+
+            Expect.AreEqual(
+                $"Slider text,7,{notice},Stepped text",
+                string.Join(",", _labels.Skip(1).Take(4))
+            );
         });
 
     private sealed class NoDefaultRowSettings : DeclaredSettings
