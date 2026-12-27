@@ -19,6 +19,16 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     public override string SettingsCategory() => HasSettings ? Content.Name : "";
 
     /// <summary>
+    /// Draws the page of the mod's <see cref="DeclaredSettings"/>, if it has loaded such settings
+    /// with <see cref="Mod.GetSettings{T}"/>; otherwise nothing.
+    /// </summary>
+    public override void DoSettingsWindowContents(Rect inRect)
+    {
+        base.DoSettingsWindowContents(inRect);
+        (modSettings as DeclaredSettings)?.DrawPage(inRect);
+    }
+
+    /// <summary>
     /// Applies every Harmony patch in the assembly that declares this mod class.
     /// </summary>
     /// <param name="harmonyId">The Harmony id to patch with; defaults to the mod's package id.</param>

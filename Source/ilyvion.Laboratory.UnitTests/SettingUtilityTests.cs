@@ -1,0 +1,56 @@
+// SettingUtilityTests.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+namespace ilyvion.Laboratory.UnitTests;
+
+public class SettingUtilityTests
+{
+    [Theory]
+    [InlineData(3.4, 0, 10, 1.0, 3)]
+    [InlineData(3.5, 0, 10, 1.0, 4)]
+    [InlineData(-3.5, -10, 10, 1.0, -3)]
+    [InlineData(6, 5, 50, 5.0, 5)]
+    [InlineData(8, 5, 50, 5.0, 10)]
+    public void SnapsToTheNearestStep(
+        double value,
+        double min,
+        double max,
+        double step,
+        double expected
+    ) => Assert.Equal(expected, SettingUtility.Snap(value, min, max, step), 9);
+
+    [Fact]
+    public void StepsAreCountedFromTheLowestValue() =>
+        Assert.Equal(7, SettingUtility.Snap(6.5, 1, 20, 3), 9);
+
+    [Theory]
+    [InlineData(10)]
+    [InlineData(12)]
+    public void TheHighestValueCanBeReachedWhenTheStepsMissIt(double value) =>
+        Assert.Equal(10, SettingUtility.Snap(value, 0, 10, 3), 9);
+
+    [Fact]
+    public void AStepNeverGoesAboveTheHighestValue() =>
+        Assert.Equal(10, SettingUtility.Snap(9.5, 0, 10, 6), 9);
+
+    [Fact]
+    public void ValuesBelowTheLowestBecomeTheLowest() =>
+        Assert.Equal(1, SettingUtility.Snap(-5, 1, 10, 1), 9);
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0.0)]
+    public void AnyValueIsAllowedWithoutAStep(double? step) =>
+        Assert.Equal(1.2345, SettingUtility.Snap(1.2345, 0, 10, step), 9);
+
+    [Fact]
+    public void DecimalStepsGiveTheSameFloatAsTheNumberWrittenOut() =>
+        Assert.Equal(1.15f, (float)SettingUtility.Snap(1.16, 1, 3, 0.05));
+
+    [Fact]
+    public void TheTranslationKeyIsTheNameWithAnUpperCaseFirstLetter() =>
+        Assert.Equal(
+            "MyMod.Settings.MaxDistance",
+            SettingUtility.TranslationKey("MyMod.Settings.", "maxDistance")
+        );
+}

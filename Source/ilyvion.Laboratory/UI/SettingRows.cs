@@ -1,0 +1,180 @@
+// SettingRows.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+namespace ilyvion.Laboratory.UI;
+
+/// <summary>
+/// The default rows of declared settings.
+/// </summary>
+internal static class SettingRows
+{
+    public const float RowHeight = 30f;
+
+    private const float CheckboxSize = 24f;
+    private const float Spacing = 10f;
+
+    // The limits of the game's numeric fields.
+    private const float FieldLimit = 1E+09f;
+
+    /// <summary>Returns what draws the default row of <paramref name="setting"/>.</summary>
+    public static Action<Listing_Standard> DefaultFor<T>(Setting<T> setting)
+        where T : struct
+    {
+        switch ((object)setting)
+        {
+            case Setting<bool> flag:
+                return listing => Checkbox(listing, flag);
+            case Setting<int> number:
+                return Number(
+                    number,
+                    value => value,
+                    value => (int)Math.Round(value, MidpointRounding.AwayFromZero),
+                    defaultStep: 1
+                );
+            case Setting<float> number:
+                return Number(number, value => value, value => (float)value, defaultStep: null);
+            default:
+                if (typeof(T).IsEnum)
+                {
+                    return listing => Dropdown(listing, setting);
+                }
+                return _ =>
+                    Log.ErrorOnce(
+                        $"The setting '{setting.Name}' has no {nameof(setting.DrawRow)}, and there "
+                            + $"is no default row for the type {typeof(T)}.",
+                        setting.GetHashCode()
+                    );
+        }
+    }
+
+    private static void Checkbox(Listing_Standard listing, Setting<bool> setting)
+    {
+        var label = setting.LabelText;
+        var height = TextCache.Height(label, listing.ColumnWidth - CheckboxSize - Spacing);
+        var rect = listing.GetRect(Math.Max(height, CheckboxSize));
+        listing.Gap(listing.verticalSpacing);
+
+        DrawTooltip(rect, setting.TooltipText);
+        var value = setting.Value;
+        Widgets.CheckboxLabeled(rect, label, ref value);
+        setting.Value = value;
+    }
+
+    private static Action<Listing_Standard> Number<T>(
+        Setting<T> setting,
+        Func<T, double> toDouble,
+        Func<double, T> fromDouble,
+        double? defaultStep
+    )
+        where T : struct, IFormattable
+    {
+        NumericField<T>? field = null;
+        return listing =>
+        {
+            var rect = LabeledRow(listing, setting);
+            if (setting is { Min: { } min, Max: { } max })
+            {
+                Slider(rect, min, max);
+                return;
+            }
+
+            field ??= new NumericField<T>(setting.Value);
+            field.Value = setting.Value;
+            if (
+                field.DrawAndCheckChanged(
+                    rect,
+                    (float)(setting.Min ?? -FieldLimit),
+                    (float)(setting.Max ?? FieldLimit)
+                )
+            )
+            {
+                setting.Value = field.Value;
+            }
+        };
+
+        void Slider(Rect rect, double min, double max)
+        {
+            var valueRect = rect.LeftPart(0.3f);
+            using (GUIScope.TextAnchor(TextAnchor.MiddleRight))
+            {
+                Widgets.Label(valueRect, setting.ValueText(setting.Value));
+            }
+
+            var sliderRect = rect;
+            sliderRect.xMin = valueRect.xMax + Spacing;
+            // A value outside the limits must not count as moved by the player, which would change
+            // the setting by only looking at it.
+            var position = Mathf.Clamp((float)toDouble(setting.Value), (float)min, (float)max);
+#if v1_4
+            var newPosition = Widgets.HorizontalSlider_NewTemp(
+#else
+            var newPosition = Widgets.HorizontalSlider(
+#endif
+                sliderRect,
+                position,
+                (float)min,
+                (float)max,
+                middleAlignment: true
+            );
+            if (newPosition != position)
+            {
+                setting.Value = fromDouble(
+                    SettingUtility.Snap(newPosition, min, max, setting.Step ?? defaultStep)
+                );
+            }
+        }
+    }
+
+    private static void Dropdown<T>(Listing_Standard listing, Setting<T> setting)
+        where T : struct
+    {
+        var rect = LabeledRow(listing, setting);
+        if (Widgets.ButtonText(rect, setting.ValueText(setting.Value)))
+        {
+            var options = Enum.GetValues(typeof(T))
+                .Cast<T>()
+                .Distinct()
+                .Select(value => new FloatMenuOption(
+                    setting.ValueText(value),
+                    () => setting.Value = value
+                ))
+                .ToList();
+            Find.WindowStack.Add(new FloatMenu(options));
+        }
+    }
+
+    /// <summary>
+    /// Draws the label of <paramref name="setting"/> in the left half of the next row of
+    /// <paramref name="listing"/>, and returns the rectangle for its control in the right half.
+    /// </summary>
+    private static Rect LabeledRow<T>(Listing_Standard listing, Setting<T> setting)
+        where T : struct
+    {
+        var label = setting.LabelText;
+        var labelWidth = (listing.ColumnWidth / 2f) - Spacing;
+        var rect = listing.GetRect(Math.Max(TextCache.Height(label, labelWidth), RowHeight));
+        listing.Gap(listing.verticalSpacing);
+
+        var labelRect = rect;
+        labelRect.width = labelWidth;
+        DrawTooltip(labelRect, setting.TooltipText);
+        using (GUIScope.TextAnchor(TextAnchor.MiddleLeft))
+        {
+            Widgets.Label(labelRect, label);
+        }
+
+        var controlRect = rect.RightHalf();
+        controlRect.y += (controlRect.height - RowHeight) / 2f;
+        controlRect.height = RowHeight;
+        return controlRect;
+    }
+
+    private static void DrawTooltip(Rect rect, string? tooltip)
+    {
+        if (!tooltip.NullOrEmpty())
+        {
+            Widgets.DrawHighlightIfMouseover(rect);
+            TooltipHandler.TipRegion(rect, tooltip);
+        }
+    }
+}

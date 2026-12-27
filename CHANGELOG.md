@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GUIScope has Enabled and Matrix, with which mods can turn off controls or change the GUI matrix for a part of their interface, and have the previous state restored afterwards, also after an error.
 - The mod health window and the copied health report list the mods that were updated, added or removed since the loaded save was written, and whether RimWorld itself was updated, to help find out why something stopped working. This covers all active mods, not only those that use ilyvion's Laboratory. For a mod without a version, it says whether the mod's files changed. Saves from before this update don't have the versions of the mods, so it only works for them once you have saved the game again.
 - Mods can add submenus to float menus with FloatSubMenu, an option that opens another menu beside it when the mouse is moved over it or it is clicked. Submenus can have submenus of their own, and choosing an option closes all of the menus.
+- Mods can declare each of their settings once, as a Setting field in a class that derives from DeclaredSettings. The library then saves the settings and draws the mod's settings page: a checkbox for an on/off setting, a slider or a text field for a number, and a dropdown for a list of choices. A setting that was changed has a button beside it to reset it, and another button resets all of them. Mods can draw a setting's row themselves, or only show it under a condition.
 
 ### Fixed
 

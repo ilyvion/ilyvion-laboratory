@@ -1,0 +1,431 @@
+// DeclaredSettingsPageTests.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+using DevTools.Testing;
+
+namespace ilyvion.Laboratory.Tests;
+
+[TestFixture(TestType.MainMenu)]
+internal sealed class DeclaredSettingsPageTests
+{
+    private const string Prefix = "ilyvion.Laboratory.Tests.Settings.";
+
+    private enum Mode
+    {
+        Slow,
+        Fast,
+    }
+
+    private sealed class PageSettings : DeclaredSettings
+    {
+        public readonly Setting<bool> Flag = new("flag", false);
+        public readonly Setting<int> Slider = new("slider", 2) { Min = 0, Max = 10 };
+        public readonly Setting<float> Stepped = new("stepped", 1.5f)
+        {
+            Min = 1,
+            Max = 3,
+            Step = 0.05,
+        };
+        public readonly Setting<int> Field = new("field", 600) { Min = 0 };
+        public readonly Setting<Mode> Mode = new("mode", DeclaredSettingsPageTests.Mode.Slow);
+        public readonly Setting<int> Hours = new("hours", 5000)
+        {
+            Min = 2500,
+            Max = 25000,
+            Step = 2500,
+            ValueLabel = ticks => $"{ticks / 2500} hours",
+        };
+        public readonly Setting<bool> Custom = new("custom", false);
+
+        public PageSettings()
+        {
+            Custom.VisibleWhen = () => Flag;
+            Custom.DrawRow = (listing, setting) =>
+            {
+                setting.DrawDefaultRow(listing);
+                _ = listing.Label("Warning");
+            };
+        }
+    }
+
+    // What the hooks below saw, and what they answer in place of the player.
+    private static readonly List<string> _labels = [];
+    private static readonly List<string> _buttons = [];
+    private static readonly List<(float Min, float Max)> _sliders = [];
+    private static string? _clickedCheckbox;
+    private static string? _clickedButton;
+    private static float? _sliderPosition;
+    private static string? _typedText;
+    private static bool _clickResetIcon;
+    private static int _resetIcons;
+
+    private static bool OnLabel(string label)
+    {
+        _labels.Add(label);
+        return true;
+    }
+
+    private static bool OnCheckbox(string label, ref bool checkOn)
+    {
+        _labels.Add(label);
+        if (label == _clickedCheckbox)
+        {
+            checkOn = !checkOn;
+        }
+        return false;
+    }
+
+    private static bool OnSlider(float value, float min, float max, ref float __result)
+    {
+        _sliders.Add((min, max));
+        __result = _sliderPosition ?? value;
+        return false;
+    }
+
+    private static bool OnTextField(string text, ref string __result)
+    {
+        __result = _typedText ?? text;
+        return false;
+    }
+
+    private static bool OnButtonText(string label, ref bool __result)
+    {
+        _buttons.Add(label);
+        __result = label == _clickedButton;
+        return false;
+    }
+
+    private static bool OnButtonImage(Texture2D tex, ref bool __result)
+    {
+        if (tex != TexUI.RotLeftTex)
+        {
+            return true;
+        }
+        _resetIcons++;
+        __result = _clickResetIcon;
+        return false;
+    }
+
+    private static ScopedMethodHook Hook(string method, string prefix, params Type[] parameters)
+    {
+        // The last parameters differ between game versions, so only the first ones are given, and
+        // the shortest overload with them is used.
+        var original = typeof(Widgets)
+            .GetMethods()
+            .OrderBy(candidate => candidate.GetParameters().Length)
+            .First(candidate =>
+                candidate.Name == method
+                && candidate
+                    .GetParameters()
+                    .Take(parameters.Length)
+                    .Select(parameter => parameter.ParameterType)
+                    .SequenceEqual(parameters)
+            );
+        return new(original, prefix: new HarmonyMethod(typeof(DeclaredSettingsPageTests), prefix));
+    }
+
+    /// <summary>
+    /// Draws the page of <paramref name="settings"/> once while the hooks stand in for the player.
+    /// </summary>
+    private static void DrawPage(DeclaredSettings settings) =>
+        DrawHooked(() => settings.DrawPage(new Rect(0f, 0f, 800f, 600f)));
+
+    private static void DrawHooked(Action draw)
+    {
+        _labels.Clear();
+        _buttons.Clear();
+        _sliders.Clear();
+        _resetIcons = 0;
+
+        using var label = Hook(
+            nameof(Widgets.Label),
+            nameof(OnLabel),
+            typeof(Rect),
+            typeof(string)
+        );
+        using var checkbox = Hook(nameof(Widgets.CheckboxLabeled), nameof(OnCheckbox));
+        using var slider = Hook(
+            nameof(Widgets.HorizontalSlider),
+            nameof(OnSlider),
+            typeof(Rect),
+            typeof(float)
+        );
+        using var textField = Hook(
+            nameof(Widgets.TextField),
+            nameof(OnTextField),
+            typeof(Rect),
+            typeof(string)
+        );
+        using var buttonText = Hook(
+            nameof(Widgets.ButtonText),
+            nameof(OnButtonText),
+            typeof(Rect),
+            typeof(string),
+            typeof(bool),
+            typeof(bool),
+            typeof(bool)
+        );
+        using var buttonImage = Hook(
+            nameof(Widgets.ButtonImage),
+            nameof(OnButtonImage),
+            typeof(Rect),
+            typeof(Texture2D),
+            typeof(bool)
+        );
+        draw();
+    }
+
+    private static StateRestorer _restorer = null!;
+
+    [SetUp]
+    public static void TranslateSettings()
+    {
+        _clickedCheckbox = null;
+        _clickedButton = null;
+        _sliderPosition = null;
+        _typedText = null;
+        _clickResetIcon = false;
+
+        _restorer = new StateRestorer();
+        foreach (
+            var name in new[]
+            {
+                "Flag",
+                "Slider",
+                "Stepped",
+                "Field",
+                "Mode",
+                "Mode.Slow",
+                "Mode.Fast",
+                "Hours",
+                "Custom",
+            }
+        )
+        {
+            _restorer.SetTranslation(Prefix + name, $"{name} text");
+        }
+        _restorer.SetTranslation(Prefix + "Flag.Tip", "Flag tip");
+    }
+
+    [TearDown]
+    public static void CloseWindowsAndRestoreTranslations()
+    {
+        _restorer.Dispose();
+        foreach (
+            var window in Find
+                .WindowStack.Windows.Where(window => window is FloatMenu or Dialog_MessageBox)
+                .ToList()
+        )
+        {
+            _ = Find.WindowStack.TryRemove(window, doCloseSound: false);
+        }
+    }
+
+    [Test]
+    public static IEnumerator RowsAreDrawnInTheOrderOfDeclarationWithTheirTranslations() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            DrawPage(new PageSettings());
+
+            var stepped = 1.5f.ToString(CultureInfo.CurrentCulture);
+            Expect.AreEqual(
+                $"Flag text|Slider text|2|Stepped text|{stepped}|Field text|Mode text|Hours text|2 hours",
+                string.Join("|", _labels)
+            );
+            Expect.AreEqual("Mode.Slow text", _buttons[0]);
+        });
+
+    [Test]
+    public static IEnumerator ASettingIsOnlyDrawnWhileItsConditionIsMet() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            DrawPage(settings);
+            Expect.IsFalse(_labels.Contains("Custom text"), "Hidden");
+
+            settings.Flag.Value = true;
+            DrawPage(settings);
+            Expect.IsTrue(_labels.Contains("Custom text"), "Visible");
+        });
+
+    [Test]
+    public static IEnumerator ACustomRowCanAddToTheDefaultRow() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            settings.Flag.Value = true;
+
+            DrawPage(settings);
+
+            Expect.AreEqual(
+                "Custom text,Warning",
+                string.Join(",", _labels.Skip(_labels.Count - 2))
+            );
+        });
+
+    [Test]
+    public static IEnumerator LabelsAndTooltipsCanBeReplaced() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            Expect.AreEqual("Flag tip", settings.Flag.TooltipText);
+            Expect.IsNull(settings.Slider.TooltipText, "No tooltip is translated");
+
+            settings.Flag.Label = () => "Other label";
+            settings.Flag.Tooltip = () => "Other tip";
+
+            Expect.AreEqual("Other tip", settings.Flag.TooltipText);
+            DrawPage(settings);
+            Expect.AreEqual("Other label", _labels[0]);
+        });
+
+    [Test]
+    public static IEnumerator ClickingACheckboxChangesTheSetting() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            _clickedCheckbox = "Flag text";
+
+            DrawPage(settings);
+
+            Expect.IsTrue(settings.Flag.Value);
+        });
+
+    [Test]
+    public static IEnumerator MovingASliderChangesTheSettingInSteps() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            _sliderPosition = 2.62f;
+
+            DrawPage(settings);
+
+            Expect.AreEqual("(0, 10),(1, 3),(2500, 25000)", string.Join(",", _sliders));
+            Expect.AreEqual(3, settings.Slider.Value);
+            Expect.AreEqual(2.6f, settings.Stepped.Value);
+
+            _sliderPosition = 11000f;
+            DrawPage(settings);
+            Expect.AreEqual(10000, settings.Hours.Value);
+        });
+
+    [Test]
+    public static IEnumerator DrawingThePageDoesNotChangeValuesOutsideTheLimitsOrBetweenSteps() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            settings.Slider.Value = 50;
+            settings.Stepped.Value = 1.2345f;
+            settings.Field.Value = -5;
+
+            DrawPage(settings);
+
+            Expect.AreEqual(50, settings.Slider.Value);
+            Expect.AreEqual(1.2345f, settings.Stepped.Value);
+            Expect.AreEqual(-5, settings.Field.Value);
+        });
+
+    [Test]
+    public static IEnumerator TypingANumberChangesTheSetting() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            _typedText = "750";
+
+            DrawPage(settings);
+            Expect.AreEqual(750, settings.Field.Value);
+
+            // The text has to follow the reset, or it would be read back as the value.
+            _typedText = null;
+            settings.Field.Reset();
+            DrawPage(settings);
+            Expect.AreEqual(600, settings.Field.Value);
+        });
+
+    [Test]
+    public static IEnumerator TheDropdownListsTheValuesAndSetsTheChosenOne() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            _clickedButton = "Mode.Slow text";
+
+            DrawPage(settings);
+
+            var options = Find.WindowStack.Windows.OfType<FloatMenu>().Single().options;
+            Expect.AreEqual(
+                "Mode.Slow text,Mode.Fast text",
+                string.Join(",", options.Select(option => option.Label))
+            );
+            options[1].action();
+            Expect.AreEqual(Mode.Fast, settings.Mode.Value);
+        });
+
+    [Test]
+    public static IEnumerator OnlySettingsThatDifferFromTheirDefaultHaveAResetButton() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            DrawPage(settings);
+            Expect.AreEqual(0, _resetIcons);
+
+            settings.Slider.Value = 7;
+            _clickResetIcon = true;
+            DrawPage(settings);
+
+            Expect.AreEqual(1, _resetIcons);
+            Expect.AreEqual(2, settings.Slider.Value);
+        });
+
+    [Test]
+    public static IEnumerator ResettingAllSettingsAsksForConfirmation() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new PageSettings();
+            settings.Slider.Value = 7;
+            settings.Custom.Value = true;
+            _clickedButton = "ilyvion.Laboratory.Settings.ResetAll".Translate();
+
+            DrawPage(settings);
+
+            Expect.AreEqual(7, settings.Slider.Value, "Not confirmed yet");
+            Find.WindowStack.Windows.OfType<Dialog_MessageBox>().Single().buttonAAction();
+            Expect.AreEqual(2, settings.Slider.Value);
+            Expect.IsFalse(settings.Custom.Value, "A hidden setting is reset too");
+        });
+
+    private sealed class NoDefaultRowSettings : DeclaredSettings
+    {
+        public readonly Setting<long> Big = new("big", 1L);
+        public readonly Setting<bool> Flag = new("flag", false);
+    }
+
+    [Test]
+    [ErrorsAllowed("The setting 'big' has no DrawRow")]
+    public static IEnumerator ATypeWithoutADefaultRowIsReportedAndTheOthersAreDrawn() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var errors = LogCapture
+                .Run(() => DrawPage(new NoDefaultRowSettings()))
+                .Count(message => message.Type == LogType.Error);
+
+            Expect.AreEqual(1, errors);
+            Expect.AreEqual("Flag text", string.Join(",", _labels));
+        });
+
+    private sealed class PageMod(ModContentPack content) : IlyvionMod(content);
+
+    [Test]
+    public static IEnumerator AModDrawsItsDeclaredSettingsOnceTheyAreLoaded() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var mod = new PageMod(IlyvionModTests.CreateMod().Content);
+            var rect = new Rect(0f, 0f, 800f, 600f);
+
+            DrawHooked(() => mod.DoSettingsWindowContents(rect));
+            Expect.IsEmpty(_labels);
+
+            _ = mod.GetSettings<PageSettings>();
+            DrawHooked(() => mod.DoSettingsWindowContents(rect));
+            Expect.IsTrue(_labels.Contains("Flag text"), string.Join(",", _labels));
+        });
+}
