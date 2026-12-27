@@ -36,18 +36,54 @@ internal static class MouseInput
     /// <param name="position">UI units from the top left corner of the screen.</param>
     public static void Send(EventType type, int button, Vector2 position)
     {
-        if (!hooked)
+        Hook();
+        Pending.Enqueue(new(type, button, position));
+    }
+
+    /// <summary>Moves the pointer the game sees, until the physical mouse moves.</summary>
+    /// <param name="position">UI units from the top left corner of the screen.</param>
+    public static void MovePointer(Vector2 position)
+    {
+        Hook();
+        pointer = position;
+        physicalPosition = Input.mousePosition;
+    }
+
+    /// <summary>
+    /// Whether to report that the left button is held to the game's drag check, which on Linux asks
+    /// for the physical mouse.
+    /// </summary>
+    public static bool IsDragging { get; set; }
+
+    private static bool ReportDrag(ref bool __result)
+    {
+        if (!IsDragging)
         {
-            var harmony = new Harmony("ilyvion.Laboratory.BridgeTools");
-            _ = harmony.Patch(
-                AccessTools.PropertyGetter(typeof(Verse.UI), nameof(Verse.UI.MousePositionOnUI)),
-                prefix: new HarmonyMethod(typeof(MouseInput), nameof(UsePointerOnUI))
-            );
-            HookEngine(harmony);
-            hooked = true;
+            return true;
         }
 
-        Pending.Enqueue(new(type, button, position));
+        __result = true;
+        return false;
+    }
+
+    private static void Hook()
+    {
+        if (hooked)
+        {
+            return;
+        }
+
+        var harmony = new Harmony("ilyvion.Laboratory.BridgeTools");
+        _ = harmony.Patch(
+            AccessTools.PropertyGetter(typeof(Verse.UI), nameof(Verse.UI.MousePositionOnUI)),
+            prefix: new HarmonyMethod(typeof(MouseInput), nameof(UsePointerOnUI))
+        );
+        _ = harmony.Patch(
+            AccessTools.Method(typeof(UnityGUIBugsFixer), nameof(UnityGUIBugsFixer.MouseDrag)),
+            prefix: new HarmonyMethod(typeof(MouseInput), nameof(ReportDrag))
+        );
+        HookEngine(harmony);
+        hooked = true;
     }
 
     private static PendingEvent TakePending()
