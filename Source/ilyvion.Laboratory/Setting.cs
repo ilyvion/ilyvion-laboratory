@@ -43,6 +43,15 @@ internal interface ISetting
     /// <summary>Runs the callbacks for a changed value.</summary>
     void NotifyChanged();
 
+    /// <summary>
+    /// Returns a function that sets the current value again without running callbacks, and returns
+    /// whether <see cref="NotifyChanged"/> has to be called to run them.
+    /// </summary>
+    Func<bool> CaptureValue();
+
+    /// <summary>Whether setting or resetting the value does nothing.</summary>
+    bool IsReadOnly { get; set; }
+
     void Expose();
 
     /// <summary>
@@ -122,6 +131,9 @@ public sealed class Setting<T> : ISetting
     private Action<Listing_Standard>? _drawDefaultRow;
     private bool _isDrawingEditor;
 
+    // Whether a snapshot is running callbacks for the values it restored.
+    private bool _isReadOnly;
+
     // Whether the values above have the current names of all defs that have been renamed.
     private bool _hasCurrentNames;
 
@@ -186,10 +198,7 @@ public sealed class Setting<T> : ISetting
         {
             ArgumentNullException.ThrowIfNull(value);
             FollowRenames();
-            if (_type.HasDefs && CanFollowRenames)
-            {
-                value = _type.FollowRenames(value);
-            }
+            value = WithCurrentNames(value);
             if (IsValid(value) && Assign(value))
             {
                 NotifyChanged();
@@ -359,6 +368,14 @@ public sealed class Setting<T> : ISetting
     }
 
     /// <summary>
+    /// Remembers the values of all settings in the same settings class, since the callbacks of this
+    /// one may change others. A setting that isn't in one is remembered alone.
+    /// </summary>
+    /// <returns>The snapshot, which can restore the values.</returns>
+    [SinceVersion(0, 37, 0)]
+    public SettingsSnapshot TakeSnapshot() => Owner?.TakeSnapshot() ?? new SettingsSnapshot([this]);
+
+    /// <summary>
     /// Returns whether <see cref="Validator"/> accepts <paramref name="value"/>, or can't check it
     /// because it refers to a def that isn't loaded.
     /// </summary>
@@ -457,7 +474,7 @@ public sealed class Setting<T> : ISetting
     /// </summary>
     private bool Assign(T value)
     {
-        if (AreEqual(Value, value))
+        if (_isReadOnly || AreEqual(Value, value))
         {
             return false;
         }
@@ -538,6 +555,9 @@ public sealed class Setting<T> : ISetting
         _loadedValue = _type.FollowRenames(_loadedValue);
     }
 
+    private T WithCurrentNames(T value) =>
+        _type.HasDefs && CanFollowRenames ? _type.FollowRenames(value) : value;
+
     private bool AreEqual(T a, T b) => _type.AreEqual(a, b);
 
     DeclaredSettings? ISetting.Owner
@@ -568,6 +588,24 @@ public sealed class Setting<T> : ISetting
     bool ISetting.ResetValue() => Assign(Default);
 
     void ISetting.NotifyChanged() => NotifyChanged();
+
+    Func<bool> ISetting.CaptureValue()
+    {
+        var value = Value;
+        var loadedValue = _loadedValue;
+        return () =>
+        {
+            var isChange = Assign(WithCurrentNames(value));
+            _loadedValue = WithCurrentNames(loadedValue);
+            return isChange;
+        };
+    }
+
+    bool ISetting.IsReadOnly
+    {
+        get => _isReadOnly;
+        set => _isReadOnly = value;
+    }
 
     void ISetting.Expose()
     {

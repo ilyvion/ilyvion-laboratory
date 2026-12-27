@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Declared settings can hold a def with DefReference, which players choose from a searchable list. The setting can be read before the game has loaded any defs, keeps its value while the mod that adds the def isn't active, and follows defs that are renamed with a MigrationDef.
 - Declared settings can hold lists and dictionaries, declared as IReadOnlyList and IReadOnlyDictionary. They are only on the settings page if the mod draws them.
 - Mods can register an editor for a type with RegisterEditor, which draws the rows of all of their declared settings of that type.
+- Mods can remember and restore their declared settings with TakeSnapshot, such as in tests.
 
 ### Fixed
 

@@ -202,6 +202,14 @@ public abstract class DeclaredSettings : ModSettings
     }
 
     /// <summary>
+    /// Remembers the values of all settings, including those that are hidden from the page, so that a
+    /// test can change them and put them back.
+    /// </summary>
+    /// <returns>The snapshot, which can restore the values.</returns>
+    [SinceVersion(0, 37, 0)]
+    public SettingsSnapshot TakeSnapshot() => new(_settings);
+
+    /// <summary>
     /// Draws a scrollable page with a row for each visible setting, and a button that resets all
     /// settings. A setting that doesn't have its default value is marked, and has a button to reset
     /// it.
