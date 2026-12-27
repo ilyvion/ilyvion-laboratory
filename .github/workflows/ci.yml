@@ -29,3 +29,8 @@ jobs:
                 LICENSE.Apache-2.0
                 LICENSE.MIT
                 LICENSE.Content
+
+    # Builds rimworld-utils' TestKit, which has helpers for the Laboratory's settings and Scribe
+    # streams, against this commit.
+    check_testkit:
+        uses: ilyvion/rimworld-utils/.github/workflows/check_testkit.yml@main
