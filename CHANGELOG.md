@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-27
+
 ### Added
 
 - Mods can use FailureGuard to turn off a feature that keeps failing, such as a patch that runs every tick, so that it doesn't cause the same error over and over. By default, a feature is off after 3 errors, until the game is restarted. The mod health window has a 'Features' tab with the features that had errors, and the copied health report lists them too. A mod is red while such a feature has errors, and amber once it is turned off.
@@ -592,7 +594,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First implementation of the library.
 
-[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.36.0...HEAD
+[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.37.0...HEAD
+[0.37.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.36.0..v0.37.0
 [0.36.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.35.0..v0.36.0
 [0.35.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.34.0..v0.35.0
 [0.34.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.33.0..v0.34.0
