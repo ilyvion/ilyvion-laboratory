@@ -9,10 +9,13 @@ namespace ilyvion.LaboratoryMod;
 /// Saves the versions of the active mods with the game, and compares them with the running ones when
 /// the save is loaded.
 /// </summary>
-#pragma warning disable CS9113 // Parameter is unread.
-internal sealed class SavedModVersions(Game _) : GameComponent
-#pragma warning restore CS9113 // Parameter is unread.
+internal sealed class SavedModVersions : IExposable
 {
+    /// <summary>
+    /// What the save being loaded has, or <see langword="null"/> if it has no versions.
+    /// </summary>
+    private static SavedModVersions? _loaded;
+
     private string? _gameVersion;
     private List<SavedMod>? _mods;
 
@@ -45,9 +48,36 @@ internal sealed class SavedModVersions(Game _) : GameComponent
         );
     }
 
-    public override void ExposeData()
+    /// <summary>
+    /// Writes the versions to the game being saved, or reads them from the one being loaded.
+    /// </summary>
+    internal static void ExposeWithGame()
     {
-        base.ExposeData();
+        var versions = Scribe.mode == LoadSaveMode.Saving ? new SavedModVersions() : null;
+        Scribe_Deep.Look(ref versions, "ilyvion.Laboratory.SavedModVersions");
+        if (Scribe.mode == LoadSaveMode.LoadingVars)
+        {
+            _loaded = versions;
+        }
+    }
+
+    /// <summary>
+    /// Compares the versions in the save that was just loaded with the running ones.
+    /// </summary>
+    internal static void FindChanges()
+    {
+        var loaded = _loaded;
+        _loaded = null;
+        Changes = ChangesSinceSave.Find(
+            loaded?._gameVersion,
+            loaded?._mods?.Where(mod => mod != null).Select(mod => mod.Snapshot).ToList(),
+            VersionControl.CurrentVersionStringWithRev,
+            RunningMods
+        );
+    }
+
+    public void ExposeData()
+    {
         if (Scribe.mode == LoadSaveMode.Saving)
         {
             _gameVersion = VersionControl.CurrentVersionStringWithRev;
@@ -56,14 +86,6 @@ internal sealed class SavedModVersions(Game _) : GameComponent
         Scribe_Values.Look(ref _gameVersion, "gameVersion");
         Scribe_Collections.Look(ref _mods, "mods", LookMode.Deep);
     }
-
-    public override void LoadedGame() =>
-        Changes = ChangesSinceSave.Find(
-            _gameVersion,
-            _mods?.Where(mod => mod != null).Select(mod => mod.Snapshot).ToList(),
-            VersionControl.CurrentVersionStringWithRev,
-            RunningMods
-        );
 
     private sealed class SavedMod : IExposable
     {

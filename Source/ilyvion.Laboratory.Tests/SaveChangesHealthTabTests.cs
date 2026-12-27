@@ -33,16 +33,26 @@ internal sealed class SaveChangesHealthTabTests
         return restorer;
     }
 
+    private sealed class FakeGame : IExposable
+    {
+        public void ExposeData() => SavedModVersions.ExposeWithGame();
+    }
+
     /// <summary>Saves the running mods and loads them while others are running.</summary>
     private static void SaveAndLoadWith(params ModSnapshot[] running)
     {
-        SavedModVersions loaded = new(null!);
         ScribeRoundTrip.Run(
-            new SavedModVersions(null!),
-            loaded,
+            new FakeGame(),
+            new FakeGame(),
             beforeLoad: () => SavedModVersions.RunningMods = running
         );
-        loaded.LoadedGame();
+        SavedModVersions.FindChanges();
+    }
+
+    private static void LoadSaveWithoutVersions()
+    {
+        ScribeRoundTrip.Load("<root><other>1</other></root>", new FakeGame());
+        SavedModVersions.FindChanges();
     }
 
     [Test]
@@ -119,12 +129,11 @@ internal sealed class SaveChangesHealthTabTests
         Expect.AreEqual(0, _tabs.Count, "Tabs");
     }
 
-    // The game adds the component to a save that doesn't have it without exposing it.
     [Test]
     public static IEnumerator ASaveWithoutVersionsIsShownAsUnknown()
     {
         using var restorer = PinStateAndMods(_other);
-        new SavedModVersions(null!).LoadedGame();
+        LoadSaveWithoutVersions();
 
         yield return Draw(new HealthWindow());
 
@@ -135,7 +144,7 @@ internal sealed class SaveChangesHealthTabTests
     public static void LeavingTheGameForgetsTheChanges()
     {
         using var restorer = PinStateAndMods(_other);
-        new SavedModVersions(null!).LoadedGame();
+        LoadSaveWithoutVersions();
         Expect.IsNotNull(SavedModVersions.Changes);
 
         LeavingGameCoroutinesTests.WithGame(_ => MemoryUtility.ClearAllMapsAndWorld());

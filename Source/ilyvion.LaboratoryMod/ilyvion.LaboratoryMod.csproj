@@ -11,6 +11,7 @@
     <ItemGroup>
         <Publicize Include="Assembly-CSharp:Verse.Root.destroyed" />
         <Publicize Include="Assembly-CSharp:Verse.FloatMenu.UpdateBaseColor" />
+        <Publicize Include="Assembly-CSharp:Verse.Game.ExposeSmallComponents" />
         <Publicize Include="Assembly-CSharp:Verse.XmlInheritance.GetBestParentFor" />
         <Publicize Include="Assembly-CSharp:Verse.XmlInheritance+XmlInheritanceNode" />
         <Publicize Include="Assembly-CSharp:Verse.XmlInheritance.unresolvedNodes" />

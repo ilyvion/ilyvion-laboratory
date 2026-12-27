@@ -54,6 +54,8 @@ internal sealed class IlyvionsLaboratoryMod : IlyvionMod
         }
     }
 
+    protected internal override void OnGameLoaded(Game game) => SavedModVersions.FindChanges();
+
     private void TurnOffModUpdates()
     {
         Settings.SetShowModUpdates(false);
