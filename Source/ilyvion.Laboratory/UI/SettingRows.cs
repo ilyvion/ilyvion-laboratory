@@ -1,6 +1,8 @@
 // SettingRows.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
+using ilyvion.Laboratory.UI.ColorPicker;
+
 namespace ilyvion.Laboratory.UI;
 
 /// <summary>
@@ -45,7 +47,7 @@ internal static class SettingRows
 
     /// <summary>Returns what draws the default row of <paramref name="setting"/>.</summary>
     public static Action<Listing_Standard> DefaultFor<T>(Setting<T> setting)
-        where T : struct
+        where T : notnull
     {
         switch ((object)setting)
         {
@@ -60,16 +62,22 @@ internal static class SettingRows
                 );
             case Setting<float> number:
                 return Number(number, value => value, value => (float)value, defaultStep: null);
+            case Setting<Color> color:
+                return listing => ColorButton(listing, color);
             default:
                 if (typeof(T).IsEnum)
                 {
                     return listing => Dropdown(listing, setting);
                 }
-                return _ =>
-                    Log.ErrorOnce(
-                        $"The setting '{setting.Name}' has no {nameof(setting.DrawRow)}, and there "
-                            + $"is no default row for the type {typeof(T)}.",
-                        setting.GetHashCode()
+                return SettingType<T>.Instance.DefaultRow(setting)
+                    ?? (
+                        _ =>
+                            Log.ErrorOnce(
+                                $"The setting '{setting.Name}' has no {nameof(setting.DrawRow)}, "
+                                    + "and there is no editor or default row for the type "
+                                    + $"{typeof(T)}.",
+                                setting.GetHashCode()
+                            )
                     );
         }
     }
@@ -186,8 +194,76 @@ internal static class SettingRows
         }
     }
 
+    private static void ColorButton(Listing_Standard listing, Setting<Color> setting)
+    {
+        var rect = LabeledRow(listing, setting);
+        Widgets.DrawBoxSolidWithOutline(rect, setting.Value, Color.gray);
+        // An invisible button doesn't obey GUI.enabled.
+        if (GUI.enabled)
+        {
+            Widgets.DrawHighlightIfMouseover(rect);
+            if (Widgets.ButtonInvisible(rect))
+            {
+                Find.WindowStack.Add(
+                    new Dialog_ColorPicker(
+                        setting.Value,
+                        color => setting.Value = color,
+                        setting.IsValid
+                    )
+                );
+            }
+        }
+    }
+
+    /// <summary>
+    /// Draws a row with a button that shows the def and opens a list to choose another from.
+    /// </summary>
+    public static void DefButton<TDef>(
+        Listing_Standard listing,
+        Setting<DefReference<TDef>> setting
+    )
+        where TDef : Def
+    {
+        var rect = LabeledRow(listing, setting);
+        if (Widgets.ButtonText(rect, setting.ValueText(setting.Value), active: GUI.enabled))
+        {
+            Find.WindowStack.Add(new ChooseDefWindow(setting.LabelText, DefChoices(setting)));
+        }
+    }
+
+    /// <summary>
+    /// The defs that are valid for <paramref name="setting"/>, sorted by their texts, after the
+    /// choice of no def if that is the default.
+    /// </summary>
+    public static List<DefChoice> DefChoices<TDef>(Setting<DefReference<TDef>> setting)
+        where TDef : Def
+    {
+        var choices = DefDatabase<TDef>
+            .AllDefsListForReading.Select(def => new DefReference<TDef>(def.defName))
+            .Where(setting.IsValid)
+            .Select(Choice)
+            .OrderBy(choice => choice.Label, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        if (setting.Default.DefName == null)
+        {
+            // Not set as a value, since a validator may only expect defs.
+            choices.Insert(0, Choice(default) with { Choose = setting.Reset });
+        }
+        return choices;
+
+        DefChoice Choice(DefReference<TDef> value)
+        {
+            return new(
+                setting.ValueText(value),
+                value.Def,
+                IsChosen: value == setting.Value,
+                () => setting.Value = value
+            );
+        }
+    }
+
     private static void Dropdown<T>(Listing_Standard listing, Setting<T> setting)
-        where T : struct
+        where T : notnull
     {
         var rect = LabeledRow(listing, setting);
         if (Widgets.ButtonText(rect, setting.ValueText(setting.Value), active: GUI.enabled))
@@ -209,7 +285,7 @@ internal static class SettingRows
     /// <paramref name="listing"/>, and returns the rectangle for its control in the right half.
     /// </summary>
     private static Rect LabeledRow<T>(Listing_Standard listing, Setting<T> setting)
-        where T : struct
+        where T : notnull
     {
         var label = setting.LabelText;
         var labelWidth = (listing.ColumnWidth / 2f) - Spacing;

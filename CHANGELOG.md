@@ -37,6 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A settings page with 10 or more declared settings has a search box, which finds settings in all sections by their name and tooltip.
 - On the settings page of a mod with declared settings, a coloured line marks each setting that differs from its default.
 - Mods can make a declared setting depend on another with DependsOn, or turn it off under any condition with DisabledReason. The player can't change such a setting, and its tooltip says why.
+- Declared settings can hold a colour, which players choose in a colour picker with its opacity, a hex code and the colours they used last.
+- Declared settings can hold a def with DefReference, which players choose from a searchable list. The setting can be read before the game has loaded any defs, keeps its value while the mod that adds the def isn't active, and follows defs that are renamed with a MigrationDef.
+- Declared settings can hold lists and dictionaries, declared as IReadOnlyList and IReadOnlyDictionary. They are only on the settings page if the mod draws them.
+- Mods can register an editor for a type with RegisterEditor, which draws the rows of all of their declared settings of that type.
 
 ### Fixed
 

@@ -48,7 +48,7 @@ internal sealed class MigrationDefTests
         public void ExposeData() => Scribe_Deep.Look(ref Item, "item");
     }
 
-    private static DefRename Rename(
+    internal static DefRename Rename(
         string original,
         string replacement,
         bool removeIfMissing = false,
@@ -76,8 +76,10 @@ internal sealed class MigrationDefTests
         return def;
     }
 
-    private static MigrationDef AddDefRenames(StateRestorer restorer, params DefRename[] renames) =>
-        Add(restorer, new MigrationDef { defRenames = [.. renames] });
+    internal static MigrationDef AddDefRenames(
+        StateRestorer restorer,
+        params DefRename[] renames
+    ) => Add(restorer, new MigrationDef { defRenames = [.. renames] });
 
     /// <summary>Has the game treat the loaded save as one with another mod list, or not.</summary>
     private static void SetModListChanged(StateRestorer restorer, bool changed)

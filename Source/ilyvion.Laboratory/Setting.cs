@@ -74,9 +74,20 @@ internal interface ISetting
 /// <para>
 /// The settings page has a default row for <see cref="bool"/> (a checkbox), <see cref="int"/> and
 /// <see cref="float"/> (a slider if both <see cref="Min"/> and <see cref="Max"/> are set, otherwise
-/// a text field) and enums (a dropdown). Other types that
+/// a text field), enums (a dropdown), <see cref="Color"/> (a colour picker) and
+/// <see cref="DefReference{T}"/> (a searchable list of the defs that <see cref="Validator"/>
+/// accepts, and 'None' if <see cref="Default"/> refers to no def). Other types that
 /// <see cref="Scribe_Values.Look{T}(ref T, string, T, bool)"/> can save need a
-/// <see cref="DrawRow"/>.
+/// <see cref="DrawRow"/> or an editor registered with
+/// <see cref="DeclaredSettings.RegisterEditor{T}"/>.
+/// </para>
+/// <para>
+/// A setting can also hold an <see cref="IReadOnlyList{T}"/> or
+/// <see cref="IReadOnlyDictionary{TKey, TValue}"/> of any of these types. It keeps a copy that can't
+/// be changed, so assign a new collection to change it, such as
+/// <c>Muted.Value = [.. Muted.Value, name]</c>. Such a setting is only on the settings page if it
+/// has a <see cref="DrawRow"/> or an editor. When it is loaded, items that can't be read are left
+/// out.
 /// </para>
 /// <para>
 /// A field initializer can't refer to other instance fields, so set a property that depends on
@@ -92,8 +103,12 @@ internal interface ISetting
 /// <typeparam name="T">The type of the setting's value.</typeparam>
 [SinceVersion(0, 37, 0)]
 public sealed class Setting<T> : ISetting
-    where T : struct
+    where T : notnull
 {
+    private readonly SettingType<T> _type = SettingType<T>.Instance;
+
+    private T _default;
+
     private T _value;
 
     // The value that OnChangeFinished last ran for.
@@ -105,6 +120,10 @@ public sealed class Setting<T> : ISetting
     // How the player made a change on the settings page that they may not be done with.
     private SettingInput? _unfinishedChange;
     private Action<Listing_Standard>? _drawDefaultRow;
+    private bool _isDrawingEditor;
+
+    // Whether the values above have the current names of all defs that have been renamed.
+    private bool _hasCurrentNames;
 
     /// <summary>Declares a setting.</summary>
     /// <param name="name">
@@ -114,20 +133,26 @@ public sealed class Setting<T> : ISetting
     /// The value of the setting until the player changes it. A value equal to it isn't saved, so
     /// players who haven't changed the setting get the new default if a later version changes it.
     /// </param>
+    /// <exception cref="NotSupportedException">
+    /// <typeparamref name="T"/> is a def or a collection of another type than those a setting can
+    /// hold. The message says which type to use.
+    /// </exception>
     [SinceVersion(0, 37, 0)]
     public Setting(string name, T defaultValue)
     {
         ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(defaultValue);
         if (name.Length == 0)
         {
             throw new ArgumentException("A setting needs a name to be saved under.", nameof(name));
         }
 
         Name = name;
-        Default = defaultValue;
-        _value = defaultValue;
-        _finishedValue = defaultValue;
-        _loadedValue = defaultValue;
+        _default = _type.Copy(defaultValue);
+        _value = _default;
+        _finishedValue = _default;
+        _loadedValue = _default;
+        _hasCurrentNames = !_type.HasDefs;
     }
 
     /// <summary>The name the setting is saved under.</summary>
@@ -136,7 +161,14 @@ public sealed class Setting<T> : ISetting
 
     /// <summary>The value of the setting until the player changes it.</summary>
     [SinceVersion(0, 37, 0)]
-    public T Default { get; }
+    public T Default
+    {
+        get
+        {
+            FollowRenames();
+            return _default;
+        }
+    }
 
     /// <summary>
     /// The current value. Setting it to a value that <see cref="Validator"/> refuses does nothing.
@@ -145,9 +177,19 @@ public sealed class Setting<T> : ISetting
     [SinceVersion(0, 37, 0)]
     public T Value
     {
-        get => _value;
+        get
+        {
+            FollowRenames();
+            return _value;
+        }
         set
         {
+            ArgumentNullException.ThrowIfNull(value);
+            FollowRenames();
+            if (_type.HasDefs && CanFollowRenames)
+            {
+                value = _type.FollowRenames(value);
+            }
             if (IsValid(value) && Assign(value))
             {
                 NotifyChanged();
@@ -163,7 +205,9 @@ public sealed class Setting<T> : ISetting
     /// The setting keeps its value when it is set to one that isn't valid. On the settings page, a
     /// number that isn't valid is red while it is typed, and a choice that isn't valid can't be
     /// selected. A saved value that isn't valid or can't be read is replaced with
-    /// <see cref="Default"/> when the settings are loaded. <see cref="Default"/> itself isn't checked when the setting is reset.
+    /// <see cref="Default"/> when the settings are loaded. <see cref="Default"/> itself isn't checked
+    /// when the setting is reset. A value that refers to a def that isn't loaded can't be checked, so
+    /// it counts as valid, and the validator doesn't run for it.
     /// </remarks>
     [SinceVersion(0, 37, 0)]
     public Func<T, bool>? Validator { get; set; }
@@ -225,8 +269,8 @@ public sealed class Setting<T> : ISetting
     public Func<string>? Tooltip { get; set; }
 
     /// <summary>
-    /// Returns the text for a value, shown beside a slider and in a dropdown. By default, that is
-    /// the number, or for an enum the translation of the key described at <see cref="Label"/>
+    /// Returns the text for a value, shown beside a slider and in a dropdown or list of defs. By
+    /// default, that is the number, the label of the def, or for an enum the translation of the key described at <see cref="Label"/>
     /// followed by a dot and the name of the value, such as <c>MyMod.Settings.Mode.Fast</c>.
     /// </summary>
     [SinceVersion(0, 37, 0)]
@@ -286,7 +330,8 @@ public sealed class Setting<T> : ISetting
     public Func<string?>? DisabledReason { get; set; }
 
     /// <summary>
-    /// Draws the setting's row on the settings page instead of the default one. Call
+    /// Draws the setting's row on the settings page instead of the default one. To draw all settings
+    /// of a type in the same way, use <see cref="DeclaredSettings.RegisterEditor{T}"/>. Call
     /// <see cref="DrawDefaultRow"/> in it to add something above or below the default row.
     /// </summary>
     /// <remarks>
@@ -313,13 +358,18 @@ public sealed class Setting<T> : ISetting
         }
     }
 
-    /// <summary>Returns whether <see cref="Validator"/> accepts <paramref name="value"/>.</summary>
+    /// <summary>
+    /// Returns whether <see cref="Validator"/> accepts <paramref name="value"/>, or can't check it
+    /// because it refers to a def that isn't loaded.
+    /// </summary>
     /// <param name="value">The value to check.</param>
     [SinceVersion(0, 37, 0)]
-    public bool IsValid(T value) => Validator?.Invoke(value) ?? true;
+    public bool IsValid(T value) => Validator == null || !_type.IsLoaded(value) || Validator(value);
 
     /// <summary>
-    /// Draws the default row for the setting's type as the next one of <paramref name="listing"/>.
+    /// Draws the default row for the setting's type as the next one of <paramref name="listing"/>:
+    /// the editor registered with <see cref="DeclaredSettings.RegisterEditor{T}"/>, if there is one
+    /// and it isn't what calls this method, or else the library's own row.
     /// </summary>
     /// <param name="listing">The listing to draw the row in.</param>
     [SinceVersion(0, 37, 0)]
@@ -327,19 +377,33 @@ public sealed class Setting<T> : ISetting
     {
         ArgumentNullException.ThrowIfNull(listing);
 
+        if (!_isDrawingEditor && Owner?.EditorFor<T>() is { } editor)
+        {
+            _isDrawingEditor = true;
+            try
+            {
+                editor(listing, this);
+            }
+            finally
+            {
+                _isDrawingEditor = false;
+            }
+            return;
+        }
+
         _drawDefaultRow ??= SettingRows.DefaultFor(this);
         _drawDefaultRow(listing);
     }
 
     /// <summary>The value as text.</summary>
-    public override string ToString() => _value.ToString() ?? "";
+    public override string ToString() => _type.ToText(Value);
 
 #pragma warning disable CA2225 // Value is the alternative to the operator
     [SinceVersion(0, 37, 0)]
     public static implicit operator T(Setting<T> setting)
     {
         ArgumentNullException.ThrowIfNull(setting);
-        return setting._value;
+        return setting.Value;
     }
 #pragma warning restore CA2225
 
@@ -380,9 +444,12 @@ public sealed class Setting<T> : ISetting
         ValueLabel?.Invoke(value)
         ?? (object)value switch
         {
+            IDefReference { DefName: null } => "None".Translate(),
+            IDefReference { Def: { } def } => def.label.NullOrEmpty() ? def.defName : def.LabelCap,
+            IDefReference { DefName: { } defName } => LanguageData.Settings.MissingDef(defName),
             Enum => $"{TranslationKey}.{value}".Translate(),
             IFormattable number => number.ToString("0.###", CultureInfo.CurrentCulture),
-            _ => value.ToString() ?? "",
+            _ => _type.ToText(value),
         };
 
     /// <summary>
@@ -390,12 +457,13 @@ public sealed class Setting<T> : ISetting
     /// </summary>
     private bool Assign(T value)
     {
-        if (AreEqual(_value, value))
+        if (AreEqual(Value, value))
         {
             return false;
         }
 
-        _value = value;
+        _value = _type.Copy(value);
+        _hasCurrentNames &= CanFollowRenames || !_type.HasDefs;
         if (Owner is { IsLoading: true })
         {
             UseAsLoadedValue();
@@ -420,7 +488,7 @@ public sealed class Setting<T> : ISetting
     private void FinishChange()
     {
         _unfinishedChange = null;
-        if (!AreEqual(_finishedValue, _value))
+        if (!AreEqual(Value, _finishedValue))
         {
             _finishedValue = _value;
             Run(OnChangeFinished);
@@ -431,7 +499,7 @@ public sealed class Setting<T> : ISetting
     {
         try
         {
-            callback?.Invoke(_value);
+            callback?.Invoke(Value);
         }
 #pragma warning disable CA1031 // Do not catch general exception types - a broken callback must not stop the page from being drawn or saved
         catch (Exception e)
@@ -448,7 +516,29 @@ public sealed class Setting<T> : ISetting
         _loadedValue = _value;
     }
 
-    private static bool AreEqual(T a, T b) => EqualityComparer<T>.Default.Equals(a, b);
+    // While a file is loaded or saved, the game only follows renames as if the names were from it.
+    private static bool CanFollowRenames =>
+        PlayDataLoader.Loaded && Scribe.mode == LoadSaveMode.Inactive;
+
+    /// <summary>
+    /// Replaces the names of renamed defs once all defs are loaded, which they often aren't yet when
+    /// the settings are. It does so in all values at once, since a new name isn't a change.
+    /// </summary>
+    private void FollowRenames()
+    {
+        if (_hasCurrentNames || !CanFollowRenames)
+        {
+            return;
+        }
+
+        _hasCurrentNames = true;
+        _default = _type.FollowRenames(_default);
+        _value = _type.FollowRenames(_value);
+        _finishedValue = _type.FollowRenames(_finishedValue);
+        _loadedValue = _type.FollowRenames(_loadedValue);
+    }
+
+    private bool AreEqual(T a, T b) => _type.AreEqual(a, b);
 
     DeclaredSettings? ISetting.Owner
     {
@@ -456,7 +546,9 @@ public sealed class Setting<T> : ISetting
         set => Owner = value;
     }
 
-    bool ISetting.IsVisible => VisibleWhen?.Invoke() ?? true;
+    bool ISetting.IsVisible =>
+        (!_type.IsCollection || DrawRow != null || Owner?.EditorFor<T>() != null)
+        && (VisibleWhen?.Invoke() ?? true);
 
     string? ISetting.DisabledReason =>
         DisabledReason?.Invoke()
@@ -469,9 +561,9 @@ public sealed class Setting<T> : ISetting
     bool ISetting.Matches(QuickSearchFilter filter) =>
         filter.Matches(LabelText) || filter.Matches(TooltipText);
 
-    bool ISetting.IsDefault => AreEqual(_value, Default);
+    bool ISetting.IsDefault => AreEqual(Value, Default);
 
-    bool ISetting.IsWaitingForRestart => NeedsRestart && !AreEqual(_value, _loadedValue);
+    bool ISetting.IsWaitingForRestart => NeedsRestart && !AreEqual(Value, _loadedValue);
 
     bool ISetting.ResetValue() => Assign(Default);
 
@@ -482,34 +574,47 @@ public sealed class Setting<T> : ISetting
         if (Scribe.mode == LoadSaveMode.LoadingVars)
         {
             _value = ReadSavedValue();
+            _hasCurrentNames = !_type.HasDefs;
         }
-        else
+        // Like Scribe_Values.Look, this doesn't save a value that equals the default.
+        else if (Scribe.mode == LoadSaveMode.Saving && !AreEqual(_value, Default))
         {
-            Scribe_Values.Look(ref _value, Name, Default);
+            _type.Save(_value, Name);
         }
     }
 
-    /// <summary>
-    /// Reads the saved value like <see cref="Scribe_Values.Look{T}(ref T, string, T, bool)"/>, which
-    /// gives 0 or <see langword="false"/> and not the default for a text that isn't a value.
-    /// </summary>
+    /// <summary>Reads the saved value, or gives the default if there is none or it can't be read.</summary>
     private T ReadSavedValue()
     {
-        if (Scribe.loader.curXmlParent?[Name] is not { } node)
+        if (
+            Scribe.loader.curXmlParent?[Name] is not { } node
+            || string.Equals(
+                node.GetAttribute("IsNull"),
+                "True",
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         {
             return Default;
         }
 
         try
         {
-            return ParseHelper.FromString<T>(node.InnerText);
+            return _type.Load(
+                node,
+                (text, e) =>
+                    Log.Warning(
+                        $"'{text}' in the saved value of the setting '{Name}' of "
+                            + $"{Owner?.GetType()} can't be read, so it is left out. {e.Message}"
+                    )
+            );
         }
 #pragma warning disable CA1031 // Do not catch general exception types - what parsing throws depends on the type, and one bad value must not lose the others
         catch (Exception e)
         {
             Log.Warning(
                 $"The saved value '{node.InnerText}' of the setting '{Name}' of {Owner?.GetType()} "
-                    + $"can't be read. Using the default, {Default}. {e.Message}"
+                    + $"can't be read. Using the default, {_type.ToText(Default)}. {e.Message}"
             );
             return Default;
         }
@@ -523,8 +628,8 @@ public sealed class Setting<T> : ISetting
         if (!AreEqual(_value, Default) && !IsValid(_value))
         {
             Log.Warning(
-                $"The saved value {_value} of the setting '{Name}' of {Owner?.GetType()} isn't "
-                    + $"valid. Using the default, {Default}."
+                $"The saved value {this} of the setting '{Name}' of {Owner?.GetType()} isn't "
+                    + $"valid. Using the default, {_type.ToText(Default)}."
             );
             _value = Default;
         }

@@ -3,6 +3,7 @@
 
 using DevTools.Testing;
 using ilyvion.Laboratory.UI;
+using ilyvion.Laboratory.UI.ColorPicker;
 
 namespace ilyvion.Laboratory.Tests;
 
@@ -274,7 +275,13 @@ internal sealed class DeclaredSettingsPageTests
         _restorer.Dispose();
         foreach (
             var window in Find
-                .WindowStack.Windows.Where(window => window is FloatMenu or Dialog_MessageBox)
+                .WindowStack.Windows.Where(window =>
+                    window
+                        is FloatMenu
+                            or Dialog_MessageBox
+                            or Dialog_ColorPicker
+                            or ChooseDefWindow
+                )
                 .ToList()
         )
         {
@@ -823,6 +830,151 @@ internal sealed class DeclaredSettingsPageTests
             Expect.IsEmpty(_disabledControls);
             Expect.IsTrue(enabledInCustomRow);
             Expect.AreEqual(1, _resetIcons);
+        });
+
+    private sealed class TypesSettings : DeclaredSettings
+    {
+        public readonly Setting<Color> Tint = new("tint", Color.white) { Label = () => "Tint" };
+        public readonly Setting<DefReference<ThingDef>> Material = new("material", default)
+        {
+            Label = () => "Material",
+            Validator = material => material.Def!.IsStuff,
+        };
+        public readonly Setting<IReadOnlyList<string>> Names = new("names", [])
+        {
+            Label = () => "Names",
+        };
+        public readonly Setting<IReadOnlyList<string>> Others = new("others", [])
+        {
+            Label = () => "Others",
+        };
+        public readonly Setting<bool> Flag = new("flag", false);
+
+        public void Register<T>(Action<Listing_Standard, Setting<T>> drawRow)
+            where T : notnull => RegisterEditor(drawRow);
+    }
+
+    [Test]
+    public static IEnumerator AColorIsChosenInAWindow() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            Dialog_ColorPickerTests.RestoreRecentColors(_restorer);
+            var settings = new TypesSettings();
+            settings.Tint.Validator = color => color.a == 1f;
+            // This clicks every invisible button, and the colour is one.
+            _clickOtherTab = true;
+            DrawPage(settings);
+            _clickOtherTab = false;
+            var picker = Find.WindowStack.Windows.OfType<Dialog_ColorPicker>().Single();
+            var rect = new Rect(0f, 0f, 520f, 300f);
+
+            picker.SetColor(new Color(1f, 0f, 0f, 0.5f));
+            _clickedButton = "OK".Translate();
+            DrawHooked(() => picker.DoWindowContents(rect));
+            Expect.AreEqual(Color.white, settings.Tint.Value, "Not valid");
+            Expect.AreEqual(
+                $"{"ilyvion.Laboratory.Settings.Color.Apply".Translate()},{_clickedButton}",
+                string.Join(",", _disabledControls)
+            );
+
+            picker.SetColor(Color.red);
+            DrawHooked(() => picker.DoWindowContents(rect));
+            Expect.AreEqual(Color.red, settings.Tint.Value, "Valid");
+            Expect.IsFalse(Find.WindowStack.Windows.Contains(picker), "Closed");
+        });
+
+    [Test]
+    public static IEnumerator ADefIsChosenFromTheValidOnes() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new TypesSettings();
+            _clickedButton = "None".Translate();
+            DrawPage(settings);
+            _clickedButton = null;
+
+            var window = Find.WindowStack.Windows.OfType<ChooseDefWindow>().Single();
+            Expect.IsNull(window.Matches[0].Def, "No def is the default, so it is a choice");
+            Expect.IsTrue(window.Matches[0].IsChosen);
+            Expect.IsTrue(window.Matches.Any(choice => choice.Def == ThingDefOf.Steel));
+            Expect.IsTrue(window.Matches.Skip(1).All(choice => ((ThingDef)choice.Def!).IsStuff));
+            DrawHooked(() => window.DoWindowContents(new Rect(0f, 0f, 420f, 560f)));
+            Expect.IsTrue(_labels.Contains(window.Matches[1].Label), "Drawn");
+
+            // Found by the name of the def and not only by its label.
+            window.Search.filter.Text = "woodlog";
+            window.UpdateMatches();
+            window.Matches.Single(choice => choice.Def == ThingDefOf.WoodLog).Choose();
+            Expect.AreEqual(ThingDefOf.WoodLog, settings.Material.Value.Def);
+
+            DrawPage(settings);
+            Expect.IsTrue(_buttons.Contains(ThingDefOf.WoodLog.LabelCap), "The label is shown");
+
+            window.Search.filter.Text = "no such def";
+            window.UpdateMatches();
+            DrawHooked(() => window.DoWindowContents(new Rect(0f, 0f, 420f, 560f)));
+            Expect.IsTrue(
+                _labels.Contains("ilyvion.Laboratory.Settings.NoDefsFound".Translate()),
+                "No results"
+            );
+        });
+
+    [Test]
+    public static IEnumerator ADefThatIsNotLoadedIsShownByItsName() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new TypesSettings();
+            settings.Material.Value = "ilyvion_Laboratory_NoSuchDef";
+
+            DrawPage(settings);
+
+            Expect.IsTrue(
+                _buttons.Contains(
+                    "ilyvion.Laboratory.Settings.MissingDef".Translate(
+                        "ilyvion_Laboratory_NoSuchDef"
+                    )
+                )
+            );
+        });
+
+    [Test]
+    public static IEnumerator ACollectionIsOnlyOnThePageIfTheModDrawsIt() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new TypesSettings();
+            var drawn = new List<string>();
+            settings.Others.DrawRow = (_, setting) => drawn.Add($"row {setting.Name}");
+            DrawPage(settings);
+            Expect.AreEqual("row others", string.Join(",", drawn), "Without an editor");
+
+            drawn.Clear();
+            settings.Register<IReadOnlyList<string>>(
+                (_, setting) => drawn.Add($"editor {setting.Name}")
+            );
+            DrawPage(settings);
+            Expect.AreEqual("editor names,row others", string.Join(",", drawn), "With an editor");
+        });
+
+    [Test]
+    public static IEnumerator AnEditorCanAddToTheDefaultRow() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var settings = new TypesSettings();
+            settings.Register<bool>(
+                (listing, setting) =>
+                {
+                    setting.DrawDefaultRow(listing);
+                    _ = listing.Label("Editor");
+                }
+            );
+            settings.Flag.DrawRow = (listing, setting) =>
+            {
+                setting.DrawDefaultRow(listing);
+                _ = listing.Label("Row");
+            };
+
+            DrawPage(settings);
+
+            Expect.AreEqual("Flag text,Editor,Row", string.Join(",", _labels.Skip(2)));
         });
 
     private sealed class PageMod(ModContentPack content) : IlyvionMod(content);

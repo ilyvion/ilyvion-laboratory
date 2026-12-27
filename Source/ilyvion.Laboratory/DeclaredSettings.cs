@@ -27,6 +27,10 @@ namespace ilyvion.Laboratory;
 /// <see cref="Mod.DoSettingsWindowContents"/>.
 /// </para>
 /// <para>
+/// To draw all settings of a type in the mod's own way, call <see cref="RegisterEditor{T}"/> in the
+/// constructor.
+/// </para>
+/// <para>
 /// A page with many settings has a search box. With <see cref="Setting{T}.Section"/>, the settings
 /// are divided into tabs.
 /// </para>
@@ -58,6 +62,10 @@ public abstract class DeclaredSettings : ModSettings
     internal static readonly Color ChangedMarkColor = new(0.95f, 0.7f, 0.15f);
 
     private readonly List<ISetting> _settings;
+
+    // For each type with a registered editor, an Action<Listing_Standard, Setting<type>>.
+    private readonly Dictionary<Type, Delegate> _editors = [];
+
     private readonly ScrollViewStatus _scrollViewStatus = new();
     private readonly ScrollViewStatus _resultsScrollStatus = new();
 
@@ -87,6 +95,38 @@ public abstract class DeclaredSettings : ModSettings
     /// </summary>
     [SinceVersion(0, 37, 0)]
     protected internal virtual string TranslationPrefix => $"{GetType().Namespace}.Settings.";
+
+    /// <summary>
+    /// Registers what draws the row of every setting of type <typeparamref name="T"/> in this class
+    /// that has no <see cref="Setting{T}.DrawRow"/> of its own. Call it in the constructor. It
+    /// replaces an editor that was registered for the same type before, and doesn't affect the
+    /// settings of other classes.
+    /// </summary>
+    /// <remarks>
+    /// The remarks at <see cref="Setting{T}.DrawRow"/> also apply to an editor. It can call
+    /// <see cref="Setting{T}.DrawDefaultRow"/> to draw the library's own row for the type.
+    /// </remarks>
+    /// <typeparam name="T">
+    /// The type of the settings' values, such as an <see cref="IReadOnlyList{T}"/> of a certain type.
+    /// </typeparam>
+    /// <param name="drawRow">Draws the row of the given setting.</param>
+    [SinceVersion(0, 37, 0)]
+    protected void RegisterEditor<T>(Action<Listing_Standard, Setting<T>> drawRow)
+        where T : notnull
+    {
+        ArgumentNullException.ThrowIfNull(drawRow);
+        _editors[typeof(T)] = drawRow;
+    }
+
+    /// <summary>
+    /// The editor registered for <typeparamref name="T"/>, or <see langword="null"/> if there is
+    /// none.
+    /// </summary>
+    internal Action<Listing_Standard, Setting<T>>? EditorFor<T>()
+        where T : notnull =>
+        _editors.TryGetValue(typeof(T), out var editor)
+            ? (Action<Listing_Standard, Setting<T>>)editor
+            : null;
 
     /// <summary>
     /// Saves or loads all settings. An override that calls this first can save more, convert old

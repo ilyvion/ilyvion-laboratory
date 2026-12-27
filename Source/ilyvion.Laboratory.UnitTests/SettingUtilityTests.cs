@@ -53,4 +53,41 @@ public class SettingUtilityTests
             "MyMod.Settings.MaxDistance",
             SettingUtility.TranslationKey("MyMod.Settings.", "maxDistance")
         );
+
+    [Theory]
+    [InlineData(255, 128, 0, 255, "FF8000")]
+    [InlineData(1, 2, 3, 0, "01020300")]
+    public void AHexCodeOnlyHasTheOpacityOfAColorThatIsNotOpaque(
+        byte r,
+        byte g,
+        byte b,
+        byte a,
+        string expected
+    )
+    {
+        var text = SettingUtility.ToHexColor(r, g, b, a);
+
+        Assert.Equal(expected, text);
+        Assert.True(SettingUtility.TryParseHexColor(text, out var components));
+        Assert.Equal((r, g, b, a), components);
+    }
+
+    [Theory]
+    [InlineData("#ff8000")]
+    [InlineData(" FF8000FF ")]
+    public void AHexCodeCanBeWrittenInSeveralWays(string text)
+    {
+        Assert.True(SettingUtility.TryParseHexColor(text, out var components));
+        Assert.Equal(((byte)255, (byte)128, (byte)0, (byte)255), components);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("#")]
+    [InlineData("FF800")]
+    [InlineData("FF80000")]
+    [InlineData("GG8000")]
+    [InlineData("-F8000")]
+    public void OtherTextsAreNotHexCodes(string text) =>
+        Assert.False(SettingUtility.TryParseHexColor(text, out _));
 }

@@ -43,4 +43,59 @@ internal static class SettingUtility
     /// </summary>
     public static string TranslationKey(string prefix, string name) =>
         prefix + char.ToUpperInvariant(name[0]) + name[1..];
+
+    /// <summary>
+    /// The colour as hexadecimal digits, two for each component; those of <paramref name="a"/> are
+    /// left out if the colour is opaque.
+    /// </summary>
+    public static string ToHexColor(byte r, byte g, byte b, byte a) =>
+        string.Format(
+            CultureInfo.InvariantCulture,
+            a == byte.MaxValue ? "{0:X2}{1:X2}{2:X2}" : "{0:X2}{1:X2}{2:X2}{3:X2}",
+            r,
+            g,
+            b,
+            a
+        );
+
+    /// <summary>
+    /// Reads a colour written as 6 hexadecimal digits, or 8 with its opacity, after an optional
+    /// <c>#</c>.
+    /// </summary>
+    public static bool TryParseHexColor(
+        string text,
+        out (byte R, byte G, byte B, byte A) components
+    )
+    {
+        components = default;
+        var digits = text.Trim();
+        if (digits.Length > 0 && digits[0] == '#')
+        {
+            digits = digits[1..];
+        }
+        if (
+            digits.Length is not (6 or 8)
+            || !uint.TryParse(
+                digits,
+                NumberStyles.AllowHexSpecifier,
+                CultureInfo.InvariantCulture,
+                out var number
+            )
+        )
+        {
+            return false;
+        }
+
+        if (digits.Length == 6)
+        {
+            number = (number << 8) | byte.MaxValue;
+        }
+        components = (
+            (byte)(number >> 24),
+            (byte)((number >> 16) & byte.MaxValue),
+            (byte)((number >> 8) & byte.MaxValue),
+            (byte)(number & byte.MaxValue)
+        );
+        return true;
+    }
 }
