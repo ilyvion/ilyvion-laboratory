@@ -33,6 +33,7 @@ internal sealed class IlyvionsLaboratoryMod : IlyvionMod
 
         // Harmony.DEBUG = true;
         Harmony = PatchAll();
+        Verse_FloatMenu_UpdateBaseColor.Apply(Harmony, new("Fading of submenus", LogError, 1));
         // Harmony.DEBUG = false;
 
         // Inject reverse patch method pointers where they are needed
