@@ -25,12 +25,16 @@ namespace ilyvion.Laboratory;
 public class PatchOperationFindModById : PatchOperation
 {
 #pragma warning disable CS0649, CS8618 // Set by reflection
+    [SinceVersion(0, 7, 0)]
     private readonly List<string> mods;
 
+    [SinceVersion(0, 35, 0)]
     private readonly bool requireAll;
 
+    [SinceVersion(0, 7, 0)]
     private readonly PatchOperation match;
 
+    [SinceVersion(0, 7, 0)]
     private readonly PatchOperation nomatch;
 #pragma warning restore CS8618, CS0649
 
