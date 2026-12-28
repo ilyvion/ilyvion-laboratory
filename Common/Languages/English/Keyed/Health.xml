@@ -23,6 +23,10 @@
     <!-- params: {0}: packageId -->
     <ilyvion.Laboratory.Health.Patches.IntegrationNotNeeded>The integration with {0} isn't used, because that mod isn't active.</ilyvion.Laboratory.Health.Patches.IntegrationNotNeeded>
 
+    <!-- An XML patch is a change that a mod makes to the game's data. {0}: the kind of change and where it should be made, in technical terms, as in the game's own error message -->
+    <!-- params: {0}: operation -->
+    <ilyvion.Laboratory.Health.Patches.XmlFailed>An XML patch failed, so a change to the game's data is missing: {0}</ilyvion.Laboratory.Health.Patches.XmlFailed>
+
     <!-- Features of a mod that had errors, and may be turned off because of them -->
     <ilyvion.Laboratory.Health.Tab.Features>Features</ilyvion.Laboratory.Health.Tab.Features>
 
@@ -52,6 +56,14 @@
     <ilyvion.Laboratory.Health.Versions.NotInstalled>{0} works with {1} {2}. That mod isn't installed.</ilyvion.Laboratory.Health.Versions.NotInstalled>
     <!-- Shown below TooOld, TooNew, NotActive or NotInstalled -->
     <ilyvion.Laboratory.Health.Versions.TurnedOff>You turned off the warning about this.</ilyvion.Laboratory.Health.Versions.TurnedOff>
+
+    <!-- Mods that are above ilyvion's Laboratory in the game's mod list, but should be below it -->
+    <ilyvion.Laboratory.Health.Tab.LoadOrder>Load order</ilyvion.Laboratory.Health.Tab.LoadOrder>
+    <!-- {0}: the mod that loads too early, {1}: the mod it should load after -->
+    <!-- params: {0}: modName, {1}: targetModName -->
+    <ilyvion.Laboratory.Health.LoadOrder.TooEarly>{0} loads before {1}, but needs to load after it, so some of its features may not work. Move it below {1} in the game's mod list.</ilyvion.Laboratory.Health.LoadOrder.TooEarly>
+    <!-- params: {0}: modName, {1}: targetModName -->
+    <ilyvion.Laboratory.Health.LoadOrder.CodeNotLoaded>{0} loads before {1}, but needs to load after it. The game could not load some of its code, most likely because of this. Move it below {1} in the game's mod list.</ilyvion.Laboratory.Health.LoadOrder.CodeNotLoaded>
 
     <!-- A coroutine is a task of a mod that the game works on a bit at a time, over many ticks -->
     <ilyvion.Laboratory.Health.Tab.Coroutines>Coroutines</ilyvion.Laboratory.Health.Tab.Coroutines>
@@ -161,14 +173,14 @@
 
     <!-- What the color and the icon of a single mod mean -->
     <!-- group: ilyvion.Laboratory.Health.Status.{status: Laboratory.HealthStatus} -->
-    <ilyvion.Laboratory.Health.Status.Healthy>OK: No problems found. Only the patches, features, version checks, coroutines, cached values, save conversions and, on RimWorld 1.6 and earlier, injected fields that the mod handles with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Status.Healthy>
-    <ilyvion.Laboratory.Health.Status.Degraded>Incomplete: The game runs, but some of the mod's changes are missing or turned off, some of its values can't be updated, or another mod is missing or has a version that it doesn't work with.</ilyvion.Laboratory.Health.Status.Degraded>
+    <ilyvion.Laboratory.Health.Status.Healthy>OK: No problems found. Only the load order, XML patches, and the Harmony patches, features, version checks, coroutines, cached values, save conversions and, on RimWorld 1.6 and earlier, injected fields that the mod handles with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Status.Healthy>
+    <ilyvion.Laboratory.Health.Status.Degraded>Incomplete: The game runs, but some of the mod's changes are missing or turned off, some of its values can't be updated, it loads too early, or another mod is missing or has a version that it doesn't work with.</ilyvion.Laboratory.Health.Status.Degraded>
     <ilyvion.Laboratory.Health.Status.Broken>Broken: Something in the mod doesn't work and causes errors when it is used.</ilyvion.Laboratory.Health.Status.Broken>
 
     <!-- What the color and the icon of all mods together mean -->
-    <ilyvion.Laboratory.Health.Summary.Healthy>OK: No problems found. Only the patches, features, version checks, coroutines, cached values, save conversions and, on RimWorld 1.6 and earlier, injected fields that mods handle with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Summary.Healthy>
+    <ilyvion.Laboratory.Health.Summary.Healthy>OK: No problems found. Only the load order, XML patches, and the Harmony patches, features, version checks, coroutines, cached values, save conversions and, on RimWorld 1.6 and earlier, injected fields that mods handle with ilyvion's Laboratory are covered.</ilyvion.Laboratory.Health.Summary.Healthy>
     <!-- params: {0}: incompleteCount -->
-    <ilyvion.Laboratory.Health.Summary.Degraded>Incomplete: The game runs, but some of the mods' changes are missing or turned off, some of their values can't be updated, or mods are missing or have versions that don't work together. Incomplete mods: {0}.</ilyvion.Laboratory.Health.Summary.Degraded>
+    <ilyvion.Laboratory.Health.Summary.Degraded>Incomplete: The game runs, but some of the mods' changes are missing or turned off, some of their values can't be updated, or mods are missing, load too early or have versions that don't work together. Incomplete mods: {0}.</ilyvion.Laboratory.Health.Summary.Degraded>
     <!-- params: {0}: brokenCount, {1}: incompleteCount -->
     <ilyvion.Laboratory.Health.Summary.Broken>Broken: Something doesn't work and causes errors when it is used. Broken mods: {0}. Incomplete mods: {1}.</ilyvion.Laboratory.Health.Summary.Broken>
 

@@ -26,6 +26,7 @@ internal static class RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialo
         var mismatches = VersionCheckResult
             .FindAll(DefDatabase<VersionCheckDef>.AllDefs, Laboratory.Logger.LogWarning)
             .SelectMany(check => check.Mismatches)
+            .Concat(RunningLoadOrder.All.Select(problem => problem.Mismatch))
             .Where(m => !settings.IsAcknowledged(m))
             .ToList();
         if (mismatches.Count == 0)

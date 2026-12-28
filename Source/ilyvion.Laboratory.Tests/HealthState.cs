@@ -23,6 +23,8 @@ internal static class HealthState
         );
         restorer.Set(() => FakePatchProblems.Shown, v => FakePatchProblems.Shown = v, null);
         restorer.Set(() => RunningVersionChecks.All, v => RunningVersionChecks.All = v, []);
+        restorer.Set(() => RunningLoadOrder.All, v => RunningLoadOrder.All = v, []);
+        restorer.Set(() => RunningXmlPatches.Failures, v => RunningXmlPatches.Failures = v, []);
         restorer.Set(
             () => RunningInjectedFields.Current,
             v => RunningInjectedFields.Current = v,

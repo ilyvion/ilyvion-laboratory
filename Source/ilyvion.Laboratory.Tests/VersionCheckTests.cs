@@ -981,7 +981,7 @@ internal sealed class VersionCheckTests
     /// Runs the version check like the main menu does, and closes the dialogs it opened.
     /// </summary>
     /// <returns>The texts of those dialogs.</returns>
-    private static List<string> OpenedDialogTexts()
+    internal static List<string> OpenedDialogTexts()
     {
         var windowsBefore = Find.WindowStack.Windows.ToList();
         RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary.Postfix();

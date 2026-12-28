@@ -22,7 +22,8 @@ internal sealed record ModPages(string ModName, List<ModPageLink> Links)
     {
         var result = new List<ModPages>();
         var seen = new HashSet<string>();
-        foreach (var mismatch in mismatches)
+        // Changing the load order needs no page.
+        foreach (var mismatch in mismatches.Where(mismatch => !mismatch.LoadsTooEarly))
         {
             if (mismatch.IsTooNew && mismatch.RequiringMod is { } requiringMod)
             {

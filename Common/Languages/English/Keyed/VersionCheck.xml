@@ -9,6 +9,12 @@
     <ilyvion.Laboratory.VersionCheck.Dialog.NotActive>{0} requires {1}, which is installed but not active</ilyvion.Laboratory.VersionCheck.Dialog.NotActive>
     <!-- params: {0}: requiringModName, {1}: targetModName -->
     <ilyvion.Laboratory.VersionCheck.Dialog.NotInstalled>{0} requires {1}, which isn't installed</ilyvion.Laboratory.VersionCheck.Dialog.NotInstalled>
+    <!-- {0}: the list of mods and the mods they should load after, one per line -->
+    <!-- params: {0}: loadOrders -->
+    <ilyvion.Laboratory.VersionCheck.Dialog.LoadOrderText>Some mod(s) load before another mod that they need. The mod(s) that load too early are:\n{0}\n\nMove them below the mod they need in the game's mod list, or use 'Auto-sort mods' there.\n\nThese mod(s) may not work until you do.</ilyvion.Laboratory.VersionCheck.Dialog.LoadOrderText>
+    <!-- {0}: the mod that loads too early, {1}: the mod it should load after -->
+    <!-- params: {0}: requiringModName, {1}: targetModName -->
+    <ilyvion.Laboratory.VersionCheck.Dialog.LoadsTooEarly>{0} needs to load after {1}, but loads before it</ilyvion.Laboratory.VersionCheck.Dialog.LoadsTooEarly>
     <!-- {0}: the list of requirements, one per line -->
     <!-- params: {0}: requirements -->
     <ilyvion.Laboratory.VersionCheck.Dialog.Text>Some mod(s) have indicated that they require a newer version of another mod than you are currently running. The mod(s) that require newer versions are:\n{0}\n\nIf you use Steam, you can force an update by exiting the game, and unsubscribe and resubscribe to the affected mod(s) on the workshop. If you're manually installing the mod, you can find the latest version on the mod's GitHub's releases page.\n\nYou will most likely run into errors if you keep playing with an older version than the dependent mods require.</ilyvion.Laboratory.VersionCheck.Dialog.Text>
@@ -24,11 +30,11 @@
     <ilyvion.Laboratory.VersionCheck.Dialog.WorkshopPage>Workshop page</ilyvion.Laboratory.VersionCheck.Dialog.WorkshopPage>
     <ilyvion.Laboratory.VersionCheck.Dialog.Website>Website</ilyvion.Laboratory.VersionCheck.Dialog.Website>
     <ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain>Don't warn me about these mods again</ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain>
-    <ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain.Tip>You will be warned again if the installed version or the version a mod asks for changes and they still don't match, or the mod is still missing. You can turn the warnings back on in ilyvion's Laboratory's mod settings.</ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain.Tip>
+    <ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain.Tip>You will be warned again if the installed version or the version a mod asks for changes and they still don't match, or the mod is still missing or still loads too early. You can turn the warnings back on in ilyvion's Laboratory's mod settings.</ilyvion.Laboratory.VersionCheck.Dialog.DontWarnAgain.Tip>
     <ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings>Show version warnings you turned off</ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings>
-    <ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings.Tip>See which warnings about mods that are missing or have the wrong version you have turned off, and turn them back on.\n\nThis button is inactive while no warnings are turned off.</ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings.Tip>
+    <ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings.Tip>See which warnings about mods that are missing, load too early or have the wrong version you have turned off, and turn them back on.\n\nThis button is inactive while no warnings are turned off.</ilyvion.Laboratory.VersionCheck.Settings.TurnedOffWarnings.Tip>
     <ilyvion.Laboratory.VersionCheck.TurnedOff.Title>Version warnings you turned off</ilyvion.Laboratory.VersionCheck.TurnedOff.Title>
-    <ilyvion.Laboratory.VersionCheck.TurnedOff.Empty>No version warnings are turned off. If mods are still missing or their versions still don't match, you will be warned the next time you start the game.</ilyvion.Laboratory.VersionCheck.TurnedOff.Empty>
+    <ilyvion.Laboratory.VersionCheck.TurnedOff.Empty>No version warnings are turned off. If mods are still missing or load too early, or their versions still don't match, you will be warned the next time you start the game.</ilyvion.Laboratory.VersionCheck.TurnedOff.Empty>
     <!-- {0}: the mod with the requirement, {1}: the mod it requires, {2}: the required version, {3}: the version that was installed when the warning was turned off -->
     <!-- params: {0}: requiringModName, {1}: targetModName, {2}: requiredVersion, {3}: actualVersion -->
     <ilyvion.Laboratory.VersionCheck.TurnedOff.Requirement>{0} requires {1} to be at least version {2} (turned off for version {3})</ilyvion.Laboratory.VersionCheck.TurnedOff.Requirement>
@@ -38,6 +44,9 @@
     <!-- {0}: the mod with the requirement, {1}: the mod it requires, which wasn't active when the warning was turned off -->
     <!-- params: {0}: requiringModName, {1}: targetModName -->
     <ilyvion.Laboratory.VersionCheck.TurnedOff.Missing>{0} requires {1} (turned off while that mod wasn't active)</ilyvion.Laboratory.VersionCheck.TurnedOff.Missing>
+    <!-- {0}: the mod that loads too early, {1}: the mod it should load after -->
+    <!-- params: {0}: requiringModName, {1}: targetModName -->
+    <ilyvion.Laboratory.VersionCheck.TurnedOff.LoadsTooEarly>{0} needs to load after {1} (turned off while it loaded before it)</ilyvion.Laboratory.VersionCheck.TurnedOff.LoadsTooEarly>
     <ilyvion.Laboratory.VersionCheck.TurnedOff.TurnBackOn>Turn back on</ilyvion.Laboratory.VersionCheck.TurnedOff.TurnBackOn>
     <ilyvion.Laboratory.VersionCheck.TurnedOff.TurnAllBackOn>Turn all back on</ilyvion.Laboratory.VersionCheck.TurnedOff.TurnAllBackOn>
 </LanguageData>

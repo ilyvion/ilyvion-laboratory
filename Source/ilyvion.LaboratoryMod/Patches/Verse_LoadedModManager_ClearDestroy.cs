@@ -13,6 +13,7 @@ internal static class Verse_LoadedModManager_ClearDestroy
     {
         RunningModHealth.Forget();
         RunningVersionChecks.Forget();
+        RunningLoadOrder.Forget();
         RunningInjectedFields.Forget();
         GameEndClearing.Forget();
     }

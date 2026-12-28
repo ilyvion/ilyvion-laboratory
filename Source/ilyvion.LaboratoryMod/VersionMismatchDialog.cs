@@ -3,9 +3,9 @@ using ilyvion.Laboratory.UI;
 namespace ilyvion.LaboratoryMod;
 
 /// <summary>
-/// Warns about version mismatches and mods that aren't active, with buttons that open the pages of the affected mods. If the
-/// player doesn't want to be warned about them again, closing it passes them to the
-/// <c>acknowledge</c> callback.
+/// Warns about version mismatches, mods that aren't active and mods that load too early, with buttons
+/// that open the pages of the affected mods. If the player doesn't want to be warned about them
+/// again, closing it passes them to the <c>acknowledge</c> callback.
 /// </summary>
 internal sealed class VersionMismatchDialog : Window
 {
@@ -70,7 +70,26 @@ internal sealed class VersionMismatchDialog : Window
             );
         }
 
-        var tooOld = mismatches.Where(m => !m.IsMissing && !m.IsTooNew).ToList();
+        var tooEarly = mismatches.Where(m => m.LoadsTooEarly).ToList();
+        if (tooEarly.Count > 0)
+        {
+            paragraphs.Add(
+                LanguageData.VersionCheck.Dialog.LoadOrderText(
+                    ToLines(
+                        tooEarly,
+                        m =>
+                            LanguageData.VersionCheck.Dialog.LoadsTooEarly(
+                                m.RequiringModName,
+                                m.TargetMod.Name
+                            )
+                    )
+                )
+            );
+        }
+
+        var tooOld = mismatches
+            .Where(m => !m.IsMissing && !m.LoadsTooEarly && !m.IsTooNew)
+            .ToList();
         if (tooOld.Count > 0)
         {
             paragraphs.Add(

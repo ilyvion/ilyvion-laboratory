@@ -16,6 +16,7 @@ internal sealed class AcknowledgedVersionMismatch : IExposable
     internal string ActualVersion = "";
     internal bool IsTooNew;
     internal bool IsMissing;
+    internal bool LoadsTooEarly;
 
     internal static AcknowledgedVersionMismatch From(VersionMismatch mismatch) =>
         new()
@@ -27,6 +28,7 @@ internal sealed class AcknowledgedVersionMismatch : IExposable
             ActualVersion = mismatch.ActualVersion,
             IsTooNew = mismatch.IsTooNew,
             IsMissing = mismatch.IsMissing,
+            LoadsTooEarly = mismatch.LoadsTooEarly,
         };
 
     internal bool Matches(VersionMismatch mismatch) =>
@@ -35,12 +37,15 @@ internal sealed class AcknowledgedVersionMismatch : IExposable
         && Limit == mismatch.Limit.ToString()
         && ActualVersion == mismatch.ActualVersion
         && IsTooNew == mismatch.IsTooNew
-        && IsMissing == mismatch.IsMissing;
+        && IsMissing == mismatch.IsMissing
+        && LoadsTooEarly == mismatch.LoadsTooEarly;
 
     internal bool IsValid => !TargetModId.NullOrEmpty() && !Limit.NullOrEmpty();
 
     internal string Description =>
-        IsMissing ? LanguageData.VersionCheck.TurnedOff.Missing(RequiringModName, TargetModName)
+        LoadsTooEarly
+            ? LanguageData.VersionCheck.TurnedOff.LoadsTooEarly(RequiringModName, TargetModName)
+        : IsMissing ? LanguageData.VersionCheck.TurnedOff.Missing(RequiringModName, TargetModName)
         : IsTooNew
             ? LanguageData.VersionCheck.TurnedOff.MaxVersion(
                 RequiringModName,
@@ -64,5 +69,6 @@ internal sealed class AcknowledgedVersionMismatch : IExposable
         Scribe_Values.Look(ref ActualVersion, "actualVersion", "");
         Scribe_Values.Look(ref IsTooNew, "isTooNew", false);
         Scribe_Values.Look(ref IsMissing, "isMissing", false);
+        Scribe_Values.Look(ref LoadsTooEarly, "loadsTooEarly", false);
     }
 }

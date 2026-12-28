@@ -31,6 +31,10 @@ internal sealed class HealthWindowTabsTests
             )
         );
         RunningVersionChecks.All = [Check("1.3", "1.2")];
+        RunningLoadOrder.All =
+        [
+            new LoadedTooEarly(HealthWindowTests.Laboratory, HasUnloadedAssemblies: false),
+        ];
         DiagnosticsRegistry.Current.Record(
             new CoroutineFailedEvent(
                 "Some.Coroutine",

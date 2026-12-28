@@ -97,6 +97,11 @@ internal static class FakePatchProblems
             )),
             new IntegrationFailedEvent("fake.broken", "Fake broken mod", FakeException(), sources),
             new IntegrationTooOldEvent("fake.old", "Fake old mod", "2.0.0", "1.9.3", sources),
+            new FailedXmlPatchEvent(
+                "Verse.PatchOperationReplace(/Defs/ThingDef[defName=\"Fake\"]/label)",
+                "/Fake/Patches/Fake.xml",
+                sources
+            ),
         ];
 
     private static InvalidOperationException FakeException() =>

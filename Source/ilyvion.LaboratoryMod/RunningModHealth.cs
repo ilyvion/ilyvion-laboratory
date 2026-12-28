@@ -31,28 +31,48 @@ internal static class RunningModHealth
 
     /// <summary>
     /// The mods from the worst to the best, with the events in the
-    /// <see cref="DiagnosticsRegistry"/> and the version mismatches, or the
-    /// <see cref="FakePatchProblems"/> while some are shown.
+    /// <see cref="DiagnosticsRegistry"/>, the version mismatches, the failed XML patches and the mods
+    /// that load too early, or the <see cref="FakePatchProblems"/> while some are shown.
     /// </summary>
-    internal static List<ModHealth<ModContentPack>> GetAll() =>
-        ModHealth.ForMods(
-            // A mod without code can have version checks and migrations too.
-            LaboratoryMods
-                .Concat(
-                    RunningVersionChecks
-                        .All.Select(check => check.RequiringMod)
-                        .OfType<ModContentPack>()
-                )
-                .Concat(
-                    DefDatabase<MigrationDef>
-                        .AllDefs.Select(def => def.modContentPack)
-                        .OfType<ModContentPack>()
-                ),
+    internal static List<ModHealth<ModContentPack>> GetAll()
+    {
+        // A mod without code can have version checks and migrations too.
+        HashSet<ModContentPack> mods =
+        [
+            .. LaboratoryMods,
+            .. RunningVersionChecks
+                .All.Select(check => check.RequiringMod)
+                .OfType<ModContentPack>(),
+            .. DefDatabase<MigrationDef>
+                .AllDefs.Select(def => def.modContentPack)
+                .OfType<ModContentPack>(),
+        ];
+        return ModHealth.ForMods(
+            mods,
             FakePatchProblems.Shown ?? DiagnosticsRegistry.Current.GetEvents(),
             ModOf,
             mod => mod.Name,
-            FakePatchProblems.Shown == null ? RunningVersionChecks.GetEvents() : null
+            FakePatchProblems.Shown == null
+                ? RunningVersionChecks
+                    .GetEvents()
+                    .Concat(RunningLoadOrder.GetEvents())
+                    .Concat(XmlPatchEventsOf(mods))
+                : null
         );
+    }
+
+    /// <summary>
+    /// The failed XML patches of <paramref name="mods"/> and of the mods that only name the
+    /// Laboratory in their About.xml, such as those that use its patch operations.
+    /// </summary>
+    private static IEnumerable<(ModContentPack? Mod, DiagnosticEvent Event)> XmlPatchEventsOf(
+        HashSet<ModContentPack> mods
+    ) =>
+        (RunningXmlPatches.Failures ?? [])
+            .Where(failure =>
+                mods.Contains(failure.Mod) || RunningLoadOrder.NamesLaboratory(failure.Mod)
+            )
+            .Select(failure => ((ModContentPack?)failure.Mod, (DiagnosticEvent)failure.Event));
 
     private static bool UsesLaboratory(Assembly assembly)
     {

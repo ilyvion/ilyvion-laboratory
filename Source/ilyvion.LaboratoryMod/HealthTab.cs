@@ -49,6 +49,7 @@ internal abstract class HealthTab : Tab
             new PatchesHealthTab(),
             new FeaturesHealthTab(),
             new VersionsHealthTab(),
+            new LoadOrderHealthTab(),
             new CoroutinesHealthTab(),
             new CachesHealthTab(),
             new InjectedFieldsHealthTab(),
@@ -182,7 +183,7 @@ internal abstract class LiveHealthTab : ModListHealthTab
 }
 
 /// <summary>
-/// The patches that mods could not apply, their integrations with other mods, and the patches that
+/// The Harmony and XML patches that mods could not apply, their integrations with other mods, and the patches that
 /// are in place.
 /// </summary>
 internal sealed class PatchesHealthTab : ModListHealthTab
@@ -387,6 +388,25 @@ internal sealed class FeaturesHealthTab : ModListHealthTab
 
     protected override void DrawMod(ref Rect rect, ModHealth<ModContentPack> health) =>
         DrawEvents(ref rect, FailuresOf(health));
+}
+
+/// <summary>
+/// The mods that load before the Laboratory, but should load after it.
+/// </summary>
+internal sealed class LoadOrderHealthTab : ModListHealthTab
+{
+    public override string Title => LanguageData.Health.Tab.LoadOrder;
+
+    internal override HealthReportSection? ReportSection => null;
+
+    private static IEnumerable<LoadedTooEarlyEvent> ProblemsOf(ModHealth<ModContentPack> health) =>
+        health.Events.OfType<LoadedTooEarlyEvent>();
+
+    protected override bool HasContents(ModHealth<ModContentPack> health) =>
+        ProblemsOf(health).Any();
+
+    protected override void DrawMod(ref Rect rect, ModHealth<ModContentPack> health) =>
+        DrawEvents(ref rect, ProblemsOf(health));
 }
 
 /// <summary>

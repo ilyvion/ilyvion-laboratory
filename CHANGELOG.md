@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The mod health window and the copied health report list the XML patches that failed in mods that use ilyvion's Laboratory, with the file that each one is in. A mod with failed XML patches is amber.
+- Mods that need ilyvion's Laboratory but load before it are named in a warning when the game starts, with how to fix it, and in the new 'Load order' tab of the mod health window and the copied health report. Such a mod is red if the game could not load some of its code, and amber otherwise.
+
 ## [0.37.0] - 2026-12-27
 
 ### Added
