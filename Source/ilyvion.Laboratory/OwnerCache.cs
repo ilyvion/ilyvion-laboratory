@@ -35,6 +35,37 @@ public sealed class OwnerCache<TOwner, TValue>(
 
     // The values have no updater of their own, since it would hold a reference to the owner.
     private readonly WeakTable<TOwner, CachedValue<TValue>> _values = [];
+    private readonly UpdateStagger? _stagger;
+
+    /// <summary>
+    /// Creates a cache that can spread the updates of its values over the ticks.
+    /// </summary>
+    /// <param name="updater">
+    /// Produces the value for an owner whenever it is read while stale. It is kept for as long as
+    /// the cache, so it should use the owner it is given and not capture one.
+    /// </param>
+    /// <param name="updateInterval">How many ticks a value stays fresh.</param>
+    /// <param name="allowNull">
+    /// Whether <paramref name="updater"/> can return <see langword="null"/>. If not, reading a value
+    /// for which it does throws. Use a nullable <typeparamref name="TValue"/> with this option.
+    /// </param>
+    /// <param name="staggerUpdates">
+    /// Whether values go stale at different ticks, even if they were updated on the same one, such
+    /// as right after loading a save. A value then goes stale at a tick of its own in every
+    /// interval, so it can be updated earlier than <paramref name="updateInterval"/> says, but
+    /// never later.
+    /// </param>
+    [SinceVersion(0, 38, 0)]
+    public OwnerCache(
+        Func<TOwner, TValue> updater,
+        int updateInterval,
+        bool allowNull,
+        bool staggerUpdates
+    )
+        : this(updater, updateInterval, allowNull)
+    {
+        _stagger = staggerUpdates ? new(updateInterval) : null;
+    }
 
     /// <summary>
     /// The name of this cache in the mod health window, where caches of a mod with the same name are
@@ -61,6 +92,7 @@ public sealed class OwnerCache<TOwner, TValue>(
             cachedValue = new(default!, updated: false, _updateInterval, _allowNull)
             {
                 Container = this,
+                Stagger = _stagger,
             };
             _values.Add(owner, cachedValue);
         }

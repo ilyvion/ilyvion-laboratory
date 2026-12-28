@@ -82,6 +82,24 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
 {
     private readonly Dictionary<TKey, CachedValue<TValue>> _cacheEntries = [];
     private readonly int updateInterval = updateInterval;
+    private readonly UpdateStagger? _stagger;
+
+    /// <summary>
+    /// Creates a cache that can spread the updates of its entries over the ticks.
+    /// </summary>
+    /// <param name="updateInterval">How many ticks an entry stays fresh.</param>
+    /// <param name="staggerUpdates">
+    /// Whether entries go stale at different ticks, even if they were updated on the same one, such
+    /// as right after loading a save. An entry then goes stale at a tick of its own in every
+    /// interval, so it can be updated earlier than <paramref name="updateInterval"/> says, but
+    /// never later.
+    /// </param>
+    [SinceVersion(0, 38, 0)]
+    public CachedValues(int updateInterval, bool staggerUpdates)
+        : this(updateInterval)
+    {
+        _stagger = staggerUpdates ? new(updateInterval) : null;
+    }
 
     /// <summary>
     /// The name of this cache in the mod health window, where caches of a mod with the same name are
@@ -120,8 +138,7 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
     {
         ArgumentNullException.ThrowIfNull(updater);
 
-        var cacheEntry = new CachedValue<TValue>(updater, updateInterval) { Container = this };
-        _cacheEntries.Add(key, cacheEntry);
+        _cacheEntries.Add(key, CreateEntry(updater));
     }
 
     [SinceVersion(0, 5, 0)]
@@ -153,6 +170,7 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
             var cacheEntry = new CachedValue<TValue>(value, updated: false, updateInterval)
             {
                 Container = this,
+                Stagger = _stagger,
             };
             _ = cacheEntry.Update(value);
             _cacheEntries.Add(key, cacheEntry);
@@ -195,11 +213,14 @@ public class CachedValues<TKey, TValue>(int updateInterval = CacheDefaults.Updat
             return existing;
         }
 
-        var cacheEntry = new CachedValue<TValue>(updater, updateInterval) { Container = this };
+        var cacheEntry = CreateEntry(updater);
         var value = cacheEntry.Value;
         _cacheEntries[key] = cacheEntry;
         return value;
     }
+
+    private CachedValue<TValue> CreateEntry(Func<TValue> updater) =>
+        new(updater, updateInterval) { Container = this, Stagger = _stagger };
 
     /// <summary>Removes the entry for <paramref name="key"/>, if there is one.</summary>
     /// <param name="key">The key to remove.</param>
@@ -276,6 +297,15 @@ public class CachedValue<T> : IMeteredCache
 
     /// <summary>The cache that this value is a part of, which its use is counted for.</summary>
     internal IMeteredCache? Container { get; init; }
+
+    /// <summary>
+    /// Makes this value go stale at other ticks than the rest of its <see cref="Container"/>.
+    /// </summary>
+    internal UpdateStagger? Stagger { get; init; }
+
+    // This value's offset from Stagger, and the game it belongs to.
+    private int _staggerOffset;
+    private int _staggerGameId;
 
     /// <summary>
     /// The name of this cache in the mod health window, where caches of a mod with the same name are
@@ -399,7 +429,7 @@ public class CachedValue<T> : IMeteredCache
             _lastUpdateTick.HasValue
             && !IsSignalRaised
             && _gameId == CacheClock.GetCurrentGameId()
-            && CacheClock.CurrentTick() - _lastUpdateTick.Value <= _updateInterval
+            && IsWithinInterval(_lastUpdateTick.Value, CacheClock.CurrentTick())
         )
         {
             if (_cached == null && !_allowNull)
@@ -432,6 +462,10 @@ public class CachedValue<T> : IMeteredCache
         return false;
     }
 
+    private bool IsWithinInterval(int updateTick, int tick) =>
+        tick - updateTick <= _updateInterval
+        && Stagger?.IsStale(_staggerOffset, updateTick, tick) != true;
+
     [SinceVersion(0, 5, 0)]
     public T Update(T value)
     {
@@ -439,6 +473,11 @@ public class CachedValue<T> : IMeteredCache
         _lastUpdateTick = CacheClock.CurrentTick();
         _gameId = CacheClock.GetCurrentGameId();
         _signalCount = CurrentSignalCount;
+        if (Stagger != null && _staggerGameId != _gameId)
+        {
+            _staggerOffset = Stagger.NextOffset(_gameId);
+            _staggerGameId = _gameId;
+        }
         if (CacheMeter.Current is { } meter)
         {
             CountInitial(meter);
