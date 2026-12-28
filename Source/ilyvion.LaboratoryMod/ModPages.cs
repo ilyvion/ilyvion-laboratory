@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using ilyvion.Laboratory;
+using ilyvion.Laboratory.Extensions;
 using Steamworks;
 
 namespace ilyvion.LaboratoryMod;
@@ -9,6 +11,12 @@ internal sealed record ModPageLink(string Label, string Url, Action<string> Open
 /// <summary>The web pages where a mod can be installed or updated.</summary>
 internal sealed record ModPages(string ModName, List<ModPageLink> Links)
 {
+    /// <summary>The height of a row with buttons.</summary>
+    internal const float RowHeight = 34f;
+
+    private const float ButtonWidth = 130f;
+    private const float ButtonGap = 10f;
+
     private static readonly Regex WorkshopUrlPattern = new(
         @"^(?:steam://url/CommunityFilePage/|https?://steamcommunity\.com/(?:sharedfiles|workshop)/filedetails/\?id=)([0-9]+)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase
@@ -48,6 +56,38 @@ internal sealed record ModPages(string ModName, List<ModPageLink> Links)
             if (links.Count > 0 && seen.Add(packageId))
             {
                 result.Add(new ModPages(name, links));
+            }
+        }
+    }
+
+    /// <summary>
+    /// The pages of the mod with <paramref name="packageId"/>, which has none if it isn't installed,
+    /// or if it is the game or an expansion. An active copy of the mod goes before an inactive one.
+    /// </summary>
+    internal static List<ModPageLink> LinksOfInstalled(string packageId)
+    {
+        var mod =
+            Utils.FindActiveMod(packageId)
+            ?? ModLister.AllInstalledMods.FirstOrDefault(mod =>
+                string.Equals(mod.PackageIdNonUnique, packageId, StringComparison.OrdinalIgnoreCase)
+            );
+        return mod == null || mod.Official ? [] : LinksOf(mod);
+    }
+
+    /// <summary>
+    /// Draws a button for each of <paramref name="links"/> at the right of <paramref name="row"/>,
+    /// and takes the space they need off it.
+    /// </summary>
+    internal static void DrawButtons(ref Rect row, IReadOnlyList<ModPageLink> links)
+    {
+        foreach (var link in links.Reverse())
+        {
+            var buttonRect = row.TakeRightPart(ButtonWidth).ContractedBy(0f, 2f);
+            _ = row.TakeRightPart(ButtonGap);
+            TooltipHandler.TipRegion(buttonRect, link.Url);
+            if (Widgets.ButtonText(buttonRect, link.Label))
+            {
+                link.Open(link.Url);
             }
         }
     }

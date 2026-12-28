@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can draw a label with a checkbox with IlyvionWidgets.DrawToggle. The whole row can be clicked, which plays the sound of the game's checkboxes, and the checkbox can also show that only some of a group are on.
 - Mods can draw long lists whose rows differ in height with CullingScrollList, which skips the rows that are scrolled out of view.
 - The mod health report is saved while you play when a mod that uses ilyvion's Laboratory has a problem, so that you can still copy it after the game crashed or you restarted it. The reports from the last few times you played are in the new 'Earlier reports' tab of the mod health window. Each one says when it was saved. As in the copied report, user names in file paths and Steam IDs are removed.
+- In the mod health window, the 'Changes since save' tab has buttons that open the Workshop page and the website of each mod that was updated, added or removed, so that you can look up what changed. A removed mod only has them if it is still installed.
 
 ## [0.37.0] - 2026-12-27
 

@@ -5,6 +5,7 @@ using DevTools.Testing;
 using ilyvion.LaboratoryMod;
 using Verse.Profile;
 using static ilyvion.Laboratory.Tests.HealthWindowTests;
+using PublishedFileId_t = Steamworks.PublishedFileId_t;
 
 namespace ilyvion.Laboratory.Tests;
 
@@ -30,8 +31,23 @@ internal sealed class SaveChangesHealthTabTests
             v => SavedModVersions.RunningMods = v,
             running
         );
+        SetPages(restorer, Laboratory.ModMetaData, PublishedFileId_t.Invalid, "");
         return restorer;
     }
+
+    private static void SetPages(
+        StateRestorer restorer,
+        ModMetaData mod,
+        PublishedFileId_t workshopId,
+        string url
+    )
+    {
+        restorer.Set(() => mod.publishedFileIdInt, v => mod.publishedFileIdInt = v, workshopId);
+        restorer.Set(() => mod.meta.url, v => mod.meta.url = v, url);
+    }
+
+    private static string UrlsOf(string packageId) =>
+        string.Join(",", ModPages.LinksOfInstalled(packageId).Select(link => link.Url));
 
     private sealed class FakeGame : IExposable
     {
@@ -114,6 +130,81 @@ internal sealed class SaveChangesHealthTabTests
             Translated(TabKeys + "Version", Laboratory.Name, "1.0", "1.1"),
             TabTitle
         );
+    }
+
+    [Test]
+    public static IEnumerator AChangedModHasButtonsForItsPages()
+    {
+        using var restorer = PinStateAndMods(LaboratoryWith("1.0"), _other);
+        SetPages(
+            restorer,
+            Laboratory.ModMetaData,
+            new PublishedFileId_t(42),
+            "https://example.com/mod"
+        );
+        SaveAndLoadWith(LaboratoryWith("1.1"));
+
+        yield return Draw(new HealthWindow());
+
+        // The mod that isn't installed anymore has no buttons.
+        Expect.AreEqual(1, _labels.Count(label => label == WorkshopPage), "Workshop buttons");
+        Expect.AreEqual(1, _labels.Count(label => label == Website), "Website buttons");
+        ExpectDetails(
+            Translated(TabKeys + "Version", Laboratory.Name, "1.0", "1.1"),
+            Translated(TabKeys + "Removed", _other.Name),
+            TabTitle
+        );
+    }
+
+    private static string WorkshopPage =>
+        Translated("ilyvion.Laboratory.VersionCheck.Dialog.WorkshopPage");
+
+    private static string Website => Translated("ilyvion.Laboratory.VersionCheck.Dialog.Website");
+
+    [Test]
+    public static void AnActiveModHasThePagesOfItsAboutFile()
+    {
+        using var restorer = new StateRestorer();
+        SetPages(
+            restorer,
+            Laboratory.ModMetaData,
+            new PublishedFileId_t(42),
+            "https://example.com/mod"
+        );
+
+        Expect.AreEqual(
+            "steam://url/CommunityFilePage/42,https://example.com/mod",
+            UrlsOf(Laboratory.PackageIdPlayerFacing)
+        );
+    }
+
+    [Test]
+    public static void ARemovedModOnlyHasPagesWhileItIsInstalled()
+    {
+        const string PackageId = "Ilyvion.SaveChangesTest.Removed";
+        Expect.AreEqual("", UrlsOf(PackageId), "Not installed");
+
+        using var restorer = new StateRestorer();
+        var mod = (ModMetaData)RuntimeHelpers.GetUninitializedObject(typeof(ModMetaData));
+#pragma warning disable CA1308 // The game's own package ids are in lower case.
+        mod.packageIdLowerCase = PackageId.ToLowerInvariant();
+#pragma warning restore CA1308
+        mod.meta = new ModMetaData.ModMetaDataInternal { packageId = PackageId };
+        SetPages(restorer, mod, PublishedFileId_t.Invalid, "https://example.com/removed");
+        ModLister.mods.Add(mod);
+        restorer.OnDispose(() => ModLister.mods.Remove(mod));
+
+        Expect.AreEqual("https://example.com/removed", UrlsOf(PackageId), "Installed");
+    }
+
+    [Test]
+    public static void TheGameHasNoPages()
+    {
+        using var restorer = new StateRestorer();
+        var core = ModLister.AllInstalledMods.First(mod => mod.IsCoreMod);
+        SetPages(restorer, core, PublishedFileId_t.Invalid, "https://example.com/game");
+
+        Expect.AreEqual("", UrlsOf(core.PackageIdPlayerFacing));
     }
 
     [Test]

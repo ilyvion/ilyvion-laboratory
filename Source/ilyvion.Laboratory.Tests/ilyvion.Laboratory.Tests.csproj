@@ -51,6 +51,7 @@
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.packageIdLowerCase" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.appendPackageIdSteamPostfix" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.meta" />
+        <Publicize Include="Assembly-CSharp:Verse.ModMetaData.publishedFileIdInt" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData+ModMetaDataInternal" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData+ModMetaDataInternal.modVersion" />
         <Publicize Include="Assembly-CSharp:Verse.ModLister.modsByPackageIdIgnorePostfix" />

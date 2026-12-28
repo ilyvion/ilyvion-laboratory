@@ -12,6 +12,11 @@ namespace ilyvion.LaboratoryMod;
 /// </summary>
 internal sealed class SaveChangesHealthTab : HealthTab
 {
+    // By package ID. Finding a mod goes through all installed ones, which is too slow for each frame.
+    private readonly Dictionary<string, List<ModPageLink>> _links = new(
+        StringComparer.OrdinalIgnoreCase
+    );
+
     public override string Title => LanguageData.Health.Tab.SaveChanges;
 
     internal override HealthReportSection? ReportSection => SavedModVersions.Changes?.ReportSection;
@@ -40,37 +45,64 @@ internal sealed class SaveChangesHealthTab : HealthTab
         using var scrollView = GUIScope.ScrollView(inRect.ContractedBy(10f), ScrollStatus);
         var remaining = scrollView.ViewRect;
         // Neither good nor bad, so nothing has an icon.
-        foreach (var text in TextsOf(changes))
+        if (ShowsAllMods)
         {
-            HealthDisplay.DrawText(ref remaining, text);
+            foreach (var text in Summarize(changes))
+            {
+                HealthDisplay.DrawText(ref remaining, text);
+            }
+        }
+        foreach (var change in SelectedOf(changes))
+        {
+            DrawChange(ref remaining, change);
         }
         scrollView.Height = remaining.y;
     }
 
-    private IEnumerable<string> TextsOf(ChangesSinceSave changes)
+    private static IEnumerable<string> Summarize(ChangesSinceSave changes)
     {
-        if (ShowsAllMods)
+        if (changes.GameChanged)
         {
-            if (changes.GameChanged)
-            {
-                yield return LanguageData.Health.SaveChanges.Game(
-                    changes.OldGameVersion,
-                    changes.GameVersion
-                );
-            }
-            if (changes.Mods == null)
-            {
-                yield return LanguageData.Health.SaveChanges.NotSaved;
-                yield break;
-            }
-            yield return changes.Mods.Count == 0
-                ? LanguageData.Health.SaveChanges.None
-                : LanguageData.Health.SaveChanges.Total(changes.Mods.Count);
+            yield return LanguageData.Health.SaveChanges.Game(
+                changes.OldGameVersion,
+                changes.GameVersion
+            );
         }
-        foreach (var change in SelectedOf(changes))
+        yield return changes.Mods == null ? LanguageData.Health.SaveChanges.NotSaved
+        : changes.Mods.Count == 0 ? LanguageData.Health.SaveChanges.None
+        : LanguageData.Health.SaveChanges.Total(changes.Mods.Count);
+    }
+
+    /// <summary>Draws a change, with buttons that open the pages of the mod if it has any.</summary>
+    private void DrawChange(ref Rect rect, ModChange change)
+    {
+        var text = Describe(change);
+        var links = LinksOf(change.Mod.PackageId);
+        if (links.Count == 0)
         {
-            yield return Describe(change);
+            HealthDisplay.DrawText(ref rect, text);
+            return;
         }
+
+        var textRect = rect with { height = ModPages.RowHeight };
+        ModPages.DrawButtons(ref textRect, links);
+        textRect.height = Mathf.Max(ModPages.RowHeight, TextCache.Height(text, textRect.width));
+        using (GUIScope.TextAnchor(TextAnchor.MiddleLeft))
+        {
+            Widgets.Label(textRect, text);
+        }
+        Widgets.DrawHighlightIfMouseover(rect with { height = textRect.height });
+        rect.yMin += textRect.height + HealthDisplay.Gap;
+    }
+
+    private List<ModPageLink> LinksOf(string packageId)
+    {
+        if (!_links.TryGetValue(packageId, out var links))
+        {
+            links = ModPages.LinksOfInstalled(packageId);
+            _links.Add(packageId, links);
+        }
+        return links;
     }
 
     private static string Describe(ModChange change)

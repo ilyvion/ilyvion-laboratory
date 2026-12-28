@@ -9,8 +9,6 @@ namespace ilyvion.LaboratoryMod;
 /// </summary>
 internal sealed class VersionMismatchDialog : Window
 {
-    private const float RowHeight = 34f;
-    private const float LinkButtonWidth = 130f;
     private const float Gap = 10f;
     private const float FooterHeight = 35f;
     private const float CloseButtonWidth = 160f;
@@ -149,8 +147,8 @@ internal sealed class VersionMismatchDialog : Window
         var curY = textRect.yMax + Gap;
         foreach (var pages in _pages)
         {
-            DoPages(new Rect(0f, curY, width, RowHeight), pages);
-            curY += RowHeight;
+            DoPages(new Rect(0f, curY, width, ModPages.RowHeight), pages);
+            curY += ModPages.RowHeight;
         }
         scrollView.Height = curY;
     }
@@ -159,27 +157,11 @@ internal sealed class VersionMismatchDialog : Window
     {
         Widgets.DrawHighlightIfMouseover(rect);
 
-        var right = rect.xMax;
-        foreach (var link in Enumerable.Reverse(pages.Links))
-        {
-            var buttonRect = new Rect(
-                right - LinkButtonWidth,
-                rect.y + 2f,
-                LinkButtonWidth,
-                rect.height - 4f
-            );
-            TooltipHandler.TipRegion(buttonRect, link.Url);
-            if (Widgets.ButtonText(buttonRect, link.Label))
-            {
-                link.Open(link.Url);
-            }
-            right = buttonRect.x - Gap;
-        }
-
-        var nameRect = new Rect(rect.x + 4f, rect.y, right - rect.x - 4f, rect.height);
+        ModPages.DrawButtons(ref rect, pages.Links);
+        rect.xMin += 4f;
         using (GUIScope.Multiple(wordWrap: false, textAnchor: TextAnchor.MiddleLeft))
         {
-            Widgets.Label(nameRect, pages.ModName.Truncate(nameRect.width));
+            Widgets.Label(rect, pages.ModName.Truncate(rect.width));
         }
     }
 
