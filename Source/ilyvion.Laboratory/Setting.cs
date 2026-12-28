@@ -49,6 +49,12 @@ internal interface ISetting
     /// </summary>
     Func<bool> CaptureValue();
 
+    /// <summary>
+    /// Sets the value of <paramref name="other"/>, a setting of the same type, without running
+    /// callbacks, and returns whether <see cref="NotifyChanged"/> has to be called to run them.
+    /// </summary>
+    bool CopyValueFrom(ISetting other);
+
     /// <summary>Whether setting or resetting the value does nothing.</summary>
     bool IsReadOnly { get; set; }
 
@@ -600,6 +606,8 @@ public sealed class Setting<T> : ISetting
             return isChange;
         };
     }
+
+    bool ISetting.CopyValueFrom(ISetting other) => Assign(((Setting<T>)other).Value);
 
     bool ISetting.IsReadOnly
     {

@@ -1,6 +1,7 @@
 // DeclaredSettings.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
+using ilyvion.Laboratory.Extensions;
 using ilyvion.Laboratory.UI;
 
 namespace ilyvion.Laboratory;
@@ -44,6 +45,12 @@ namespace ilyvion.Laboratory;
 /// Upper.OnChangeFinished = upper => Lower.Value = Math.Min(upper, Lower);
 /// Lower.OnLoaded = lower => Upper.Value = Math.Max(lower, Upper);
 /// </code>
+/// <para>
+/// When the player pastes settings on the page, the text is loaded into a new instance of the class,
+/// and the values of its settings are then assigned to this one. So the constructor and
+/// <see cref="ExposeData"/> shouldn't change anything outside the instance, and anything else that an
+/// override of <see cref="ExposeData"/> saves is copied but not pasted.
+/// </para>
 /// </remarks>
 [SinceVersion(0, 37, 0)]
 public abstract class DeclaredSettings : ModSettings
@@ -58,6 +65,7 @@ public abstract class DeclaredSettings : ModSettings
     private const float SearchWidth = 300f;
     private const float SearchGap = 10f;
     private const float SectionPadding = 10f;
+    private const float PageButtonGap = 10f;
 
     internal static readonly Color ChangedMarkColor = new(0.95f, 0.7f, 0.15f);
 
@@ -176,6 +184,9 @@ public abstract class DeclaredSettings : ModSettings
     /// </summary>
     internal SettingInput? PageInput { get; private set; }
 
+    /// <summary>All settings, in the order they are declared.</summary>
+    internal IReadOnlyList<ISetting> Settings => _settings;
+
     /// <summary>The search box of the page, once it has been drawn with one.</summary>
     internal QuickSearchWidget? Search { get; private set; }
 
@@ -210,9 +221,9 @@ public abstract class DeclaredSettings : ModSettings
     public SettingsSnapshot TakeSnapshot() => new(_settings);
 
     /// <summary>
-    /// Draws a scrollable page with a row for each visible setting, and a button that resets all
-    /// settings. A setting that doesn't have its default value is marked, and has a button to reset
-    /// it.
+    /// Draws a scrollable page with a row for each visible setting, and buttons that reset all
+    /// settings, copy them to the clipboard as text and paste them from it. A setting that doesn't
+    /// have its default value is marked, and has a button to reset it.
     /// </summary>
     /// <remarks>
     /// If the settings belong to more than one <see cref="Setting{T}.Section"/>, each section is a
@@ -358,7 +369,7 @@ public abstract class DeclaredSettings : ModSettings
                 }
 
                 listing.Gap();
-                DrawResetAll(listing);
+                DrawPageButtons(listing);
             }
         );
 
@@ -448,12 +459,57 @@ public abstract class DeclaredSettings : ModSettings
         }
     }
 
-    private void DrawResetAll(Listing_Standard listing)
+    /// <summary>
+    /// Draws a button in what is left of <paramref name="row"/>, or in a new row if it doesn't fit.
+    /// </summary>
+    private static bool DrawPageButton(
+        Listing_Standard listing,
+        ref Rect row,
+        string label,
+        string? tooltip = null
+    )
     {
-        string label = LanguageData.Settings.ResetAll.Self;
-        var rect = listing.GetRect(SettingRows.RowHeight);
-        rect.width = Math.Min(rect.width, TextCache.Size(label).x + 32f);
-        if (Widgets.ButtonText(rect, label))
+        var width = TextCache.Size(label).x + 32f;
+        if (width > row.width && row.width < listing.ColumnWidth)
+        {
+            row = listing.GetRect(SettingRows.RowHeight);
+        }
+
+        var rect = row.TakeLeftPart(Math.Min(width, row.width));
+        row.xMin = Math.Min(row.xMin + PageButtonGap, row.xMax);
+        if (tooltip != null)
+        {
+            TooltipHandler.TipRegion(rect, tooltip);
+        }
+        return Widgets.ButtonText(rect, label);
+    }
+
+    private void DrawPageButtons(Listing_Standard listing)
+    {
+        var row = listing.GetRect(SettingRows.RowHeight);
+        var reset = DrawPageButton(listing, ref row, LanguageData.Settings.ResetAll.Self);
+        var copy = DrawPageButton(
+            listing,
+            ref row,
+            LanguageData.Settings.Copy.Self,
+            LanguageData.Settings.Copy.Tip
+        );
+        var paste = DrawPageButton(
+            listing,
+            ref row,
+            LanguageData.Settings.Paste.Self,
+            LanguageData.Settings.Paste.Tip
+        );
+
+        if (copy)
+        {
+            SettingsClipboard.Copy(this);
+        }
+        if (paste)
+        {
+            SettingsClipboard.Paste(this);
+        }
+        if (reset)
         {
             Find.WindowStack.Add(
                 Dialog_MessageBox.CreateConfirmation(

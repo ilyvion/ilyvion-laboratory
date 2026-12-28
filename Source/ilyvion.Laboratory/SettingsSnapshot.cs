@@ -19,6 +19,21 @@ public sealed class SettingsSnapshot
     }
 
     /// <summary>
+    /// Creates a snapshot that sets <paramref name="target"/> to the values of
+    /// <paramref name="source"/>, which is of the same class.
+    /// </summary>
+    internal SettingsSnapshot(DeclaredSettings target, DeclaredSettings source)
+    {
+        _values =
+        [
+            .. target.Settings.Zip(
+                source.Settings,
+                (setting, other) => (setting, (Func<bool>)(() => setting.CopyValueFrom(other)))
+            ),
+        ];
+    }
+
+    /// <summary>
     /// Sets the settings to the values in the snapshot, without checking them with
     /// <see cref="Setting{T}.Validator"/>. It can be called more than once.
     /// </summary>

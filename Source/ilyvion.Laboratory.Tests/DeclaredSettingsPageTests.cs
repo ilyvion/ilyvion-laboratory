@@ -461,6 +461,29 @@ internal sealed class DeclaredSettingsPageTests
             Expect.IsFalse(settings.Custom.Value, "A hidden setting is reset too");
         });
 
+    [Test]
+    public static IEnumerator ThePageHasButtonsThatCopyAndPasteAllSettings() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            var clipboard = "";
+            _restorer.Set(
+                () => SettingsClipboard.Clipboard,
+                value => SettingsClipboard.Clipboard = value,
+                (() => clipboard, text => clipboard = text)
+            );
+            var settings = new PageSettings();
+            settings.Slider.Value = 7;
+            _clickedButton = "ilyvion.Laboratory.Settings.Copy".Translate();
+            DrawPage(settings);
+            Expect.IsTrue(clipboard.Contains("<slider>7<", StringComparison.Ordinal), clipboard);
+
+            settings.Reset();
+            _clickedButton = "ilyvion.Laboratory.Settings.Paste".Translate();
+            DrawPage(settings);
+            Find.WindowStack.Windows.OfType<Dialog_MessageBox>().Single().buttonAAction();
+            Expect.AreEqual(7, settings.Slider.Value);
+        });
+
     /// <summary>
     /// Records the calls of the callbacks of <see cref="PageSettings.Slider"/> and
     /// <see cref="PageSettings.Field"/>.

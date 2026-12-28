@@ -52,14 +52,17 @@ public static class ScribeFileUtility
     private static void WriteFile(string path, string rootNodeName, Action look)
     {
         Scribe.saver.InitSaving(path, rootNodeName);
-        WriteAndFinalize(look);
+        WriteAndFinalize(look, withMetaHeader: true);
     }
 
-    private static void WriteAndFinalize(Action look)
+    private static void WriteAndFinalize(Action look, bool withMetaHeader)
     {
         try
         {
-            ScribeMetaHeaderUtility.WriteMetaHeader();
+            if (withMetaHeader)
+            {
+                ScribeMetaHeaderUtility.WriteMetaHeader();
+            }
             look();
             Scribe.saver.FinalizeSaving();
         }
@@ -139,14 +142,28 @@ public static class ScribeFileUtility
         ArgumentNullException.ThrowIfNull(rootNodeName);
         ArgumentNullException.ThrowIfNull(look);
 
+        return SaveToString(rootNodeName, look, useIndentation, withMetaHeader: true);
+    }
+
+    /// <summary>
+    /// Like <see cref="SaveToString(string, Action, bool)"/>, but the meta header, which lists the
+    /// player's active mods, can be left out.
+    /// </summary>
+    internal static string SaveToString(
+        string rootNodeName,
+        Action look,
+        bool useIndentation,
+        bool withMetaHeader
+    )
+    {
         using var stream = new MemoryStream();
         CustomStreamScribeSaver.InitSaving(stream, rootNodeName, useIndentation);
-        WriteAndFinalize(look);
+        WriteAndFinalize(look, withMetaHeader);
         return Encoding.UTF8.GetString(stream.ToArray()).TrimStart(IgnoredLeadingCharacters);
     }
 
     /// <summary>
-    /// Reads XML text such as <see cref="SaveToString"/> returns, skipping the meta header's
+    /// Reads XML text such as <see cref="SaveToString(string, Action, bool)"/> returns, skipping the meta header's
     /// checks, and runs whatever <paramref name="look"/> loads. The text doesn't need to have a
     /// meta header. When reading fails, Scribe is stopped with <see cref="Scribe.ForceStop"/> and
     /// the exception propagates. Text that isn't valid XML also logs an error, which checking it
