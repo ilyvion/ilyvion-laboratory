@@ -10,6 +10,9 @@ internal static class EnumCycle<TEnum>
     // Constants with the same value would otherwise keep Next from getting past them.
     private static readonly TEnum[] _values = [.. Enum.GetValues<TEnum>().Distinct()];
 
+    /// <summary>The constants, with only one of those that have the same value.</summary>
+    public static IReadOnlyList<TEnum> Values => _values;
+
     /// <summary>
     /// Returns the constant after <paramref name="value"/>, or the first one if
     /// <paramref name="value"/> is the last or isn't a constant of <typeparamref name="TEnum"/>.

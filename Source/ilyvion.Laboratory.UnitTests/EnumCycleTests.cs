@@ -45,4 +45,12 @@ public sealed class EnumCycleTests
     [Fact]
     public static void NextInAnEnumWithoutConstantsIsTheSameValue() =>
         Assert.Equal((Empty)5, EnumCycle<Empty>.Next((Empty)5));
+
+    [Fact]
+    public static void ValuesHasEveryValueOnceInOrder()
+    {
+        Assert.Equal([Sample.First, Sample.Second, Sample.Fourth], EnumCycle<Sample>.Values);
+        Assert.Equal([WithAlias.First, WithAlias.Second], EnumCycle<WithAlias>.Values);
+        Assert.Empty(EnumCycle<Empty>.Values);
+    }
 }

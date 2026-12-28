@@ -243,6 +243,30 @@ public static class IlyvionWidgets
         position.y += height;
         Label(labelRect, label, textAnchor, gameFont, color, leftMmargin, wrap);
     }
+
+    /// <summary>
+    /// Divides <paramref name="rect"/> into cells of equal width, one for each constant of
+    /// <typeparamref name="TEnum"/>, and calls <paramref name="drawCell"/> for each from left to
+    /// right, such as to draw a row of toggles of which one is on.
+    /// </summary>
+    /// <param name="rect">The rect of the whole row.</param>
+    /// <param name="drawCell">
+    /// Draws the cell of a value, and handles clicks on it. It gets the cell's rect and the value.
+    /// Constants with the same value share one cell.
+    /// </param>
+    [SinceVersion(0, 38, 0)]
+    public static void EnumRow<TEnum>(Rect rect, Action<Rect, TEnum> drawCell)
+        where TEnum : struct, Enum
+    {
+        ArgumentNullException.ThrowIfNull(drawCell);
+
+        var values = EnumCycle<TEnum>.Values;
+        var cellWidth = rect.width / values.Count;
+        for (var i = 0; i < values.Count; i++)
+        {
+            drawCell(new Rect(rect.x + (i * cellWidth), rect.y, cellWidth, rect.height), values[i]);
+        }
+    }
 }
 
 #if v1_3

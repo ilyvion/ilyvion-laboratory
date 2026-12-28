@@ -164,4 +164,46 @@ internal sealed class IlyvionWidgetsTests
             Expect.AreEqual(textColor, _labelColors[0]);
         });
     }
+
+    private enum Sample
+    {
+        First,
+        Second,
+        Third,
+        Fourth,
+    }
+
+    private enum Empty { }
+
+    [Test]
+    public static void AnEnumRowHasACellOfEqualWidthForEachValue()
+    {
+        List<(Rect Cell, Sample Value)> cells = [];
+
+        IlyvionWidgets.EnumRow<Sample>(
+            new Rect(10f, 20f, 200f, 30f),
+            (cell, value) => cells.Add((cell, value))
+        );
+
+        Expect.AreEqual(4, cells.Count, "Cells");
+        Expect.IsTrue(
+            cells.SequenceEqual([
+                (new Rect(10f, 20f, 50f, 30f), Sample.First),
+                (new Rect(60f, 20f, 50f, 30f), Sample.Second),
+                (new Rect(110f, 20f, 50f, 30f), Sample.Third),
+                (new Rect(160f, 20f, 50f, 30f), Sample.Fourth),
+            ]),
+            $"Cells side by side in the order of the values, got {string.Join("; ", cells)}"
+        );
+    }
+
+    [Test]
+    public static void AnEnumRowWithoutValuesDrawsNothing()
+    {
+        var drawn = 0;
+
+        IlyvionWidgets.EnumRow<Empty>(new Rect(0f, 0f, 100f, 30f), (_, _) => drawn++);
+
+        Expect.AreEqual(0, drawn);
+    }
 }
