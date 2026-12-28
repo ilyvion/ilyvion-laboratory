@@ -11,7 +11,16 @@ namespace ilyvion.LaboratoryMod;
 /// <param name="ModName">The mod's name, or <see langword="null"/> if it isn't known.</param>
 /// <param name="HarmonyId">The Harmony id the patches are applied with.</param>
 /// <param name="Kinds">The kinds of patches, such as 'prefix, postfix'.</param>
-internal sealed record OtherModsPatches(string? ModName, string HarmonyId, string Kinds);
+/// <param name="AlwaysReplace">
+/// Whether one of them is a prefix that always returns <see langword="false"/>, so that the method
+/// never runs.
+/// </param>
+internal sealed record OtherModsPatches(
+    string? ModName,
+    string HarmonyId,
+    string Kinds,
+    bool AlwaysReplace
+);
 
 /// <summary>
 /// The patches and integrations that the running mods had in place when this was created.
@@ -103,7 +112,8 @@ internal sealed class RunningModPatches
                 .Select(other => new OtherModsPatches(
                     other.Mod?.Name,
                     other.Patches.HarmonyId,
-                    other.Patches.Kinds
+                    other.Patches.Kinds,
+                    other.Patches.AlwaysReplace
                 ))
                 .OrderBy(other => other.ModName ?? other.HarmonyId, StringComparer.Ordinal)
                 .ThenBy(other => other.HarmonyId, StringComparer.Ordinal),

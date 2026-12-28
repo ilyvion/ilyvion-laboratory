@@ -136,6 +136,84 @@ internal sealed class PatchesHealthTabTests
         Expect.IsTrue(_icons.All(status => status == HealthStatus.Healthy), "Everything is green");
     }
 
+#if v1_7_OR_GREATER
+    private static bool ReplacingPrefix() => false;
+
+    // The game's own code belongs to no mod, and this getter always returns false on 1.7.
+    private static MethodInfo ReplacingPrefixOfAnUnknownMod =>
+        AccessTools.PropertyGetter(
+            typeof(ResolutionUtility),
+            nameof(ResolutionUtility.BorderlessFullscreen)
+        )!;
+
+    /// <summary>
+    /// Has the Laboratory and an unknown mod replace a method each, after
+    /// <see cref="ApplyAllPatches"/>.
+    /// </summary>
+    private static void ApplyReplacingPrefixes(StateRestorer restorer)
+    {
+        ApplyAllPatches(restorer);
+        _ = new Harmony(IlyvionModTests.CustomHarmonyId).Patch(
+            AccessTools.Method(typeof(PatchesHealthTabTests), "ObsoleteTarget")!,
+            prefix: new HarmonyMethod(typeof(PatchesHealthTabTests), nameof(ReplacingPrefix))
+        );
+        _ = new Harmony(UnknownModId).Patch(
+            AccessTools.Method(typeof(IlyvionModTests), nameof(IlyvionModTests.PatchTarget))!,
+            prefix: new HarmonyMethod(ReplacingPrefixOfAnUnknownMod)
+        );
+    }
+
+    [Test]
+    public static IEnumerator ModsThatAlwaysReplaceAMethodAreNamedWithoutChangingTheStatus()
+    {
+        using var restorer = PinState();
+        ApplyReplacingPrefixes(restorer);
+        var own = Translated(
+            HealthKeys + "Patches.AlwaysReplaced",
+            HealthWindowTests.Laboratory.Name
+        );
+        var unknown = Translated(
+            HealthKeys + "Patches.AlwaysReplaced",
+            $"{UnknownMod} [{UnknownModId}]"
+        );
+        var window = new HealthWindow();
+        window.Select(all: false, HealthWindowTests.Laboratory);
+
+        yield return Draw(window);
+
+        Expect.AreEqual(1, _labels.Count(label => label == own), "Replaced by the mod itself");
+        Expect.AreEqual(
+            Translated(HealthKeys + "Patches.Obsolete"),
+            _labels[_labels.IndexOf(own) - 1]
+        );
+        // The integration and the mod itself have both patched the method.
+        Expect.AreEqual(2, _labels.Count(label => label == unknown), "Replaced by another mod");
+        Expect.AreEqual(HealthWindowTests.PatchedMethod, _labels[_labels.IndexOf(unknown) - 1]);
+        Expect.IsTrue(_icons.All(status => status == HealthStatus.Healthy), "Everything is green");
+    }
+
+    [Test]
+    public static void TheReportSaysWhichPrefixesAlwaysReturnFalse()
+    {
+        using var restorer = PinState();
+        ApplyReplacingPrefixes(restorer);
+
+        var report = RunningHealthReport.Create(RunningModHealth.GetAll());
+
+        string[] expected =
+        [
+            "\n    Always replaced: a prefix always returns false\n",
+            $"Unknown mod [{UnknownModId}] (prefix, postfix; a prefix always returns false)\n",
+            // The patches of the other mod, which don't always return false.
+            $"{OtherMod} [{OtherModId}] (prefix, postfix); ",
+        ];
+        foreach (var part in expected)
+        {
+            Expect.IsTrue(report.Contains(part, StringComparison.Ordinal), report);
+        }
+    }
+#endif
+
     [Test]
     public static void TheReportListsObsoleteMethodsAndTheOtherModsThatPatchAMethod()
     {

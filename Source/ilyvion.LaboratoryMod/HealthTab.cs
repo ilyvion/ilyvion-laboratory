@@ -247,6 +247,10 @@ internal sealed class PatchesHealthTab : ModListHealthTab
                     ? "  Marked as obsolete"
                     : $"  Marked as obsolete: {obsolete.Message}";
             }
+            if (method.AlwaysReplaced)
+            {
+                yield return "  Always replaced: a prefix always returns false";
+            }
             var others = Patches.OtherModsPatchesOn(method.Method, mod);
             if (others.Count > 0)
             {
@@ -254,7 +258,8 @@ internal sealed class PatchesHealthTab : ModListHealthTab
                     + string.Join(
                         "; ",
                         others.Select(other =>
-                            $"{other.ModName ?? "Unknown mod"} [{other.HarmonyId}] ({other.Kinds})"
+                            $"{other.ModName ?? "Unknown mod"} [{other.HarmonyId}] ({other.Kinds}"
+                            + (other.AlwaysReplace ? "; a prefix always returns false)" : ")")
                         )
                     );
             }
@@ -324,10 +329,31 @@ internal sealed class PatchesHealthTab : ModListHealthTab
                 {
                     HealthDisplay.DrawText(ref rect, LanguageData.Health.Patches.Obsolete);
                 }
+                DrawAlwaysReplacedBy(ref rect, method, mod);
                 DrawOtherModsPatches(ref rect, method.Method, mod);
                 rect.xMin -= Indent;
             }
             rect.xMin -= Indent;
+        }
+    }
+
+    // Without a status, since a mod can do this on purpose. Shown even if the other mods aren't
+    // listed, since it can be why a patch has no effect.
+    private void DrawAlwaysReplacedBy(ref Rect rect, PatchedMethod method, ModContentPack? mod)
+    {
+        var names = Patches
+            .OtherModsPatchesOn(method.Method, mod)
+            .Where(other => other.AlwaysReplace)
+            .Select(other =>
+                other.ModName ?? $"{LanguageData.Diagnostics.UnknownMod} [{other.HarmonyId}]"
+            );
+        if (method.AlwaysReplaced)
+        {
+            names = names.Prepend(mod?.Name ?? LanguageData.Diagnostics.UnknownMod);
+        }
+        foreach (var name in names.Distinct())
+        {
+            HealthDisplay.DrawText(ref rect, LanguageData.Health.Patches.AlwaysReplaced(name));
         }
     }
 

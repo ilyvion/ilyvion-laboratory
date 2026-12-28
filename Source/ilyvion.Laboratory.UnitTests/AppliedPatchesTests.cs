@@ -29,6 +29,8 @@ public sealed class AppliedPatchesTests : IDisposable
 
     private static void Postfix() { }
 
+    private static bool ReplacingPrefix() => false;
+
     private static HarmonyMethod PatchMethod(string name) => new(typeof(AppliedPatchesTests), name);
 
     private static MethodInfo Method(string name) =>
@@ -73,11 +75,36 @@ public sealed class AppliedPatchesTests : IDisposable
 
         Assert.Equal(
             [
-                new PatchesOnMethod(_assembly, FirstId, "prefix, postfix"),
-                new PatchesOnMethod(_assembly, SecondId, "postfix"),
+                new PatchesOnMethod(_assembly, FirstId, "prefix, postfix", false),
+                new PatchesOnMethod(_assembly, SecondId, "postfix", false),
             ],
             AppliedPatches.GetPatchesOn(method).OrderBy(p => p.HarmonyId, StringComparer.Ordinal)
         );
+    }
+
+    [Fact]
+    public void OnlyThePatchesWithAPrefixThatAlwaysReturnsFalseAlwaysReplaceTheMethod()
+    {
+        var method = Method(nameof(Current));
+        _ = _first.Patch(method, prefix: PatchMethod(nameof(Prefix)));
+        _ = _second.Patch(
+            method,
+            prefix: PatchMethod(nameof(ReplacingPrefix)),
+            postfix: PatchMethod(nameof(Postfix))
+        );
+        PatchSet first = new(_assembly, FirstId);
+        PatchSet second = new(_assembly, SecondId);
+
+        Assert.Equal(
+            [
+                new PatchesOnMethod(_assembly, FirstId, "prefix", false),
+                new PatchesOnMethod(_assembly, SecondId, "prefix, postfix", true),
+            ],
+            AppliedPatches.GetPatchesOn(method).OrderBy(p => p.HarmonyId, StringComparer.Ordinal)
+        );
+        var described = AppliedPatches.Describe([first, second]);
+        Assert.False(Assert.Single(described[first]).AlwaysReplaced);
+        Assert.True(Assert.Single(described[second]).AlwaysReplaced);
     }
 
     [Fact]
@@ -93,7 +120,7 @@ public sealed class AppliedPatchesTests : IDisposable
         _ = _second.Patch(method, postfix: PatchMethod(nameof(Postfix)));
 
         Assert.Equal(
-            new PatchedMethod(method, $"{ClassName}.Current(): prefix", null),
+            new PatchedMethod(method, $"{ClassName}.Current(): prefix", null, false),
             Assert.Single(AppliedPatches.Describe([set])[set])
         );
     }

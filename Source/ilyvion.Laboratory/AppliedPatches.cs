@@ -32,7 +32,16 @@ internal sealed record IntegrationResult(
 /// The attribute that marks the method as obsolete, or <see langword="null"/> if it isn't. The game
 /// often no longer calls such a method, which leaves the patch without an effect.
 /// </param>
-internal sealed record PatchedMethod(MethodBase Method, string Text, ObsoleteAttribute? Obsolete);
+/// <param name="AlwaysReplaced">
+/// Whether a prefix of the patch set always returns <see langword="false"/>, so that the method
+/// never runs.
+/// </param>
+internal sealed record PatchedMethod(
+    MethodBase Method,
+    string Text,
+    ObsoleteAttribute? Obsolete,
+    bool AlwaysReplaced
+);
 
 /// <summary>
 /// The patches on a method that come from the same assembly and have the same Harmony id.
@@ -42,13 +51,24 @@ internal sealed record PatchedMethod(MethodBase Method, string Text, ObsoleteAtt
 /// </param>
 /// <param name="HarmonyId">The Harmony id they are applied with.</param>
 /// <param name="Kinds">The kinds of patches, such as 'prefix, postfix'.</param>
-internal sealed record PatchesOnMethod(Assembly? Assembly, string HarmonyId, string Kinds);
+/// <param name="AlwaysReplace">
+/// Whether one of them is a prefix that always returns <see langword="false"/>, so that the method
+/// never runs.
+/// </param>
+internal sealed record PatchesOnMethod(
+    Assembly? Assembly,
+    string HarmonyId,
+    string Kinds,
+    bool AlwaysReplace
+);
 
 /// <summary>
 /// Finds the patches that are in place in the running game.
 /// </summary>
 internal static class AppliedPatches
 {
+    private const string PrefixKind = "prefix";
+
     /// <summary>
     /// Finds each method patched by one of <paramref name="patchSets"/>, by patch set. Goes
     /// through every patched method in the game, so it is too slow to call each frame.
@@ -63,16 +83,17 @@ internal static class AppliedPatches
                 PatchesOf(method)
                     // Finding the patch method can fail for patches of other mods.
                     .Where(p => ids.Contains(p.Patch.owner))
-                    .Select(p => (p.Kind, Set: SetOf(p.Patch)))
+                    .Select(p => (Patch: p, Set: SetOf(p.Patch)))
                     .Where(p => p.Set != null && sets.Contains(p.Set))
-                    .GroupBy(p => p.Set!, p => p.Kind)
-                    .Select(kinds =>
+                    .GroupBy(p => p.Set!, p => p.Patch)
+                    .Select(patches =>
                         (
-                            Set: kinds.Key,
+                            Set: patches.Key,
                             Patched: new PatchedMethod(
                                 method,
-                                $"{NameOf(method)}: {string.Join(", ", kinds.Distinct())}",
-                                ObsoleteAttributeOf(method)
+                                $"{NameOf(method)}: {KindsOf(patches)}",
+                                ObsoleteAttributeOf(method),
+                                patches.Any(AlwaysReplaces)
                             )
                         )
                     )
@@ -128,12 +149,12 @@ internal static class AppliedPatches
     /// any.
     /// </summary>
     internal static IEnumerable<PatchesOnMethod> GetPatchesOn(MethodBase method) =>
-        PatchesOf(method)
-            .GroupBy(p => (Assembly: AssemblyOf(p.Patch), p.Patch.owner), p => p.Kind)
-            .Select(kinds => new PatchesOnMethod(
-                kinds.Key.Assembly,
-                kinds.Key.owner,
-                string.Join(", ", kinds.Distinct())
+        PatchesByOwner(method)
+            .Select(patches => new PatchesOnMethod(
+                patches.Key.Assembly,
+                patches.Key.HarmonyId,
+                KindsOf(patches),
+                patches.Any(AlwaysReplaces)
             ));
 
     /// <summary>
@@ -145,10 +166,42 @@ internal static class AppliedPatches
         string HarmonyId,
         string Text
     )> DescribePatchesOf(MethodBase method) =>
-        GetPatchesOn(method)
+        PatchesByOwner(method)
             .Select(patches =>
-                (patches.Assembly, patches.HarmonyId, $"{NameOf(method)}: {patches.Kinds}")
+                (
+                    patches.Key.Assembly,
+                    patches.Key.HarmonyId,
+                    $"{NameOf(method)}: {KindsOf(patches)}"
+                )
             );
+
+    private static IEnumerable<
+        IGrouping<(Assembly? Assembly, string HarmonyId), (string Kind, Patch Patch)>
+    > PatchesByOwner(MethodBase method) =>
+        PatchesOf(method).GroupBy(p => (AssemblyOf(p.Patch), p.Patch.owner));
+
+    private static string KindsOf(IEnumerable<(string Kind, Patch Patch)> patches) =>
+        string.Join(", ", patches.Select(p => p.Kind).Distinct());
+
+    private static bool AlwaysReplaces((string Kind, Patch Patch) patch)
+    {
+        // An inner prefix only skips a call inside the method.
+        if (patch.Kind != PrefixKind)
+        {
+            return false;
+        }
+        try
+        {
+            return patch.Patch.PatchMethod is { } method
+                && ReplacingPrefixes.AlwaysSkipsOriginal(method);
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - a problem in one mod's patch must not hide the others
+        catch (Exception)
+        {
+            return false;
+        }
+#pragma warning restore CA1031
+    }
 
     private static Assembly? AssemblyOf(Patch patch)
     {
@@ -177,7 +230,7 @@ internal static class AppliedPatches
         }
         (string Kind, IEnumerable<Patch> Patches)[] kinds =
         [
-            ("prefix", info.Prefixes),
+            (PrefixKind, info.Prefixes),
             ("postfix", info.Postfixes),
             ("transpiler", info.Transpilers),
             ("finalizer", info.Finalizers),
