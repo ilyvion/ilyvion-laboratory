@@ -47,7 +47,7 @@ internal sealed class SaveChangesHealthTabTests
     }
 
     private static string UrlsOf(string packageId) =>
-        string.Join(",", ModPages.LinksOfInstalled(packageId).Select(link => link.Url));
+        string.Join(",", ModPages.ChangeLinksOfInstalled(packageId).Select(link => link.Url));
 
     private sealed class FakeGame : IExposable
     {
@@ -147,7 +147,8 @@ internal sealed class SaveChangesHealthTabTests
         yield return Draw(new HealthWindow());
 
         // The mod that isn't installed anymore has no buttons.
-        Expect.AreEqual(1, _labels.Count(label => label == WorkshopPage), "Workshop buttons");
+        Expect.AreEqual(1, _labels.Count(label => label == Changelog), "Changelog buttons");
+        Expect.AreEqual(0, _labels.Count(label => label == WorkshopPage), "Workshop buttons");
         Expect.AreEqual(1, _labels.Count(label => label == Website), "Website buttons");
         ExpectDetails(
             Translated(TabKeys + "Version", Laboratory.Name, "1.0", "1.1"),
@@ -156,13 +157,15 @@ internal sealed class SaveChangesHealthTabTests
         );
     }
 
+    private static string Changelog => Translated(TabKeys + "Changelog");
+
     private static string WorkshopPage =>
         Translated("ilyvion.Laboratory.VersionCheck.Dialog.WorkshopPage");
 
     private static string Website => Translated("ilyvion.Laboratory.VersionCheck.Dialog.Website");
 
     [Test]
-    public static void AnActiveModHasThePagesOfItsAboutFile()
+    public static void AnActiveModHasItsChangelogAndTheWebsiteOfItsAboutFile()
     {
         using var restorer = new StateRestorer();
         SetPages(
@@ -173,7 +176,7 @@ internal sealed class SaveChangesHealthTabTests
         );
 
         Expect.AreEqual(
-            "steam://url/CommunityFilePage/42,https://example.com/mod",
+            "https://steamcommunity.com/sharedfiles/filedetails/changelog/42,https://example.com/mod",
             UrlsOf(Laboratory.PackageIdPlayerFacing)
         );
     }

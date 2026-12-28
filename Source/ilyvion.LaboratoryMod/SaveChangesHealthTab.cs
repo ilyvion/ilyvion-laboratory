@@ -99,7 +99,7 @@ internal sealed class SaveChangesHealthTab : HealthTab
     {
         if (!_links.TryGetValue(packageId, out var links))
         {
-            links = ModPages.LinksOfInstalled(packageId);
+            links = ModPages.ChangeLinksOfInstalled(packageId);
             _links.Add(packageId, links);
         }
         return links;

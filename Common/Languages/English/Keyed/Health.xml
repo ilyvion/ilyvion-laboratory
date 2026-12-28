@@ -169,6 +169,8 @@
     <ilyvion.Laboratory.Health.SaveChanges.Removed>{0} was removed.</ilyvion.Laboratory.Health.SaveChanges.Removed>
     <!-- params: {0}: modName -->
     <ilyvion.Laboratory.Health.SaveChanges.Unknown>It isn't known whether {0} changed.</ilyvion.Laboratory.Health.SaveChanges.Unknown>
+    <!-- A button beside each mod, which opens the mod's change notes on the Steam Workshop -->
+    <ilyvion.Laboratory.Health.SaveChanges.Changelog>Changelog</ilyvion.Laboratory.Health.SaveChanges.Changelog>
 
     <!-- The health reports that were saved the last few times the game ran. A session is the time from starting the game to closing it -->
     <ilyvion.Laboratory.Health.Tab.EarlierReports>Earlier reports</ilyvion.Laboratory.Health.Tab.EarlierReports>

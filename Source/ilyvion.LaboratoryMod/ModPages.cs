@@ -8,7 +8,7 @@ namespace ilyvion.LaboratoryMod;
 /// <summary>A web page and the function that opens its address.</summary>
 internal sealed record ModPageLink(string Label, string Url, Action<string> Open);
 
-/// <summary>The web pages where a mod can be installed or updated.</summary>
+/// <summary>The web pages of a mod.</summary>
 internal sealed record ModPages(string ModName, List<ModPageLink> Links)
 {
     /// <summary>The height of a row with buttons.</summary>
@@ -61,17 +61,20 @@ internal sealed record ModPages(string ModName, List<ModPageLink> Links)
     }
 
     /// <summary>
-    /// The pages of the mod with <paramref name="packageId"/>, which has none if it isn't installed,
-    /// or if it is the game or an expansion. An active copy of the mod goes before an inactive one.
+    /// The pages that tell what changed in the mod with <paramref name="packageId"/>, which are its
+    /// changelog on the Workshop and its website. It has none if it isn't installed, or if it is the
+    /// game or an expansion. An active copy of the mod goes before an inactive one.
     /// </summary>
-    internal static List<ModPageLink> LinksOfInstalled(string packageId)
+    internal static List<ModPageLink> ChangeLinksOfInstalled(string packageId)
     {
         var mod =
             Utils.FindActiveMod(packageId)
             ?? ModLister.AllInstalledMods.FirstOrDefault(mod =>
                 string.Equals(mod.PackageIdNonUnique, packageId, StringComparison.OrdinalIgnoreCase)
             );
-        return mod == null || mod.Official ? [] : LinksOf(mod);
+        return mod == null || mod.Official
+            ? []
+            : LinksOf(mod.GetPublishedFileId(), mod.Url, ChangelogLink);
     }
 
     /// <summary>
@@ -106,18 +109,33 @@ internal sealed record ModPages(string ModName, List<ModPageLink> Links)
         );
     }
 
-    internal static List<ModPageLink> LinksOf(PublishedFileId_t workshopId, string? url)
+    internal static List<ModPageLink> LinksOf(PublishedFileId_t workshopId, string? url) =>
+        LinksOf(workshopId, url, WorkshopPageLink);
+
+    private static ModPageLink WorkshopPageLink(PublishedFileId_t workshopId) =>
+        new(
+            LanguageData.VersionCheck.Dialog.WorkshopPage,
+            SteamUtility.SteamWorkshopPageUrl(workshopId),
+            SteamUtility.OpenUrl
+        );
+
+    private static ModPageLink ChangelogLink(PublishedFileId_t workshopId) =>
+        new(
+            LanguageData.Health.SaveChanges.Changelog,
+            $"https://steamcommunity.com/sharedfiles/filedetails/changelog/{workshopId}",
+            SteamUtility.OpenUrl
+        );
+
+    private static List<ModPageLink> LinksOf(
+        PublishedFileId_t workshopId,
+        string? url,
+        Func<PublishedFileId_t, ModPageLink> workshopLink
+    )
     {
         var links = new List<ModPageLink>();
         if (workshopId != PublishedFileId_t.Invalid)
         {
-            links.Add(
-                new ModPageLink(
-                    LanguageData.VersionCheck.Dialog.WorkshopPage,
-                    SteamUtility.SteamWorkshopPageUrl(workshopId),
-                    SteamUtility.OpenUrl
-                )
-            );
+            links.Add(workshopLink(workshopId));
         }
         // Other schemes could start programs or open local files.
         if (
