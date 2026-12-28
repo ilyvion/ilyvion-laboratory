@@ -37,6 +37,9 @@ public static class TickCallbacks
     /// The thing that the call is for, if any. If it isn't spawned when the time comes, the call is
     /// left out.
     /// </param>
+    /// <param name="failedCallback">
+    /// Called with the exception if <paramref name="callback"/> throws one.
+    /// </param>
     /// <param name="runWhileGamePaused">
     /// Whether to also count down while the game is paused, at about 60 ticks a second. Otherwise,
     /// the call waits until the game continues.
@@ -55,8 +58,16 @@ public static class TickCallbacks
         int ticks,
         Action callback,
         Thing? owner = null,
+        Action<Exception>? failedCallback = null,
         bool runWhileGamePaused = false
-    ) => CoroutineScheduler.RunAfter(ticks, callback, MakeIsOwnerGone(owner), runWhileGamePaused);
+    ) =>
+        CoroutineScheduler.RunAfter(
+            ticks,
+            callback,
+            MakeIsOwnerGone(owner),
+            failedCallback,
+            runWhileGamePaused
+        );
 
     /// <summary>
     /// Calls <paramref name="callback"/> every <paramref name="interval"/> ticks, until
@@ -68,13 +79,16 @@ public static class TickCallbacks
     /// current one. The time between two calls is always the same, but which ticks they are on
     /// changes when the game is loaded. Nothing is called while the game is paused.
     /// <para>
-    /// Calling this again with the same method of the same object changes its interval and owner, and
+    /// Calling this again with the same method of the same object changes its interval, owner and
+    /// <paramref name="failedCallback"/>, and
     /// doesn't make it be called twice. A new lambda or local function that captures something is
     /// another method each time.
     /// </para>
     /// <para>
     /// An exception thrown by <paramref name="callback"/> is logged and shown in the mod health window,
-    /// and doesn't affect the other callbacks. After 3 exceptions in a row, it is no longer called.
+    /// and doesn't affect the other callbacks. After 3 exceptions in a row, it is no longer called,
+    /// unless <paramref name="failedCallback"/> decides otherwise. Of several exceptions in a row, only
+    /// the first one and the one that ends the calls are logged.
     /// </para>
     /// <para>
     /// For example, a comp that does something once a second, without a tick method:
@@ -90,6 +104,11 @@ public static class TickCallbacks
     /// The thing that the calls are for, if any. The calls end when it isn't spawned at the time of
     /// one. If it is spawned again later, call this again.
     /// </param>
+    /// <param name="failedCallback">
+    /// Called with the exception each time <paramref name="callback"/> throws one, to decide whether
+    /// the calls go on, however many exceptions there were. If it throws an exception itself, the
+    /// calls end after 3 exceptions in a row, as without it.
+    /// </param>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="callback"/> is <see langword="null"/>.
     /// </exception>
@@ -98,8 +117,12 @@ public static class TickCallbacks
     /// </exception>
     /// <exception cref="InvalidOperationException">There is no game.</exception>
     [SinceVersion(0, 38, 0)]
-    public static void RunEvery(int interval, Action callback, Thing? owner = null) =>
-        CoroutineScheduler.RunEvery(interval, callback, MakeIsOwnerGone(owner));
+    public static void RunEvery(
+        int interval,
+        Action callback,
+        Thing? owner = null,
+        Func<Exception, FailureResponse>? failedCallback = null
+    ) => CoroutineScheduler.RunEvery(interval, callback, MakeIsOwnerGone(owner), failedCallback);
 
     /// <summary>
     /// Ends the calls started with <see cref="RunEvery"/> for the same method of the same object. Can

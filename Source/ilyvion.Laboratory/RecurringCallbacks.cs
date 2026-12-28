@@ -13,7 +13,8 @@ namespace ilyvion.Laboratory.Coroutines;
 internal sealed class RecurringCallbacks
 {
     /// <summary>
-    /// How many times in a row a callback can throw an exception before it is no longer called.
+    /// How many times in a row a callback can throw an exception before it is no longer called,
+    /// unless it has a failed callback to decide that.
     /// </summary>
     internal const int MaxFailuresInARow = 3;
 
@@ -22,9 +23,14 @@ internal sealed class RecurringCallbacks
     /// <summary>
     /// Calls <paramref name="callback"/> every <paramref name="interval"/> ticks, until
     /// <paramref name="isOwnerGone"/> returns <see langword="true"/>. A callback that is already
-    /// being called gets the new interval and owner.
+    /// being called gets the new interval, owner and <paramref name="failedCallback"/>.
     /// </summary>
-    internal void Add(int interval, Action callback, Func<bool>? isOwnerGone)
+    internal void Add(
+        int interval,
+        Action callback,
+        Func<bool>? isOwnerGone,
+        Func<Exception, FailureResponse>? failedCallback
+    )
     {
         var owner = CoroutineScheduler.GetOwner(callback);
         foreach (var group in _groups.Values)
@@ -34,6 +40,7 @@ internal sealed class RecurringCallbacks
                 if (group.Interval == interval)
                 {
                     existing.IsOwnerGone = isOwnerGone;
+                    existing.FailedCallback = failedCallback;
                     return;
                 }
                 group.Stop(existing);
@@ -48,7 +55,7 @@ internal sealed class RecurringCallbacks
             target = _groups[(owner, interval)] = new(owner, interval);
             target.Start();
         }
-        target.Add(callback, isOwnerGone);
+        target.Add(callback, isOwnerGone, failedCallback);
     }
 
     /// <summary>Stops calling <paramref name="callback"/>.</summary>
@@ -66,10 +73,16 @@ internal sealed class RecurringCallbacks
         return false;
     }
 
-    private sealed class Entry(Action callback, Func<bool>? isOwnerGone, int slot)
+    private sealed class Entry(
+        Action callback,
+        Func<bool>? isOwnerGone,
+        Func<Exception, FailureResponse>? failedCallback,
+        int slot
+    )
     {
         internal Action Callback { get; } = callback;
         internal Func<bool>? IsOwnerGone { get; set; } = isOwnerGone;
+        internal Func<Exception, FailureResponse>? FailedCallback { get; set; } = failedCallback;
         internal int Slot { get; } = slot;
         internal bool IsStopped { get; set; }
         internal int FailuresInARow { get; set; }
@@ -103,10 +116,14 @@ internal sealed class RecurringCallbacks
             return !HasEnded && _entries.TryGetValue(callback, out entry);
         }
 
-        internal void Add(Action callback, Func<bool>? isOwnerGone)
+        internal void Add(
+            Action callback,
+            Func<bool>? isOwnerGone,
+            Func<Exception, FailureResponse>? failedCallback
+        )
         {
             var slot = FindEmptiestSlot();
-            Entry entry = new(callback, isOwnerGone, slot);
+            Entry entry = new(callback, isOwnerGone, failedCallback, slot);
             _entries.Add(callback, entry);
             (_slots[slot] ??= []).Add(entry);
         }
@@ -200,18 +217,64 @@ internal sealed class RecurringCallbacks
                 new CoroutineFailedEvent(name, CoroutinePart.Body, exception, [owner])
             );
 
-            var consequence = "";
-            // The callback can have stopped itself before it threw.
-            if (++entry.FailuresInARow >= MaxFailuresInARow && !entry.IsStopped)
+            entry.FailuresInARow++;
+            var response = GetResponse(entry, name, exception, out var reason);
+            // Either callback can have stopped the calls already.
+            var isStopping = response == FailureResponse.Stop && !entry.IsStopped;
+            if (isStopping)
             {
                 Stop(entry);
-                consequence =
-                    $" It is no longer called, since this happened {MaxFailuresInARow} times in a row.";
             }
-            Logger.LogError(
-                $"{name}, which is called every {interval} ticks, threw an exception.{consequence}\n"
-                    + exception
-            );
+
+            // A callback that is kept although it always fails must not fill the log.
+            if (isStopping || entry.FailuresInARow == 1)
+            {
+                var consequence = isStopping ? $" It is no longer called, {reason}." : "";
+                Logger.LogError(
+                    $"{name}, which is called every {interval} ticks, threw an exception."
+                        + $"{consequence}\n{exception}"
+                );
+            }
+        }
+
+        /// <summary>
+        /// Asks the failed callback what to do. Without one, or if it throws an exception itself, the
+        /// number of failures in a row decides.
+        /// </summary>
+        private FailureResponse GetResponse(
+            Entry entry,
+            string name,
+            Exception exception,
+            out string reason
+        )
+        {
+            if (entry.FailedCallback is { } failedCallback)
+            {
+#pragma warning disable CA1031 // One callback's exception must not stop the others.
+                try
+                {
+                    reason = "as its failed callback decided";
+                    return failedCallback(exception);
+                }
+                catch (Exception e)
+                {
+                    DiagnosticsRegistry.Current.Record(
+                        new CoroutineFailedEvent(
+                            name,
+                            CoroutinePart.FailedCallback,
+                            e,
+                            DiagnosticEvent.SourcesOf(failedCallback).Append(owner)
+                        )
+                    );
+                    Logger.LogError($"The failed callback of {name} threw an exception:\n{e}");
+                }
+#pragma warning restore CA1031
+            }
+
+            reason = $"since this happened {MaxFailuresInARow} times in a row";
+            return entry.FailuresInARow >= MaxFailuresInARow
+                ? FailureResponse.Stop
+                : FailureResponse.Continue;
         }
     }
 }

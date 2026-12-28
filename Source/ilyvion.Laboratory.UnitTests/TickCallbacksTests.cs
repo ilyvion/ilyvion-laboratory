@@ -44,11 +44,25 @@ public sealed class TickCallbacksTests : CoroutineTestBase
         int ticks,
         Action callback,
         Func<bool>? isOwnerGone = null,
+        Action<Exception>? failedCallback = null,
         bool runWhileGamePaused = false
-    ) => CoroutineScheduler.RunAfter(ticks, callback, isOwnerGone, runWhileGamePaused);
+    ) =>
+        CoroutineScheduler.RunAfter(
+            ticks,
+            callback,
+            isOwnerGone,
+            failedCallback,
+            runWhileGamePaused
+        );
 
-    private static void RunEvery(int interval, Action callback, Func<bool>? isOwnerGone = null) =>
-        CoroutineScheduler.RunEvery(interval, callback, isOwnerGone);
+    private static void RunEvery(
+        int interval,
+        Action callback,
+        Func<bool>? isOwnerGone = null,
+        Func<Exception, FailureResponse>? failedCallback = null
+    ) => CoroutineScheduler.RunEvery(interval, callback, isOwnerGone, failedCallback);
+
+    private static void Throw() => throw new InvalidOperationException("Expected");
 
     /// <summary>Remembers the ticks it was called on.</summary>
     private sealed class Recorder(TickCallbacksTests test)
@@ -440,6 +454,103 @@ public sealed class TickCallbacksTests : CoroutineTestBase
                 RecurringCallbacks.MaxFailuresInARow,
                 Assert.IsType<CoroutineFailedEvent>(failure).Count
             );
+        });
+
+    [Fact]
+    [WarningsExpected("MoveNext caused exception")]
+    public void ADelayedCallbackTellsItsFailedCallbackAboutTheException() =>
+        WithScheduler(scheduler =>
+        {
+            List<string> messages = [];
+            _ = RunAfter(1, Throw, failedCallback: e => messages.Add(e.Message));
+            _ = RunAfter(1, () => { }, failedCallback: e => messages.Add("Unexpected"));
+
+            Tick(scheduler, 3);
+
+            Assert.Equal(["Expected"], messages);
+        });
+
+    // Continuing forever is allowed, and must not log an error for every call.
+    [Fact]
+    [ErrorsExpected("threw an exception")]
+    public void AFailedCallbackCanKeepACallbackGoingHoweverOftenItFails()
+    {
+        List<string> errors = [];
+        var output = Logger.ErrorOutput;
+        Logger.ErrorOutput = message =>
+        {
+            errors.Add(message);
+            output(message);
+        };
+        WithScheduler(scheduler =>
+        {
+            List<string> messages = [];
+            RunEvery(1, Throw, failedCallback: _ => FailureResponse.Stop);
+            RunEvery(
+                1,
+                Throw,
+                failedCallback: e =>
+                {
+                    messages.Add(e.Message);
+                    return FailureResponse.Continue;
+                }
+            );
+
+            Tick(scheduler, 10);
+
+            Assert.Equal(Enumerable.Repeat("Expected", 10), messages);
+            Assert.DoesNotContain(
+                "no longer called",
+                Assert.Single(errors),
+                StringComparison.Ordinal
+            );
+            Assert.True(CoroutineScheduler.StopRunning(Throw));
+        });
+    }
+
+    [Fact]
+    [ErrorsExpected("no longer called, as its failed callback decided")]
+    public void AFailedCallbackCanStopACallbackAtItsFirstFailure() =>
+        WithScheduler(scheduler =>
+        {
+            var failures = 0;
+            Recorder recorder = new(this);
+            RunEvery(
+                1,
+                Throw,
+                failedCallback: _ =>
+                {
+                    failures++;
+                    return FailureResponse.Stop;
+                }
+            );
+            RunEvery(1, recorder.Call);
+
+            Tick(scheduler, 10);
+
+            Assert.Equal(1, failures);
+            Assert.False(CoroutineScheduler.StopRunning(Throw));
+            Assert.Equal(10, recorder.Ticks.Count);
+        });
+
+    [Fact]
+    [ErrorsExpected(
+        "every 1 ticks, threw an exception",
+        "failed callback of .* threw",
+        "no longer called, since this happened 3 times in a row"
+    )]
+    public void AFailedCallbackThatThrowsIsReportedAndLeavesTheDecisionToTheDefault() =>
+        WithScheduler(scheduler =>
+        {
+            Recorder recorder = new(this);
+            RunEvery(1, Throw, failedCallback: _ => throw new InvalidOperationException("Again"));
+            RunEvery(1, recorder.Call);
+
+            Tick(scheduler, 10);
+
+            Assert.Equal(10, recorder.Ticks.Count);
+            Assert.Equal(2, _registry.GetEvents().Count);
+            Assert.False(CoroutineScheduler.StopRunning(Throw));
         });
 
     [Fact]

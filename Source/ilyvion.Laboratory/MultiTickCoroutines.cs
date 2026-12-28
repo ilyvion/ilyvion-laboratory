@@ -527,7 +527,8 @@ internal sealed class CoroutineScheduler
         IEnumerable<IResumeCondition> coroutine,
         string debugHandle,
         Assembly owner,
-        bool runWhileGamePaused = false
+        bool runWhileGamePaused = false,
+        Action<Exception>? coroutineFailedCallback = null
     )
     {
         CoroutineHandle handle = new(
@@ -537,7 +538,7 @@ internal sealed class CoroutineScheduler
             debugHandle,
             debugHandle,
             null,
-            null,
+            coroutineFailedCallback,
             runWhileGamePaused: runWhileGamePaused
         );
         Start(handle, alwaysInGame: true);
@@ -555,6 +556,7 @@ internal sealed class CoroutineScheduler
         int ticks,
         Action callback,
         Func<bool>? isOwnerGone,
+        Action<Exception>? failedCallback,
         bool runWhileGamePaused
     )
     {
@@ -566,7 +568,8 @@ internal sealed class CoroutineScheduler
             CallAfter(ticks, callback, isOwnerGone, CacheClock.CurrentTick()),
             GetSourceName(callback.Method),
             GetOwner(callback),
-            runWhileGamePaused
+            runWhileGamePaused,
+            failedCallback
         );
     }
 
@@ -594,12 +597,18 @@ internal sealed class CoroutineScheduler
     /// Implements <see cref="TickCallbacks.RunEvery"/>, with a function that tells whether the owner
     /// is gone.
     /// </summary>
-    internal static void RunEvery(int interval, Action callback, Func<bool>? isOwnerGone)
+    internal static void RunEvery(
+        int interval,
+        Action callback,
+        Func<bool>? isOwnerGone,
+        Func<Exception, FailureResponse>? failedCallback
+    )
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(interval, 1);
         ArgumentNullException.ThrowIfNull(callback);
 
-        GetSchedulerForCallbacks()._recurringCallbacks.Add(interval, callback, isOwnerGone);
+        GetSchedulerForCallbacks()
+            ._recurringCallbacks.Add(interval, callback, isOwnerGone, failedCallback);
     }
 
     /// <inheritdoc cref="TickCallbacks.Stop"/>
