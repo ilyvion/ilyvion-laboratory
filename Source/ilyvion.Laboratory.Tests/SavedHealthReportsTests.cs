@@ -1,6 +1,7 @@
 // SavedHealthReportsTests.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
+using System.Text.RegularExpressions;
 using DevTools.Testing;
 using ilyvion.LaboratoryMod;
 using static ilyvion.Laboratory.Tests.HealthWindowTests;
@@ -61,8 +62,34 @@ internal sealed class SavedHealthReportsTests
 
         var saved = ReportsIn(folder).Single();
         Expect.AreEqual(_start, saved.SessionStart);
-        Expect.AreEqual(RunningHealthReport.Create(RunningModHealth.GetAll()), saved.Text);
+        var report = RunningHealthReport.Create(RunningModHealth.GetAll());
+        Expect.IsTrue(saved.Text.EndsWith(report, StringComparison.Ordinal), "Has the report");
+        ExpectSavedNow(saved.Text[..^report.Length]);
         Expect.IsTrue(saved.Text.Contains("patch Some.Method", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Expects <paramref name="intro"/>, the text above a saved report, to say that it was saved
+    /// just now.
+    /// </summary>
+    private static void ExpectSavedNow(string intro)
+    {
+        var time = Regex.Match(intro, @"\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?= UTC)");
+        Expect.IsTrue(time.Success, $"Has a time in UTC: '{intro}'");
+        if (time.Success)
+        {
+            var saved = DateTime.ParseExact(
+                time.Value,
+                "yyyy-MM-dd HH:mm",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal
+            );
+            var age = DateTime.UtcNow - saved;
+            Expect.IsTrue(
+                age >= TimeSpan.Zero && age < TimeSpan.FromMinutes(5),
+                $"Saved just now, not {age} ago"
+            );
+        }
     }
 
     [Test]

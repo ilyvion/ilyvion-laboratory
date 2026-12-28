@@ -3,6 +3,7 @@
 
 using DevTools.Testing;
 using ilyvion.Laboratory.UI;
+using Verse.Sound;
 
 namespace ilyvion.Laboratory.Tests;
 
@@ -212,6 +213,7 @@ internal sealed class IlyvionWidgetsTests
     private static readonly List<Rect> _labels = [];
     private static readonly List<(Rect Rect, Texture Texture)> _checkboxes = [];
     private static readonly List<Rect> _clickAreas = [];
+    private static readonly List<SoundDef> _sounds = [];
     private static bool _click;
 
     private static bool RecordLabel(Rect rect)
@@ -240,9 +242,15 @@ internal sealed class IlyvionWidgetsTests
         return false;
     }
 
+    private static bool RecordSound(SoundDef soundDef)
+    {
+        _sounds.Add(soundDef);
+        return false;
+    }
+
     /// <summary>
     /// Runs <paramref name="draw"/> while the game draws its UI, with everything that is drawn
-    /// recorded, and every toggle clicked if <paramref name="click"/>.
+    /// or played recorded, and every toggle clicked if <paramref name="click"/>.
     /// </summary>
     private static IEnumerator WithToggles(bool click, Action draw) =>
         DrawingWindow.RunOnce(() =>
@@ -250,6 +258,7 @@ internal sealed class IlyvionWidgetsTests
             _labels.Clear();
             _checkboxes.Clear();
             _clickAreas.Clear();
+            _sounds.Clear();
             _click = click;
             using var label = new ScopedMethodHook(
                 AccessTools.Method(
@@ -270,6 +279,10 @@ internal sealed class IlyvionWidgetsTests
             using var button = new ScopedMethodHook(
                 AccessTools.Method(typeof(Widgets), nameof(Widgets.ButtonInvisible)),
                 prefix: new HarmonyMethod(typeof(IlyvionWidgetsTests), nameof(ClickButton))
+            );
+            using var sound = new ScopedMethodHook(
+                AccessTools.Method(typeof(SoundStarter), nameof(SoundStarter.PlayOneShotOnCamera)),
+                prefix: new HarmonyMethod(typeof(IlyvionWidgetsTests), nameof(RecordSound))
             );
             draw();
         });
@@ -332,6 +345,13 @@ internal sealed class IlyvionWidgetsTests
                         .SequenceEqual([Widgets.CheckboxOffTex, Widgets.CheckboxOnTex]),
                     "Each shows the state before the click"
                 );
+                Expect.IsTrue(
+                    _sounds.SequenceEqual([
+                        SoundDefOf.Checkbox_TurnedOn,
+                        SoundDefOf.Checkbox_TurnedOff,
+                    ]),
+                    $"Sounds of the state after each click, got {string.Join(", ", _sounds)}"
+                );
             }
         );
 
@@ -351,12 +371,19 @@ internal sealed class IlyvionWidgetsTests
                 foreach (var (state, texture, setOn) in cases)
                 {
                     _checkboxes.Clear();
+                    _sounds.Clear();
                     List<bool> calls = [];
 
                     IlyvionWidgets.DrawToggle(_toggle, "Label", state, calls.Add);
 
                     Expect.IsTrue(_checkboxes.Single().Texture == texture, $"Texture of {state}");
                     Expect.IsTrue(calls.SequenceEqual([setOn]), $"Click on {state}");
+                    Expect.IsTrue(
+                        _sounds.SequenceEqual([
+                            setOn ? SoundDefOf.Checkbox_TurnedOn : SoundDefOf.Checkbox_TurnedOff,
+                        ]),
+                        $"Sound of a click on {state}, got {string.Join(", ", _sounds)}"
+                    );
                 }
             }
         );
@@ -378,6 +405,7 @@ internal sealed class IlyvionWidgetsTests
                 );
 
                 Expect.AreEqual(0, calls);
+                Expect.AreEqual(0, _sounds.Count, "Sounds");
             }
         );
 }

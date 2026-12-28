@@ -57,7 +57,9 @@ internal sealed class SavedHealthReports(HealthReportArchive archive, FailureGua
 
         try
         {
-            archive.Write(RunningHealthReport.Create(RunningModHealth.GetAll()));
+            archive.Write(
+                SavedAt(DateTime.UtcNow) + RunningHealthReport.Create(RunningModHealth.GetAll())
+            );
         }
 #pragma warning disable CA1031 // Do not catch general exception types - this must not stop the game's update
         catch (Exception e)
@@ -65,6 +67,13 @@ internal sealed class SavedHealthReports(HealthReportArchive archive, FailureGua
         {
             guard.Fail(e);
         }
+    }
+
+    /// <summary>The text above a saved report, which says when it was saved.</summary>
+    private static string SavedAt(DateTime utcNow)
+    {
+        var time = utcNow.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        return $"Saved automatically while the game was running, at {time} UTC.\n\n";
     }
 
     /// <summary>

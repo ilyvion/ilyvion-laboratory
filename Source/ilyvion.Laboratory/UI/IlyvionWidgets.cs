@@ -1,6 +1,8 @@
 // Parts of the code:
 // Copyright Karel Kroeze, 2017-2020
 
+using Verse.Sound;
+
 namespace ilyvion.Laboratory.UI;
 
 [SinceVersion(0, 3, 0)]
@@ -270,7 +272,8 @@ public static class IlyvionWidgets
 
     /// <summary>
     /// Draws a label with a checkbox at the right end of <paramref name="rect"/>. The whole rect is
-    /// highlighted under the mouse, shows the tooltip and can be clicked.
+    /// highlighted under the mouse, shows the tooltip and can be clicked, which plays the sound of
+    /// the game's checkboxes.
     /// </summary>
     /// <param name="rect">The rect of the whole toggle.</param>
     /// <param name="label">The label, centered vertically at the left end.</param>
@@ -316,11 +319,13 @@ public static class IlyvionWidgets
         )
         {
             checkOn = !checkOn;
+            PlayToggleSound(checkOn);
         }
     }
 
     /// <summary>
-    /// Draws a toggle that can also be partly on, such as for a group of which only some are on.
+    /// Draws a toggle that can also be partly on, such as for a group of which only some are on. A
+    /// click plays the sound of the game's checkboxes.
     /// </summary>
     /// <param name="rect">The rect of the whole toggle.</param>
     /// <param name="label">The label, centered vertically at the left end.</param>
@@ -372,9 +377,15 @@ public static class IlyvionWidgets
             )
         )
         {
-            setOn(state != MultiCheckboxState.On);
+            var on = state != MultiCheckboxState.On;
+            setOn(on);
+            PlayToggleSound(on);
         }
     }
+
+    /// <summary>Plays the sound of a toggle that was turned on or off.</summary>
+    private static void PlayToggleSound(bool on) =>
+        (on ? SoundDefOf.Checkbox_TurnedOn : SoundDefOf.Checkbox_TurnedOff).PlayOneShotOnCamera();
 
     /// <summary>Draws a toggle, and returns whether it was clicked.</summary>
     private static bool DrawToggleAndGetClick(
