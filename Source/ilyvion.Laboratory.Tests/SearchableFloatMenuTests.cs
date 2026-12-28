@@ -11,6 +11,8 @@ internal sealed class SearchableFloatMenuTests
 {
     private static string? _typedText;
     private static Vector2 _mouse;
+    private static bool _isEnterUsed;
+    private static float? _fieldOpacity;
 
     private readonly List<IDisposable> hooks = [];
 
@@ -19,6 +21,8 @@ internal sealed class SearchableFloatMenuTests
     {
         _typedText = null;
         _mouse = new Vector2(5000f, 5000f);
+        _isEnterUsed = false;
+        _fieldOpacity = null;
         Hook(
             AccessTools
                 .GetDeclaredMethods(typeof(Widgets))
@@ -205,23 +209,124 @@ internal sealed class SearchableFloatMenuTests
     }
 
     [Test]
-    public static IEnumerator EnterKeepsTheMenuOpenAndIsNotPassedOn()
+    public static IEnumerator EnterWithoutASearchKeepsTheMenuOpenAndIsNotPassedOn()
     {
-        var menu = Open(Option("Apple"));
-        var isUsed = false;
-        yield return DrawingWindow.RunOnce(() =>
-            WithEvent(
-                new Event { type = EventType.KeyDown, keyCode = KeyCode.Return },
-                () =>
-                {
-                    Find.WindowStack.Notify_PressedAccept();
-                    isUsed = Event.current.type == EventType.Used;
-                }
-            )
-        );
+        var chosen = 0;
+        var menu = Open(new FloatMenuOption("Apple", () => chosen++));
+        yield return WaitForRepaint();
+
+        yield return PressEnter();
 
         Expect.IsTrue(menu.IsOpen);
-        Expect.IsTrue(isUsed);
+        Expect.IsTrue(_isEnterUsed);
+        Expect.AreEqual(0, chosen);
+    }
+
+    [Test]
+    public static IEnumerator EnterChoosesTheOnlyMatch()
+    {
+        var chosen = new List<string>();
+        var menu = Open(
+            new FloatMenuOption("Apple", () => chosen.Add("Apple")),
+            new FloatMenuOption("Banana", () => chosen.Add("Banana"))
+        );
+        yield return Type("ban");
+
+        yield return PressEnter();
+
+        Expect.AreEqual("Banana", string.Join(",", chosen));
+        Expect.IsFalse(menu.IsOpen);
+        Expect.IsTrue(_isEnterUsed);
+    }
+
+    [Test]
+    public static IEnumerator EnterChoosesNothingWhileSeveralOptionsMatch()
+    {
+        var chosen = 0;
+        var menu = Open(
+            new FloatMenuOption("Apple", () => chosen++),
+            new FloatMenuOption("Pineapple", () => chosen++)
+        );
+        yield return Type("apple");
+
+        yield return PressEnter();
+
+        Expect.AreEqual(0, chosen);
+        Expect.IsTrue(menu.IsOpen);
+        Expect.IsTrue(_isEnterUsed);
+    }
+
+    [Test]
+    public static IEnumerator EnterChoosesNothingWithoutMatches()
+    {
+        var menu = Open(Option("Apple"));
+        yield return Type("nothing");
+
+        yield return PressEnter();
+
+        Expect.IsTrue(menu.IsOpen);
+        Expect.IsTrue(_isEnterUsed);
+    }
+
+    [Test]
+    public static IEnumerator EnterDoesNotChooseADisabledOption()
+    {
+        var menu = Open(new FloatMenuOption("Apple", null), Option("Banana"));
+        yield return Type("apple");
+
+        yield return PressEnter();
+
+        Expect.IsTrue(menu.IsOpen);
+        Expect.IsTrue(_isEnterUsed);
+    }
+
+    [Test]
+    public static IEnumerator EnterOpensTheOnlyMatchingSubmenuAndItStaysOpen()
+    {
+        var subMenu = new FloatSubMenu("Sub", [Option("Treasure")]);
+        var menu = Open(subMenu, Option("Plain"));
+        // Over the search field, which is where the mouse is when a menu opens at it.
+        _mouse = menu.windowRect.position + new Vector2(20f, 10f);
+        yield return Type("treasure");
+
+        yield return PressEnter();
+        yield return WaitForRepaint();
+        yield return WaitForRepaint();
+        Expect.IsTrue(subMenu.IsSubMenuOpen);
+        Expect.IsTrue(menu.IsOpen);
+        Expect.IsTrue(_isEnterUsed);
+
+        // Once the mouse has been over the option, moving it away closes the submenu as usual.
+        _mouse =
+            menu.windowRect.position
+            + new Vector2(20f, menu.options[0].RequiredHeight + (subMenu.RequiredHeight / 2f));
+        yield return WaitForRepaint();
+        Expect.IsTrue(subMenu.IsSubMenuOpen);
+        _mouse = menu.windowRect.position + new Vector2(20f, 10f);
+        yield return WaitForRepaint();
+        Expect.IsFalse(subMenu.IsSubMenuOpen);
+    }
+
+    [Test]
+    public IEnumerator SearchFieldFadesWithTheMenu()
+    {
+        Hook(
+            AccessTools.Method(
+                typeof(Widgets),
+                nameof(Widgets.TextField),
+                [typeof(Rect), typeof(string)]
+            )!,
+            prefix: nameof(RecordOpacity)
+        );
+        var menu = Open(Option("Apple"));
+        yield return WaitForRepaint();
+        Expect.AreEqual(1f, _fieldOpacity);
+
+        // Keeps the game from calculating the color, going by the real mouse.
+        menu.vanishIfMouseDistant = true;
+        menu.baseColor = new Color(1f, 1f, 1f, 0.5f);
+        yield return WaitForRepaint();
+        Expect.AreEqual(0.5f, _fieldOpacity);
     }
 
     private void Hook(MethodInfo method, string? prefix = null, string? postfix = null) =>
@@ -261,6 +366,18 @@ internal sealed class SearchableFloatMenuTests
         _typedText = null;
     }
 
+    private static IEnumerator PressEnter() =>
+        DrawingWindow.RunOnce(() =>
+            WithEvent(
+                new Event { type = EventType.KeyDown, keyCode = KeyCode.Return },
+                () =>
+                {
+                    Find.WindowStack.Notify_PressedAccept();
+                    _isEnterUsed = Event.current.type == EventType.Used;
+                }
+            )
+        );
+
     private static IEnumerator SendMouseDown(SearchableFloatMenu menu, Vector2 position) =>
         DrawingWindow.RunOnce(() =>
             WithEvent(
@@ -295,6 +412,14 @@ internal sealed class SearchableFloatMenuTests
     }
 
     private static void TypeText(ref string __result) => __result = _typedText ?? __result;
+
+    private static void RecordOpacity()
+    {
+        if (Event.current.type == EventType.Repaint)
+        {
+            _fieldOpacity = GUI.color.a;
+        }
+    }
 
     private static void MoveMouse(ref Vector2 __result) => __result = _mouse;
 

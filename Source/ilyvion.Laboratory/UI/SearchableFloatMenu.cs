@@ -8,9 +8,12 @@ namespace ilyvion.Laboratory.UI;
 /// whose text contains what the player types.
 /// </summary>
 /// <remarks>
+/// When only one option matches, Enter chooses it, or opens it if it is a <see cref="FloatSubMenu"/>.
+/// <para>
 /// A <see cref="FloatSubMenu"/> also stays when an option inside it matches. While there is text in
 /// the field, <see cref="FloatMenu.vanishIfMouseDistant"/> is off, since the menu can shrink away from
 /// the mouse.
+/// </para>
 /// </remarks>
 [SinceVersion(0, 38, 0)]
 public class SearchableFloatMenu : FloatMenu
@@ -95,7 +98,16 @@ public class SearchableFloatMenu : FloatMenu
 
     /// <inheritdoc/>
     // Closing would lose the search. Not using the event would let it reach a window below.
-    public override void OnAcceptKeyPressed() => Event.current.Use();
+    public override void OnAcceptKeyPressed()
+    {
+        Event.current.Use();
+
+        // The first option is the space for the search field.
+        if (Search.filter.Active && options.Count == 2 && !options[1].Disabled)
+        {
+            Choose(options[1]);
+        }
+    }
 
     /// <summary>Shows only the options that match the search.</summary>
     internal void UpdateMatches()
@@ -119,6 +131,59 @@ public class SearchableFloatMenu : FloatMenu
         filter.Matches(option.Label)
         || (option is FloatSubMenu subMenu && subMenu.Options.Any(o => Matches(o, filter)));
 
+    /// <summary>Does what a click on the option does.</summary>
+    private void Choose(FloatMenuOption option)
+    {
+        if (option is FloatSubMenu subMenu)
+        {
+            subMenu.OpenWhenDrawn();
+            return;
+        }
+
+        if (option.tutorTag != null && !TutorSystem.AllowAction(option.tutorTag))
+        {
+            return;
+        }
+        option.Chosen(givesColonistOrders, this);
+        if (option.tutorTag != null)
+        {
+            TutorSystem.Notify_Event(option.tutorTag);
+        }
+        _ = Find.WindowStack.TryRemove(this);
+    }
+
+    /// <summary>
+    /// Draws the empty search field as <see cref="QuickSearchWidget"/> does, but as transparent as
+    /// the menu. The widget itself is always opaque.
+    /// </summary>
+    private void DrawFadedSearch(Rect rect)
+    {
+        const float IconSpace = QuickSearchWidget.IconSize + (2f * QuickSearchWidget.IconMargin);
+
+        // Before 1.5, the field always leaves room for the clear button.
+#if v1_5_OR_GREATER
+        const float SpaceBesideField = IconSpace;
+#else
+        const float SpaceBesideField = 2f * IconSpace;
+#endif
+        using var color = GUIScope.Color(baseColor);
+        using var font = GUIScope.Font(GameFont.Small);
+        GUI.DrawTexture(
+            new Rect(
+                rect.x + QuickSearchWidget.IconMargin,
+                rect.center.y - (QuickSearchWidget.IconSize / 2f),
+                QuickSearchWidget.IconSize,
+                QuickSearchWidget.IconSize
+            ),
+            TexButton.Search
+        );
+        GUI.SetNextControlName(Search.controlName);
+        _ = Widgets.TextField(
+            new Rect(rect.x + IconSpace, rect.y, rect.width - SpaceBesideField, rect.height),
+            ""
+        );
+    }
+
     private void DrawSearchField()
     {
         var rect = new Rect(
@@ -136,7 +201,15 @@ public class SearchableFloatMenu : FloatMenu
             Widgets.DrawAtlas(rect, TexUI.FloatMenuOptionBG);
         }
 
-        Search.OnGUI(rect.ContractedBy(FieldMargin), UpdateMatches);
+        // Only for drawing, so that the widget still handles all input.
+        if (Event.current.type == EventType.Repaint && baseColor.a < 1f && !Search.filter.Active)
+        {
+            DrawFadedSearch(rect.ContractedBy(FieldMargin));
+        }
+        else
+        {
+            Search.OnGUI(rect.ContractedBy(FieldMargin), UpdateMatches);
+        }
 
         if (isFocusPending)
         {

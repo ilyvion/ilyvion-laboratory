@@ -28,6 +28,13 @@ public sealed class FloatSubMenu : FloatMenuOption
 
     private SubMenuWindow? subMenu;
 
+    private bool isOpenRequested;
+
+    /// <summary>
+    /// Whether the submenu was opened without the mouse, which hasn't been over this option since.
+    /// </summary>
+    private bool isOpenedWithoutMouse;
+
     /// <summary>Creates an option that opens a menu with <paramref name="options"/>.</summary>
     /// <param name="label">The text of the option.</param>
     /// <param name="options">
@@ -73,6 +80,12 @@ public sealed class FloatSubMenu : FloatMenuOption
             .FirstOrDefault(window => window.ParentMenu == menu)
             ?.Close(doCloseSound: false);
 
+    /// <summary>
+    /// Opens the submenu the next time that this option is drawn, since its place isn't known before.
+    /// It stays open wherever the mouse is, until the mouse has been over this option.
+    /// </summary>
+    internal void OpenWhenDrawn() => isOpenRequested = true;
+
     /// <inheritdoc/>
     public override bool DoGUI(Rect rect, bool colonistOrdering, FloatMenu? floatMenu)
     {
@@ -94,6 +107,13 @@ public sealed class FloatSubMenu : FloatMenuOption
 
             // Opening a submenu gives no order, so it doesn't make the sound of one.
             chosen = base.DoGUI(rect, colonistOrdering: false, floatMenu);
+            if (isOpenRequested)
+            {
+                isOpenRequested = false;
+                isOpenedWithoutMouse = true;
+                Chosen(colonistOrdering: false, floatMenu);
+                chosen = true;
+            }
         }
         finally
         {
@@ -134,12 +154,14 @@ public sealed class FloatSubMenu : FloatMenuOption
         var isOverMenu = Find.WindowStack.GetWindowAt(mouse) == floatMenu;
         var isOver = !Disabled && isOverMenu && screenRect.Contains(mouse);
 
+        isOpenedWithoutMouse &= !isOver;
+
         // Only entering the option opens the submenu, so that it stays closed after pressing Esc.
         if (isOver && hoveredIn != floatMenu)
         {
             OpenSubMenu(floatMenu, screenRect);
         }
-        else if (isOverMenu && !isOver)
+        else if (isOverMenu && !isOver && !isOpenedWithoutMouse)
         {
             CloseSubMenu();
         }
