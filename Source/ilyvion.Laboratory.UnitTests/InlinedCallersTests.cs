@@ -5,11 +5,23 @@ namespace ilyvion.Laboratory.UnitTests;
 
 /// <summary>
 /// What the runtime and Harmony do when a method is patched after a caller that inlined it was
-/// compiled. For RimWorld 1.7 this is .NET without the changes in the game's own runtime, which the
-/// in-game tests of the same name run on.
+/// compiled. The tests for RimWorld 1.7 run on the game's own runtime where the game is installed,
+/// and otherwise, as in CI, on standard .NET, where only the callers differ that
+/// <see cref="_unrefreshed"/> is for.
 /// </summary>
 public sealed class InlinedCallersTests : IDisposable
 {
+    /// <summary>
+    /// What a caller returns that inlined the method before it was patched, and that wasn't patched
+    /// itself since. On the game's runtime for 1.7, which Harmony patches through this assembly,
+    /// such a caller uses the patch.
+    /// </summary>
+    private static readonly int _unrefreshed = AppDomain
+        .CurrentDomain.GetAssemblies()
+        .Any(assembly => assembly.GetName().Name == "HarmonyMod.RuntimeIL")
+        ? InliningSample.Patched
+        : InliningSample.Original;
+
     private readonly InliningSample _sample = new();
 
     public void Dispose() => _sample.Dispose();
@@ -30,7 +42,7 @@ public sealed class InlinedCallersTests : IDisposable
         _sample.PatchSmall();
 
         Assert.Equal(InliningSample.Patched, _sample.CallSmall());
-        Assert.Equal(InliningSample.Original, _sample.CallCaller());
+        Assert.Equal(_unrefreshed, _sample.CallCaller());
     }
 
     [Theory]
@@ -78,7 +90,7 @@ public sealed class InlinedCallersTests : IDisposable
 
         _sample.PatchSmall();
 
-        Assert.Equal(InliningSample.Original, _sample.CallCaller());
+        Assert.Equal(_unrefreshed, _sample.CallCaller());
     }
 
     [Fact]
@@ -88,7 +100,7 @@ public sealed class InlinedCallersTests : IDisposable
         _sample.PatchSmall();
 
         _sample.PatchWithNothing(_sample.Caller);
-        Assert.Equal(InliningSample.Original, _sample.CallOuterCaller());
+        Assert.Equal(_unrefreshed, _sample.CallOuterCaller());
 
         _sample.PatchWithNothing(_sample.OuterCaller);
         Assert.Equal(InliningSample.Patched, _sample.CallOuterCaller());
