@@ -36,6 +36,14 @@
         <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RunningVersionChecks.Forget" />
         <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RunningInjectedFields" />
         <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RunningInjectedFields.Current" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.FakePatchProblems" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.FakePatchProblems.Shown" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RunningLoadOrder" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RunningLoadOrder.All" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.LoadedTooEarly" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RunningXmlPatches" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RunningXmlPatches.Failures" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.FailedXmlPatchEvent" />
         <ProjectReference
             Include="..\ilyvion.LaboratoryMod\ilyvion.LaboratoryMod.csproj"
             Condition="'$(RimWorldVersion)' == '1.6' Or '$(RimWorldVersion)' == '1.7'"

@@ -298,6 +298,73 @@ public sealed class ReleaseCheckTools
         };
     }
 
+    /// <summary>Shows a sample mod that loads too early and sample XML patches that failed.</summary>
+    [Tool(
+        "laboratory/add_sample_load_problems",
+        Description = "Replace the mods that load before Laboratory and the failed XML patches with "
+            + "samples until the game exits: a running mod loads too early, and two of its XML "
+            + "patches failed, one of them in an unknown file. Made-up problems from the debug menu "
+            + "are no longer shown. Then show the startup warning, which names the mod unless the "
+            + "player turned that off. Open the health window after.",
+        ResultDescription = "Returns success, the mod and whether the dialog opened, or an error if "
+            + "the mod isn't running."
+    )]
+    public static async Task<object> AddSampleLoadProblems(
+        IRimBridgeContext ctx,
+        [ToolParameter(Description = "Package id of a running mod that uses Laboratory.")]
+            string modId = "ilyvion.debugassistance",
+        [ToolParameter(
+            Description = "Whether the game left out some of the mod's code, which makes the mod red "
+                + "instead of amber."
+        )]
+            bool codeNotLoaded = true,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var content = LoadedModManager.RunningModsListForReading.FirstOrDefault(mod =>
+            string.Equals(mod.PackageId, modId, StringComparison.OrdinalIgnoreCase)
+        );
+        if (content == null)
+        {
+            return new { success = false, error = $"No running mod {modId}" };
+        }
+
+        FakePatchProblems.Shown = null;
+        RunningLoadOrder.All = [new LoadedTooEarly(content, codeNotLoaded)];
+        RunningXmlPatches.Failures =
+        [
+            (
+                content,
+                new FailedXmlPatchEvent(
+                    "Verse.PatchOperationReplace(/Defs/ThingDef[defName=\"Sample\"]/label)",
+                    "/Sample/Patches/Sample.xml",
+                    []
+                )
+            ),
+            (
+                content,
+                new FailedXmlPatchEvent(
+                    "Verse.PatchOperationAdd(/Defs/ThingDef[defName=\"SampleWithoutFile\"])",
+                    null,
+                    []
+                )
+            ),
+        ];
+        RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary._checkedThisLaunch =
+            false;
+        RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary.Postfix();
+        await ctx.Game.FramesAsync(FramesPerAction, cancellationToken: cancellationToken);
+
+        return new
+        {
+            success = true,
+            mod = content.Name,
+            dialogOpen = Find.WindowStack.Windows.Any(w =>
+                w.GetType().Name == "VersionMismatchDialog"
+            ),
+        };
+    }
+
     /// <summary>Makes coroutines and cached values fail, and uses caches.</summary>
     [Tool(
         "laboratory/use_sample_failures_and_caches",
