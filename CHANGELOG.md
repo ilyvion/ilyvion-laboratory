@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mod health window and the copied health report say when a mod always replaces a whole method that a mod patches, with a prefix that always returns false. Changes that mods make inside such a method with a transpiler have no effect. This doesn't change a mod's status, since a mod can do it on purpose.
 - Mods can open a float menu with a search field above its options with SearchableFloatMenu, which takes the same options as the game's FloatMenu. A submenu made with FloatSubMenu is also found by the options inside it. Mods choose with FocusSearchOnOpen whether the player can type right away or has to click the field first.
 - Mods can integrate with another mod by looking up its types and members by name with IlyvionMod.BindIntegration, without a separate assembly for the integration. If one of them doesn't exist, such as after an update of the other mod, only that integration is turned off. The mod health window and the copied health report then name what is missing, and the mod is amber.
+- Mods can have their comps and mod extensions merged when several mods add the same one to a def, such as with XML patches, by implementing IMergeableDefEntry in the class. The def then has one of them, with the values of all, where the game would create the comp several times or only use the first mod extension. This works for things, hediffs, abilities, precepts, ritual outcomes and visual effects, storytellers and world objects, and for mod extensions on any def.
 
 ### Changed
 
