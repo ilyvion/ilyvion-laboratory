@@ -42,6 +42,10 @@
         <ProjectReference Include="..\ilyvion.LaboratoryMod\ilyvion.LaboratoryMod.csproj">
             <Private>false</Private>
         </ProjectReference>
+        <Compile
+            Include="..\ilyvion.Laboratory.UnitTests\InliningSample.cs"
+            Link="InliningSample.cs"
+        />
         <Publicize Include="Assembly-CSharp:Verse.BackCompatibility.CheckSaveIdenticalToCurrentEnvironment" />
         <Publicize Include="Assembly-CSharp:Verse.CameraDriver.panner" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.packageIdLowerCase" />
