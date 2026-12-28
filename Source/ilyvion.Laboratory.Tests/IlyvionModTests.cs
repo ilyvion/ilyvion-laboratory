@@ -800,6 +800,78 @@ internal sealed class IlyvionModTests
         Expect.IsEmpty(LogAssertions.LoggedTexts(second));
     }
 
+    /// <summary>
+    /// Logs three times: once, then too soon, then without an interval, so that the last one is
+    /// logged and says that one was left out.
+    /// </summary>
+    private static void ExpectThrottled(
+        LogType type,
+        Action<IlyvionMod, string, float> log,
+        string afterMessage = ""
+    )
+    {
+        var mod = CreateMod();
+        var id = UniqueMessage();
+
+        var logged = LogCapture
+            .Run(() =>
+            {
+                log(mod, $"throttled first {id}", 3600f);
+                log(mod, $"throttled second {id}", 3600f);
+                log(mod, $"throttled third {id}", 0f);
+            })
+            .Where(m => m.Message.Contains(id, StringComparison.Ordinal))
+            .ToList();
+
+        Expect.AreEqual(2, logged.Count, "Logged messages");
+        Expect.IsTrue(logged.All(m => m.Type == type), "The type of the messages");
+        Expect.AreEqual(
+            $"[{mod.Content.Name}] throttled first {id}{afterMessage}",
+            logged[0].Message
+        );
+        Expect.AreEqual(
+            $"[{mod.Content.Name}] throttled third {id} (left out since this was last logged: 1)"
+                + afterMessage,
+            logged[1].Message
+        );
+    }
+
+    [Test]
+    [WarningsAllowed("^\\[ilyvion's Laboratory\\] throttled ")]
+    public static void AThrottledWarningSaysHowManyWereLeftOut()
+    {
+        LogThrottle throttle = default;
+        ExpectThrottled(
+            LogType.Warning,
+            (mod, msg, interval) => mod.LogWarningThrottled(msg, ref throttle, interval)
+        );
+    }
+
+    [Test]
+    [ErrorsAllowed("^\\[ilyvion's Laboratory\\] throttled ")]
+    public static void AThrottledErrorSaysHowManyWereLeftOut()
+    {
+        LogThrottle throttle = default;
+        ExpectThrottled(
+            LogType.Error,
+            (mod, msg, interval) => mod.LogErrorThrottled(msg, ref throttle, interval)
+        );
+    }
+
+    [Test]
+    [ErrorsAllowed("^\\[ilyvion's Laboratory\\] throttled ")]
+    public static void AThrottledExceptionSaysHowManyWereLeftOutBeforeTheException()
+    {
+        LogThrottle throttle = default;
+        var exception = new InvalidOperationException("expected");
+        ExpectThrottled(
+            LogType.Error,
+            (mod, msg, interval) =>
+                mod.LogExceptionThrottled(msg, exception, ref throttle, interval),
+            $"\n{exception}"
+        );
+    }
+
     [Test]
     public static void LoggerLogVerboseFollowsVerboseLoggingAndNotDevMode()
     {

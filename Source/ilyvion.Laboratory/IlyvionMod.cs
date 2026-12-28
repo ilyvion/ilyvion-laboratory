@@ -501,4 +501,91 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
             hasLogged = true;
         }
     }
+
+    /// <summary>
+    /// Logs a warning, unless something was logged with the same <paramref name="throttle"/> less
+    /// than <paramref name="intervalSeconds"/> ago. The next one that is logged says how many were
+    /// left out.
+    /// </summary>
+    /// <remarks>
+    /// The interval is measured in real time, so it also passes while the game is paused and in the
+    /// main menu. This can be used from the same threads as <see cref="LogWarning"/> and
+    /// <see cref="LogError"/>.
+    /// </remarks>
+    /// <param name="msg">The message.</param>
+    /// <param name="throttle">
+    /// The field that remembers when this was last logged. Use one for each problem.
+    /// </param>
+    /// <param name="intervalSeconds">
+    /// The least number of seconds between two messages. With 0 or less, every message is logged.
+    /// </param>
+    [SinceVersion(0, 38, 0)]
+    public virtual void LogWarningThrottled(
+        string msg,
+        ref LogThrottle throttle,
+        float intervalSeconds = 60f
+    )
+    {
+        if (throttle.ShouldLog(Stopwatch.GetTimestamp(), intervalSeconds, out var leftOut))
+        {
+            LogWarning(WithLeftOut(msg, leftOut));
+        }
+    }
+
+    /// <summary>
+    /// Logs an error, unless something was logged with the same <paramref name="throttle"/> less
+    /// than <paramref name="intervalSeconds"/> ago. The next one that is logged says how many were
+    /// left out.
+    /// </summary>
+    /// <remarks><inheritdoc cref="LogWarningThrottled" path="/remarks"/></remarks>
+    /// <param name="msg">The message.</param>
+    /// <param name="throttle">
+    /// <inheritdoc cref="LogWarningThrottled" path="/param[@name='throttle']"/>
+    /// </param>
+    /// <param name="intervalSeconds">
+    /// <inheritdoc cref="LogWarningThrottled" path="/param[@name='intervalSeconds']"/>
+    /// </param>
+    [SinceVersion(0, 38, 0)]
+    public virtual void LogErrorThrottled(
+        string msg,
+        ref LogThrottle throttle,
+        float intervalSeconds = 60f
+    )
+    {
+        if (throttle.ShouldLog(Stopwatch.GetTimestamp(), intervalSeconds, out var leftOut))
+        {
+            LogError(WithLeftOut(msg, leftOut));
+        }
+    }
+
+    /// <summary>
+    /// Logs an exception, unless something was logged with the same <paramref name="throttle"/> less
+    /// than <paramref name="intervalSeconds"/> ago. The next one that is logged says how many were
+    /// left out.
+    /// </summary>
+    /// <remarks><inheritdoc cref="LogWarningThrottled" path="/remarks"/></remarks>
+    /// <param name="msg">The message to put before the exception.</param>
+    /// <param name="e">The exception.</param>
+    /// <param name="throttle">
+    /// <inheritdoc cref="LogWarningThrottled" path="/param[@name='throttle']"/>
+    /// </param>
+    /// <param name="intervalSeconds">
+    /// <inheritdoc cref="LogWarningThrottled" path="/param[@name='intervalSeconds']"/>
+    /// </param>
+    [SinceVersion(0, 38, 0)]
+    public virtual void LogExceptionThrottled(
+        string msg,
+        Exception e,
+        ref LogThrottle throttle,
+        float intervalSeconds = 60f
+    )
+    {
+        if (throttle.ShouldLog(Stopwatch.GetTimestamp(), intervalSeconds, out var leftOut))
+        {
+            LogException(WithLeftOut(msg, leftOut), e);
+        }
+    }
+
+    private static string WithLeftOut(string msg, int leftOut) =>
+        leftOut == 0 ? msg : $"{msg} (left out since this was last logged: {leftOut})";
 }
