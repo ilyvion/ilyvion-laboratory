@@ -31,7 +31,10 @@ namespace ilyvion.Laboratory;
 ///     }
 /// }
 /// </code>
-/// All members can be used from any thread.
+/// The guard's own state can be used from any thread. <see cref="Fail"/> also logs, on the thread it
+/// is called on, which is only as safe as the <c>logError</c> that the guard was given. The game's
+/// own <see cref="Log"/> has a lock, except on RimWorld 1.3, where two threads must not log at the
+/// same time.
 /// </remarks>
 [SinceVersion(0, 37, 0)]
 public sealed class FailureGuard
