@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods that need ilyvion's Laboratory but load before it are named in a warning when the game starts, with how to fix it, and in the new 'Load order' tab of the mod health window and the copied health report. Such a mod is red if the game could not load some of its code, and amber otherwise.
 - Mods can draw a row with a cell of equal width for each value of an enum with IlyvionWidgets.EnumRow, such as a row of toggles to choose one of the values.
 - The settings page of mods that declare their settings with DeclaredSettings has buttons to copy all of the mod's settings as text and to paste them, such as to share them or use them in another installation of the game. Pasting asks for confirmation first.
+- Mods can draw bars that show a value with FillableBar, such as how close a stock is to its target. A bar can fill up in any of the four directions, show an amount that is expected to be added as a second segment, and have any number of marks. MaxForTarget gives a scale that reaches a little past a target, so that its mark isn't at the very end.
 
 ## [0.37.0] - 2026-12-27
 
