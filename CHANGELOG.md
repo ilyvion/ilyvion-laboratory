@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mod health report is saved while you play when a mod that uses ilyvion's Laboratory has a problem, so that you can still copy it after the game crashed or you restarted it. The reports from the last few times you played are in the new 'Earlier reports' tab of the mod health window. Each one says when it was saved. As in the copied report, user names in file paths and Steam IDs are removed.
 - In the mod health window, the 'Changes since save' tab has buttons that open the Workshop page and the website of each mod that was updated, added or removed, so that you can look up what changed. A removed mod only has them if it is still installed.
 
+### Changed
+
+- Members that have been obsolete since 0.33.0 or earlier are removed: IlyvionDebugViewSettings.DrawUIHelpers, the CachedValue constructor that takes an initial value without 'updated', MultiTickCachedValue.DoUpdateIfNeeded with a force argument, CustomFontManager's public constructor, and the overloads of RunImmediatelyToCompletion and RunCoroutineImmediatelyToCompletion without exceptions. Mods that still use them need to be updated.
+
 ## [0.37.0] - 2026-12-27
 
 ### Added

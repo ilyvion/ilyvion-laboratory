@@ -458,13 +458,4 @@ internal sealed class CustomFontManagerTests
     [TestCase("Arial", ExpectedResult = false)]
     public static bool FontIsInstalledByItsFullOrFamilyName(string font) =>
         CustomFontManager.AnyInstalled(["Missing", font], ["C059 Bold", "C059 Roman"]);
-
-    // Compiled mods can call the constructor, so it has to stay public.
-    [Test]
-    public static void PublicConstructorIsKeptAsObsolete()
-    {
-        var constructor = typeof(CustomFontManager).GetConstructor(Type.EmptyTypes);
-
-        Expect.IsTrue(constructor?.IsDefined(typeof(ObsoleteAttribute), false) == true);
-    }
 }

@@ -729,14 +729,6 @@ internal sealed class CoroutineScheduler
 [SinceVersion(0, 6, 0)]
 public static class MultiTickCoroutineManagerExtensions
 {
-    [SinceVersion(0, 6, 0)]
-    [Obsolete(
-        "This overload gives no way to tell whether the coroutine failed. Use the overload that "
-            + "takes an 'out List<Exception>? exceptions' argument. Will be removed in 0.38.0."
-    )]
-    public static void RunImmediatelyToCompletion(this IEnumerable<IResumeCondition> coroutine) =>
-        CoroutineScheduler.RunCoroutineImmediatelyToCompletion(coroutine, out _);
-
     /// <inheritdoc cref="MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(IEnumerable{IResumeCondition}, out List{Exception})"/>
     [SinceVersion(0, 30, 0)]
     public static void RunImmediatelyToCompletion(

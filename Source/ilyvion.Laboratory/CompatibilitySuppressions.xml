@@ -1,0 +1,49 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
+<Suppressions
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+>
+    <Suppression>
+        <DiagnosticId>CP0002</DiagnosticId>
+        <Target>M:ilyvion.Laboratory.CachedValue`1.#ctor(`0,System.Int32)</Target>
+        <Left>last release</Left>
+        <Right>this build</Right>
+    </Suppression>
+    <Suppression>
+        <DiagnosticId>CP0002</DiagnosticId>
+        <Target>M:ilyvion.Laboratory.Coroutines.MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(System.Collections.Generic.IEnumerable{ilyvion.Laboratory.Coroutines.IResumeCondition})</Target>
+        <Left>last release</Left>
+        <Right>this build</Right>
+    </Suppression>
+    <Suppression>
+        <DiagnosticId>CP0002</DiagnosticId>
+        <Target>M:ilyvion.Laboratory.Coroutines.MultiTickCoroutineManagerExtensions.RunImmediatelyToCompletion(System.Collections.Generic.IEnumerable{ilyvion.Laboratory.Coroutines.IResumeCondition})</Target>
+        <Left>last release</Left>
+        <Right>this build</Right>
+    </Suppression>
+    <Suppression>
+        <DiagnosticId>CP0002</DiagnosticId>
+        <Target>M:ilyvion.Laboratory.CustomFontManager.#ctor</Target>
+        <Left>last release</Left>
+        <Right>this build</Right>
+    </Suppression>
+    <Suppression>
+        <DiagnosticId>CP0002</DiagnosticId>
+        <Target>M:ilyvion.Laboratory.IlyvionDebugViewSettings.get_DrawUIHelpers</Target>
+        <Left>last release</Left>
+        <Right>this build</Right>
+    </Suppression>
+    <Suppression>
+        <DiagnosticId>CP0002</DiagnosticId>
+        <Target>M:ilyvion.Laboratory.MultiTickCachedValue`1.DoUpdateIfNeeded(System.Boolean)</Target>
+        <Left>last release</Left>
+        <Right>this build</Right>
+    </Suppression>
+    <Suppression>
+        <DiagnosticId>CP0009</DiagnosticId>
+        <Target>T:ilyvion.Laboratory.CustomFontManager</Target>
+        <Left>last release</Left>
+        <Right>this build</Right>
+    </Suppression>
+</Suppressions>

@@ -30,8 +30,12 @@
         <Publicize Include="mscorlib:System.Collections.Generic.List`1._items" />
     </ItemGroup>
 
-    <!-- Fails the build when public API has no [SinceVersion] (LAB0003) -->
+    <!--
+        Fails the build when public API has no [SinceVersion] (LAB0003), and when an obsolete member is
+        due for removal (LAB0005) or its message has no removal version (LAB0006)
+    -->
     <ItemGroup>
+        <CompilerVisibleProperty Include="VersionPrefix" />
         <ProjectReference
             Include="..\..\..\rimworld-utils\LaboratoryVersionAnalyzer\LaboratoryVersionAnalyzer.csproj"
             OutputItemType="Analyzer"

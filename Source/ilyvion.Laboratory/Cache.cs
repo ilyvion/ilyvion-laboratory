@@ -316,15 +316,6 @@ public class CachedValue<T> : IMeteredCache
 
     private bool IsSignalRaised => _signalCount != CurrentSignalCount;
 
-    [SinceVersion(0, 5, 0)]
-    [Obsolete(
-        "Whether the initial value starts out fresh or stale is easy to get wrong. Use the "
-            + "overload that takes an 'updated' argument, or the one that takes an updater. "
-            + "Will be removed in 0.38.0."
-    )]
-    public CachedValue(T initial, int updateInterval = CacheDefaults.UpdateInterval)
-        : this(initial, updated: true, updateInterval) { }
-
     /// <summary>
     /// Creates a cached value holding <paramref name="initial"/>.
     /// </summary>
@@ -537,12 +528,13 @@ public class MultiTickCachedValue<T>(
     [SinceVersion(0, 33, 0)]
     public bool UpdateWhileGamePaused { get; set; }
 
-    [SinceVersion(0, 13, 0)]
-    [Obsolete(
-        "Use the parameterless DoUpdateIfNeeded() or ForceUpdate() instead. "
-            + "Will be removed in 0.38.0."
-    )]
-    public CoroutineHandle? DoUpdateIfNeeded(bool force = false)
+    [SinceVersion(0, 23, 0)]
+    public CoroutineHandle? DoUpdateIfNeeded() => RequestUpdate(force: false);
+
+    [SinceVersion(0, 23, 0)]
+    public CoroutineHandle ForceUpdate() => RequestUpdate(force: true)!;
+
+    private CoroutineHandle? RequestUpdate(bool force)
     {
         var gameId = CacheClock.GetCurrentGameId();
         if (_gameId != gameId)
@@ -585,18 +577,6 @@ public class MultiTickCachedValue<T>(
         }
         return _updaterCoroutineHandle;
     }
-
-    [SinceVersion(0, 23, 0)]
-    public CoroutineHandle? DoUpdateIfNeeded() =>
-#pragma warning disable CS0618 // Type or member is obsolete
-        DoUpdateIfNeeded(force: false);
-#pragma warning restore CS0618
-
-    [SinceVersion(0, 23, 0)]
-    public CoroutineHandle ForceUpdate() =>
-#pragma warning disable CS0618 // Type or member is obsolete
-        DoUpdateIfNeeded(force: true)!;
-#pragma warning restore CS0618
 
     private IEnumerable<IResumeCondition> UpdateValueCoroutine()
     {

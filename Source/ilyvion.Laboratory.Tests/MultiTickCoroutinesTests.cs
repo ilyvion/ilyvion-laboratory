@@ -20,27 +20,6 @@ internal sealed class MultiTickCoroutinesTests
 
     [Test]
     [WarningsAllowed(CoroutineFailedLog)]
-    public static void ObsoleteImmediateCompletionOverloadsRunTheCoroutineWithoutThrowing()
-    {
-        var runs = 0;
-
-        Coroutine CountsThenThrows()
-        {
-            yield return ResumeImmediately.Singleton;
-            runs++;
-            throw new InvalidOperationException("expected");
-        }
-
-#pragma warning disable CS0618 // Verifies the behavior existing callers get
-        CountsThenThrows().RunImmediatelyToCompletion();
-        MultiTickCoroutineManager.RunCoroutineImmediatelyToCompletion(CountsThenThrows());
-#pragma warning restore CS0618
-
-        Expect.AreEqual(2, runs);
-    }
-
-    [Test]
-    [WarningsAllowed(CoroutineFailedLog)]
     public static void ImmediateCompletionReportsTheCoroutinesException()
     {
         InvalidOperationException failure = new("expected");

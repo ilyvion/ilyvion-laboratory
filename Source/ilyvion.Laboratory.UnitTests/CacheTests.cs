@@ -517,15 +517,4 @@ public sealed class CacheTests : IDisposable
         Assert.False(replaced.TryGetValue(out _));
         Assert.False(removed.TryGetValue(out _));
     }
-
-    [Fact]
-    public void ObsoleteInitialValueConstructorTreatsTheValueAsFresh()
-    {
-#pragma warning disable CS0618 // Verifies the behavior existing callers get
-        var cached = new CachedValue<int>(42, updateInterval: 10);
-#pragma warning restore CS0618
-
-        Assert.True(cached.TryGetValue(out var value));
-        Assert.Equal(42, value);
-    }
 }

@@ -7,10 +7,6 @@ public static class IlyvionDebugViewSettings
 {
     internal static bool showUIHelpers;
 
-    [SinceVersion(0, 2, 0)]
-    [Obsolete("Use ShouldDrawUIHelpers instead. Will be removed in 0.38.0.")]
-    public static bool DrawUIHelpers => showUIHelpers;
-
     [SinceVersion(0, 11, 0)]
     public static bool ShouldDrawUIHelpers => showUIHelpers;
 

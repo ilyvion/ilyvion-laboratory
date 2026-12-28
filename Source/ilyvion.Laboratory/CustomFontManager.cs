@@ -19,12 +19,12 @@ public class CustomFontManager
             {
                 return field;
             }
-            field = new CustomFontManager([]);
+            field = new CustomFontManager();
             return field;
         }
     }
 
-    private readonly HashSet<string> loggedUnregisteredKeys;
+    private readonly HashSet<string> loggedUnregisteredKeys = [];
     private readonly Dictionary<string, (int size, string[] fonts)> customFontParams = [];
     private readonly Dictionary<string, Font> customFonts = [];
     private readonly Dictionary<string, float> customFontLineHeights = [];
@@ -34,18 +34,8 @@ public class CustomFontManager
     private readonly Dictionary<string, GUIStyle> customTextAreaStyles = [];
     private readonly Dictionary<string, GUIStyle> customTextAreaReadOnlyStyles = [];
 
-    [SinceVersion(0, 2, 0)]
-    [Obsolete(
-        "Fonts used through any instance other than CustomFontManager.Instance have no effect. "
-            + "Use CustomFontManager.Instance instead. Will be removed in 0.38.0."
-    )]
-    public CustomFontManager()
-        : this([]) { }
-
-    private CustomFontManager(HashSet<string> loggedUnregisteredKeys)
-    {
-        this.loggedUnregisteredKeys = loggedUnregisteredKeys;
-    }
+    // Fonts used through any instance other than Instance would have no effect
+    private CustomFontManager() { }
 
     [SinceVersion(0, 2, 0)]
     public string? CurrentFontKey { get; private set; }
