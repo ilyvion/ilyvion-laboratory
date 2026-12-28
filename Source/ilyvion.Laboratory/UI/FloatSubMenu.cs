@@ -63,6 +63,16 @@ public sealed class FloatSubMenu : FloatMenuOption
 
     internal bool IsSubMenuOpen => subMenu is { IsOpen: true };
 
+    /// <summary>The options in the submenu.</summary>
+    internal IReadOnlyList<FloatMenuOption> Options => options;
+
+    /// <summary>Closes the submenu that is open beside <paramref name="menu"/>, if any.</summary>
+    internal static void CloseSubMenuOf(FloatMenu menu) =>
+        Find
+            .WindowStack.Windows.OfType<SubMenuWindow>()
+            .FirstOrDefault(window => window.ParentMenu == menu)
+            ?.Close(doCloseSound: false);
+
     /// <inheritdoc/>
     public override bool DoGUI(Rect rect, bool colonistOrdering, FloatMenu? floatMenu)
     {
@@ -157,9 +167,7 @@ public sealed class FloatSubMenu : FloatMenuOption
         }
 
         // The submenu takes over the parent's settings while it is open, so there can only be one.
-        Find.WindowStack.Windows.OfType<SubMenuWindow>()
-            .FirstOrDefault(window => window.ParentMenu == parentMenu)
-            ?.Close(doCloseSound: false);
+        CloseSubMenuOf(parentMenu);
 
         subMenu = new SubMenuWindow(this, parentMenu, screenRect);
         Find.WindowStack.Add(subMenu);

@@ -1,0 +1,303 @@
+// SearchableFloatMenuTests.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+using DevTools.Testing;
+using ilyvion.Laboratory.UI;
+
+namespace ilyvion.Laboratory.Tests;
+
+[TestFixture(TestType.MainMenu)]
+internal sealed class SearchableFloatMenuTests
+{
+    private static string? _typedText;
+    private static Vector2 _mouse;
+
+    private readonly List<IDisposable> hooks = [];
+
+    [SetUp]
+    public void SetUp()
+    {
+        _typedText = null;
+        _mouse = new Vector2(5000f, 5000f);
+        Hook(
+            AccessTools
+                .GetDeclaredMethods(typeof(Widgets))
+                .Single(method =>
+                    method.Name == nameof(Widgets.TextField)
+                    && method.GetParameters().Any(p => p.ParameterType == typeof(int))
+                ),
+            postfix: nameof(TypeText)
+        );
+        Hook(
+            AccessTools.PropertyGetter(
+                typeof(Verse.UI),
+                nameof(Verse.UI.MousePositionOnUIInverted)
+            )!,
+            postfix: nameof(MoveMouse)
+        );
+        // Closes a menu when the real mouse is far away from it.
+        Hook(
+            AccessTools.Method(typeof(FloatMenu), "UpdateBaseColor")!,
+            prefix: nameof(DoNotVanishByItself)
+        );
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        foreach (var menu in Find.WindowStack.Windows.OfType<FloatMenu>().ToList())
+        {
+            _ = Find.WindowStack.TryRemove(menu, doCloseSound: false);
+        }
+        foreach (var hook in hooks)
+        {
+            hook.Dispose();
+        }
+        hooks.Clear();
+    }
+
+    [Test]
+    public static IEnumerator TypingLeavesTheMatchingOptionsAndClearingRestoresThem()
+    {
+        var menu = Open(Option("Apple"), Option("Banana"), Option("Pineapple"));
+        yield return WaitForRepaint();
+        Expect.AreEqual("Apple,Banana,Pineapple", Shown(menu));
+
+        yield return Type("APPLE");
+        Expect.AreEqual("Apple,Pineapple", Shown(menu));
+        Expect.IsFalse(menu.Search.noResultsMatched);
+
+        yield return Type("");
+        Expect.AreEqual("Apple,Banana,Pineapple", Shown(menu));
+    }
+
+    [Test]
+    public static IEnumerator OptionsKeepTheOrderOfTheirPriorities()
+    {
+        var menu = Open(
+            new FloatMenuOption("Last one", () => { }, MenuOptionPriority.Low),
+            new FloatMenuOption("First one", () => { }, MenuOptionPriority.High)
+        );
+        yield return WaitForRepaint();
+        Expect.AreEqual("First one,Last one", Shown(menu));
+
+        yield return Type("one");
+        Expect.AreEqual("First one,Last one", Shown(menu));
+    }
+
+    [Test]
+    public static IEnumerator SearchWithoutResultsKeepsTheMenuOpen()
+    {
+        var menu = Open(Option("Apple"));
+
+        yield return Type("nothing");
+
+        Expect.IsTrue(menu.IsOpen);
+        Expect.AreEqual("", Shown(menu));
+        Expect.IsTrue(menu.Search.noResultsMatched);
+    }
+
+    [Test]
+    public static IEnumerator MenuShrinksToTheMatchesWithoutMovingItsSearchField()
+    {
+        var menu = Open([
+            .. Enumerable.Range(1, 50).Select(i => Option($"Option {i}")),
+            Option("Lonely"),
+        ]);
+        yield return WaitForRepaint();
+        var full = menu.windowRect;
+        var fieldWidth = menu.options[0].RequiredWidth;
+
+        yield return Type("Lonely");
+        Expect.AreEqual(full.position, menu.windowRect.position);
+        Expect.AreEqual(fieldWidth, menu.windowRect.width);
+        Expect.AreEqual(
+            Mathf.Round(menu.options.Sum(option => option.RequiredHeight - 1f) + 1f),
+            menu.windowRect.height
+        );
+        Expect.IsTrue(menu.windowRect.height < full.height);
+
+        yield return Type("");
+        Expect.AreEqual(full, menu.windowRect);
+    }
+
+    [Test]
+    public static IEnumerator SubmenuStaysWhenAnOptionInsideItMatches()
+    {
+        var inner = new FloatSubMenu("Inner", [Option("Treasure")]);
+        var outer = new FloatSubMenu("Outer", [inner]);
+        var menu = Open(outer, new FloatSubMenu("Other", [Option("Stone")]), Option("Plain"));
+
+        yield return Type("treasure");
+        Expect.AreEqual("Outer", Shown(menu));
+
+        yield return Type("other");
+        Expect.AreEqual("Other", Shown(menu));
+    }
+
+    [Test]
+    public static IEnumerator TypingClosesAnOpenSubmenu()
+    {
+        var subMenu = new FloatSubMenu("Sub", [Option("Treasure")]);
+        var menu = Open(subMenu, Option("Plain"));
+        menu.vanishIfMouseDistant = true;
+        _mouse =
+            menu.windowRect.position
+            + new Vector2(20f, menu.options[0].RequiredHeight + (subMenu.RequiredHeight / 2f));
+        yield return WaitForRepaint();
+        Expect.IsTrue(subMenu.IsSubMenuOpen);
+
+        _mouse = new Vector2(5000f, 5000f);
+        yield return Type("Plain");
+        Expect.IsFalse(subMenu.IsSubMenuOpen);
+        Expect.IsTrue(menu.IsOpen);
+
+        yield return Type("");
+        Expect.IsTrue(menu.vanishIfMouseDistant);
+    }
+
+    [Test]
+    public static IEnumerator MenuDoesNotVanishWhileSearching()
+    {
+        var menu = Open(Option("Apple"), Option("Banana"));
+        menu.vanishIfMouseDistant = true;
+
+        yield return Type("a");
+        Expect.IsFalse(menu.vanishIfMouseDistant);
+        yield return Type("ap");
+        Expect.IsFalse(menu.vanishIfMouseDistant);
+
+        yield return Type("");
+        Expect.IsTrue(menu.vanishIfMouseDistant);
+    }
+
+    [Test]
+    public static IEnumerator SearchFieldHasTheFocusWhenTheMenuOpens()
+    {
+        var menu = Open(focusSearch: true, Option("Apple"));
+        Expect.IsFalse(menu.preventCameraMotion);
+
+        yield return WaitForRepaint();
+
+        // On only while the field has the focus.
+        Expect.IsTrue(menu.preventCameraMotion);
+    }
+
+    [Test]
+    public static IEnumerator SearchFieldCanOpenWithoutTheFocus()
+    {
+        var menu = Open(focusSearch: false, Option("Apple"));
+
+        yield return WaitForRepaint();
+
+        Expect.IsFalse(menu.preventCameraMotion);
+    }
+
+    [Test]
+    public static IEnumerator ClickOnTheSearchFieldKeepsTheMenuOpen()
+    {
+        var menu = Open(Option("Apple"));
+        yield return WaitForRepaint();
+
+        // The corner is outside of the text field and its icon.
+        yield return SendMouseDown(menu, new Vector2(1f, 1f));
+        Expect.IsTrue(menu.IsOpen);
+    }
+
+    [Test]
+    public static IEnumerator EnterKeepsTheMenuOpenAndIsNotPassedOn()
+    {
+        var menu = Open(Option("Apple"));
+        var isUsed = false;
+        yield return DrawingWindow.RunOnce(() =>
+            WithEvent(
+                new Event { type = EventType.KeyDown, keyCode = KeyCode.Return },
+                () =>
+                {
+                    Find.WindowStack.Notify_PressedAccept();
+                    isUsed = Event.current.type == EventType.Used;
+                }
+            )
+        );
+
+        Expect.IsTrue(menu.IsOpen);
+        Expect.IsTrue(isUsed);
+    }
+
+    private void Hook(MethodInfo method, string? prefix = null, string? postfix = null) =>
+        hooks.Add(
+            new ScopedMethodHook(
+                method,
+                prefix: prefix == null ? null : new(typeof(SearchableFloatMenuTests), prefix),
+                postfix: postfix == null ? null : new(typeof(SearchableFloatMenuTests), postfix)
+            )
+        );
+
+    private static FloatMenuOption Option(string label) => new(label, () => { });
+
+    private static SearchableFloatMenu Open(params FloatMenuOption[] options) =>
+        Open(focusSearch: false, options);
+
+    private static SearchableFloatMenu Open(bool focusSearch, params FloatMenuOption[] options)
+    {
+        var menu = new SearchableFloatMenu([.. options])
+        {
+            FocusSearchOnOpen = focusSearch,
+            vanishIfMouseDistant = false,
+        };
+        Find.WindowStack.Add(menu);
+        menu.windowRect.position = new Vector2(100f, 10f);
+        return menu;
+    }
+
+    /// <summary>The labels of the options below the search field.</summary>
+    private static string Shown(SearchableFloatMenu menu) =>
+        string.Join(",", menu.options.Skip(1).Select(option => option.Label));
+
+    private static IEnumerator Type(string text)
+    {
+        _typedText = text;
+        yield return WaitForRepaint();
+        _typedText = null;
+    }
+
+    private static IEnumerator SendMouseDown(SearchableFloatMenu menu, Vector2 position) =>
+        DrawingWindow.RunOnce(() =>
+            WithEvent(
+                new Event { type = EventType.MouseDown, mousePosition = position },
+                () => menu.DoWindowContents(menu.windowRect.AtZero())
+            )
+        );
+
+    private static void WithEvent(Event e, Action action)
+    {
+        var current = Event.current;
+        Event.current = e;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            Event.current = current;
+        }
+    }
+
+    /// <summary>Waits until every open window has been drawn with the current state.</summary>
+    private static IEnumerator WaitForRepaint()
+    {
+        for (var i = 0; i < 2; i++)
+        {
+            yield return DrawingWindow.RunOnce(() => { });
+            yield return null;
+        }
+        yield return null;
+    }
+
+    private static void TypeText(ref string __result) => __result = _typedText ?? __result;
+
+    private static void MoveMouse(ref Vector2 __result) => __result = _mouse;
+
+    private static bool DoNotVanishByItself(FloatMenu __instance) =>
+        !__instance.vanishIfMouseDistant;
+}

@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mod health report is saved while you play when a mod that uses ilyvion's Laboratory has a problem, so that you can still copy it after the game crashed or you restarted it. The reports from the last few times you played are in the new 'Earlier reports' tab of the mod health window. Each one says when it was saved. As in the copied report, user names in file paths and Steam IDs are removed.
 - In the mod health window, the 'Changes since save' tab has buttons that open the Workshop page and the website of each mod that was updated, added or removed, so that you can look up what changed. A removed mod only has them if it is still installed.
 - The mod health window and the copied health report say when a mod always replaces a whole method that a mod patches, with a prefix that always returns false. Changes that mods make inside such a method with a transpiler have no effect. This doesn't change a mod's status, since a mod can do it on purpose.
+- Mods can open a float menu with a search field above its options with SearchableFloatMenu, which takes the same options as the game's FloatMenu. A submenu made with FloatSubMenu is also found by the options inside it. Mods choose with FocusSearchOnOpen whether the player can type right away or has to click the field first.
 
 ### Changed
 

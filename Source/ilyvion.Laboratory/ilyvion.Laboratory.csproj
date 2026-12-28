@@ -16,8 +16,15 @@
         <Publicize Include="Assembly-CSharp:Verse.XmlInheritance+XmlInheritanceNode" />
         <Publicize Include="Assembly-CSharp:Verse.Widgets.LineTexAA" />
         <Publicize Include="Assembly-CSharp:Verse.ScribeSaver.writer" />
+        <Publicize Include="Assembly-CSharp:Verse.FloatMenu.baseColor" />
         <Publicize Include="Assembly-CSharp:Verse.FloatMenu.scrollPosition" />
+        <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.cachedRequiredHeight" />
+        <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.cachedRequiredWidth" />
+        <Publicize Include="Assembly-CSharp:RimWorld.QuickSearchWidget.controlName" />
         <Publicize Include="Assembly-CSharp:Verse.Mod.modSettings" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(RimWorldVersion)' == '1.3'">
+        <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.ColorBGActive" />
     </ItemGroup>
     <ItemGroup Condition="'$(RimWorldVersion)' != '1.3'">
         <Publicize Include="Assembly-CSharp:Verse.CameraDriver.panner" />

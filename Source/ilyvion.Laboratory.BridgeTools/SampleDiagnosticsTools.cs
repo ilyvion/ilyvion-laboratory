@@ -95,6 +95,46 @@ public sealed class SampleDiagnosticsTools
         };
     }
 
+    /// <summary>Opens a searchable float menu where the pointer is.</summary>
+    [Tool(
+        "laboratory/open_sample_searchable_menu",
+        Description = "Open a SearchableFloatMenu at the pointer with numbered options and a "
+            + "FloatSubMenu that has an option called 'Hidden treasure'.",
+        ResultDescription = "Returns success and the menu's rectangle in UI units."
+    )]
+    public static object OpenSampleSearchableMenu(
+        [ToolParameter(
+            Description = "How many numbered options the menu has. The game makes the text of a menu "
+                + "with more than 60 options tiny."
+        )]
+            int options = 40,
+        [ToolParameter(Description = "Whether the search field has the focus at once.")]
+            bool focusSearch = true
+    )
+    {
+        static FloatMenuOption Option(string label)
+        {
+            return new(label, () => Log.Message($"[BridgeTools] chosen: {label}"));
+        }
+
+        var menu = new SearchableFloatMenu([
+            new FloatSubMenu("A submenu", [Option("Hidden treasure"), Option("Something else")]),
+            .. Enumerable.Range(1, options).Select(i => Option($"Option number {i}")),
+        ])
+        {
+            FocusSearchOnOpen = focusSearch,
+        };
+        Find.WindowStack.Add(menu);
+        return new
+        {
+            success = true,
+            menu.windowRect.x,
+            menu.windowRect.y,
+            menu.windowRect.width,
+            menu.windowRect.height,
+        };
+    }
+
     /// <summary>Fails a sample feature of Laboratory's mod.</summary>
     [Tool(
         "laboratory/fail_sample_feature",
