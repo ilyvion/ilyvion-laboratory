@@ -441,6 +441,32 @@ internal sealed class HealthWindowTests
         Expect.IsTrue(report.Contains(expected, StringComparison.Ordinal), report);
     }
 
+    [Test]
+    public static IEnumerator AnIntegrationWithoutPatchesIsListedWithoutPatchedMethods()
+    {
+        using var restorer = PinState();
+        _ = IlyvionModTests.CreateMod().CallBindIntegration("ilyvion.laboratory", _ => { });
+        var window = new HealthWindow();
+        window.Select(all: false, Laboratory);
+
+        yield return Draw(window);
+
+        ExpectDetails(
+            Translated(HealthKeys + "Patches.IntegrationActive", Laboratory.Name),
+            // The tab's title is drawn after its contents.
+            Translated(HealthKeys + "Tab.Patches")
+        );
+        var report = RunningHealthReport.Create(RunningModHealth.GetAll());
+        Expect.IsTrue(
+            report.Contains(
+                $"{Laboratory.Name}\n  Integration with {Laboratory.Name} (ilyvion.laboratory): "
+                    + "active\n  ```\n",
+                StringComparison.Ordinal
+            ),
+            report
+        );
+    }
+
     private const string VersionKeys = HealthKeys + "Versions.";
 
     /// <summary>

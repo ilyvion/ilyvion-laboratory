@@ -4,23 +4,27 @@
 namespace ilyvion.Laboratory;
 
 /// <summary>
-/// The patches a mod applies with one call to <see cref="IlyvionMod.PatchAll"/> or
-/// <see cref="IlyvionMod.PatchIntegration"/>.
+/// The patches a mod applies with one call to <see cref="IlyvionMod.PatchAll"/>,
+/// <see cref="IlyvionMod.PatchIntegration"/> or <see cref="IlyvionMod.BindIntegration"/>.
 /// </summary>
 /// <param name="Assembly">The assembly with the patches.</param>
 /// <param name="HarmonyId">The Harmony id they are applied with.</param>
 internal sealed record PatchSet(Assembly Assembly, string HarmonyId);
 
 /// <summary>
-/// The outcome of a call to <see cref="IlyvionMod.PatchIntegration"/>.
+/// The outcome of a call to <see cref="IlyvionMod.PatchIntegration"/> or
+/// <see cref="IlyvionMod.BindIntegration"/>.
 /// </summary>
 /// <param name="Source">The assembly of the mod class that made the call.</param>
 /// <param name="Integration">The outcome.</param>
-/// <param name="Patches">The integration's patches, which are only applied if it is active.</param>
+/// <param name="Patches">
+/// The integration's patches, which are only applied if it is active, or <see langword="null"/> if
+/// it has none.
+/// </param>
 internal sealed record IntegrationResult(
     Assembly Source,
     ModIntegration Integration,
-    PatchSet Patches
+    PatchSet? Patches
 );
 
 /// <summary>

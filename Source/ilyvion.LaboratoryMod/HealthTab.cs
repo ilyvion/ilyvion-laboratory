@@ -222,8 +222,12 @@ internal sealed class PatchesHealthTab : ModListHealthTab
                 );
                 continue;
             }
-            var patched = Patches.PatchedMethodsOf(result);
             lines.Add($"Integration with {integration.ModName} ({integration.PackageId}): active");
+            if (result.Patches == null)
+            {
+                continue;
+            }
+            var patched = Patches.PatchedMethodsOf(result);
             lines.Add($"  Patched methods: {patched.Count}");
             lines.AddRange(ReportLines(patched, health.Mod).Select(line => $"  {line}"));
         }
@@ -278,6 +282,10 @@ internal sealed class PatchesHealthTab : ModListHealthTab
                     HealthStatus.Healthy,
                     LanguageData.Health.Patches.IntegrationActive(integration.ModName)
                 );
+                if (result.Patches == null)
+                {
+                    continue;
+                }
                 rect.xMin += Indent;
                 var patched = Patches.PatchedMethodsOf(result);
                 DrawPatchedMethods(

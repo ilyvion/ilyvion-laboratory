@@ -332,6 +332,24 @@ public sealed class DiagnosticsRegistryTests : IDisposable
     }
 
     [Fact]
+    public void AnIntegrationThatDidNotFindWhatItNeedsIsReportedWithTheWholeException()
+    {
+        var notBound = new IntegrationNotBoundEvent(
+            "other.mod",
+            "Other mod",
+            _nestedException,
+            [_testAssembly]
+        );
+
+        Assert.Equal(HealthStatus.Degraded, notBound.Status);
+        Assert.Equal(
+            "Integration with Other mod (other.mod) is disabled, it did not find what it needs in "
+                + $"the mod:\n{_nestedException}",
+            notBound.ReportText
+        );
+    }
+
+    [Fact]
     public void AnIntegrationWithATooOldModIsReportedWithBothVersions() =>
         Assert.Equal(
             "Integration with Other mod (other.mod) is skipped, it needs at least version 1.2.0 "

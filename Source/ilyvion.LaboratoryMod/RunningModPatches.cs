@@ -49,9 +49,12 @@ internal sealed class RunningModPatches
             )
             .ToLookup(result => RunningModHealth.ModOf(result.Source));
         _patchedMethods = AppliedPatches.Describe(
-            patchSets.Concat(_integrations.SelectMany(results => results).Select(r => r.Patches))
+            patchSets.Concat(_integrations.SelectMany(PatchSetsOf))
         );
     }
+
+    private static IEnumerable<PatchSet> PatchSetsOf(IEnumerable<IntegrationResult> integrations) =>
+        integrations.Select(result => result.Patches).OfType<PatchSet>();
 
     /// <summary>
     /// Whether <paramref name="mod"/> applied its patches with the library. If not, its patches
@@ -68,7 +71,7 @@ internal sealed class RunningModPatches
 
     /// <summary>The methods that <paramref name="integration"/> has patched.</summary>
     internal List<PatchedMethod> PatchedMethodsOf(IntegrationResult integration) =>
-        [.. _patchedMethods[integration.Patches]];
+        integration.Patches is { } patches ? [.. _patchedMethods[patches]] : [];
 
     /// <summary>
     /// The patches on <paramref name="method"/> that don't belong to <paramref name="mod"/>, sorted
@@ -88,7 +91,7 @@ internal sealed class RunningModPatches
 
     private List<OtherModsPatches> FindOtherModsPatches(MethodBase method, ModContentPack? mod)
     {
-        var ownSets = _patchSets[mod].Concat(_integrations[mod].Select(r => r.Patches)).ToList();
+        var ownSets = _patchSets[mod].Concat(PatchSetsOf(_integrations[mod])).ToList();
         return
         [
             .. AppliedPatches

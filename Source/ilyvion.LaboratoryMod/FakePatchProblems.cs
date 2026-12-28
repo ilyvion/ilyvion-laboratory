@@ -96,6 +96,14 @@ internal static class FakePatchProblems
                 FakeException()
             )),
             new IntegrationFailedEvent("fake.broken", "Fake broken mod", FakeException(), sources),
+            new IntegrationNotBoundEvent(
+                "fake.changed",
+                "Fake changed mod",
+                new MissingMethodException(
+                    "Fake changed mod: Fake.Trader has no method named PriceOf"
+                ),
+                sources
+            ),
             new IntegrationTooOldEvent("fake.old", "Fake old mod", "2.0.0", "1.9.3", sources),
             new FailedXmlPatchEvent(
                 "Verse.PatchOperationReplace(/Defs/ThingDef[defName=\"Fake\"]/label)",

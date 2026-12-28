@@ -198,6 +198,34 @@ internal sealed class IntegrationFailedEvent(
 }
 
 /// <summary>
+/// An integration with another mod that was turned off because a type or member that it looks up in
+/// that mod doesn't exist, or because the lookup failed in another way.
+/// </summary>
+/// <param name="packageId">The other mod's package id.</param>
+/// <param name="modName">The other mod's name.</param>
+/// <param name="exception">What was thrown. Its message names what is missing.</param>
+/// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+internal sealed class IntegrationNotBoundEvent(
+    string packageId,
+    string modName,
+    Exception exception,
+    IEnumerable<Assembly> sources
+) : PatchProblemEvent($"integrate with {packageId}", sources)
+{
+    internal override HealthStatus Status => HealthStatus.Degraded;
+
+    internal override string ReportText =>
+        $"Integration with {modName} ({packageId}) is disabled, it did not find what it needs in "
+        + $"the mod:\n{exception}";
+
+    internal override string DisplayText =>
+        LanguageData.Diagnostics.Integration.NotBound(
+            modName,
+            PatchAllFailedEvent.MessagesOf(exception)
+        );
+}
+
+/// <summary>
 /// An integration with another mod that was skipped because the installed version of that mod is too
 /// old.
 /// </summary>

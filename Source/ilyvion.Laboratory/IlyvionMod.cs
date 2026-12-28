@@ -54,7 +54,8 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     private readonly List<ModIntegration> _integrations = [];
 
     /// <summary>
-    /// The outcome of each call to <see cref="PatchIntegration"/>, in call order.
+    /// The outcome of each call to <see cref="PatchIntegration"/> and
+    /// <see cref="BindIntegration"/>, in call order.
     /// </summary>
     internal IReadOnlyList<ModIntegration> Integrations => _integrations;
 
@@ -92,8 +93,82 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         ArgumentNullException.ThrowIfNull(packageId);
 
         assembly ??= GetType().Assembly;
-        var patches = new PatchSet(assembly, harmonyId ?? assembly.GetName().Name ?? "");
-        var integration = ApplyIntegration(packageId, minVersion, patches);
+        return Integrate(packageId, minVersion, bind: null, PatchSetOf(assembly, harmonyId));
+    }
+
+    /// <summary>
+    /// Looks up types and members of another mod by name if that mod is active and new enough, and
+    /// logs the outcome. If one of them doesn't exist, logs what is missing and turns off only this
+    /// integration, without throwing.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// var integration = BindIntegration(
+    ///     "author.othermod",
+    ///     members =&gt;
+    ///     {
+    ///         var type = members.RequireType("OtherMod.Trader");
+    ///         _priceMethod = members.RequireMethod(type, "PriceOf");
+    ///     }
+    /// );
+    /// </code>
+    /// </example>
+    /// <param name="packageId">
+    /// <inheritdoc cref="PatchIntegration" path="/param[@name='packageId']"/>
+    /// </param>
+    /// <param name="bind">
+    /// Looks up the members and stores them. Not called if the other mod isn't active or is too old.
+    /// Any exception it throws turns off the integration, but what it stored before that stays, so
+    /// only use it if the integration's status is <see cref="ModIntegrationStatus.Active"/>.
+    /// </param>
+    /// <param name="minVersion">
+    /// The oldest version of the other mod the integration works with; <see langword="null"/> for
+    /// any. A pre-release counts as the version it precedes. The members are also looked up if the
+    /// other mod's version isn't known, which on RimWorld 1.3 is so for every mod except ilyvion's
+    /// Laboratory.
+    /// </param>
+    /// <param name="patchAssembly">
+    /// An assembly whose Harmony patches are all applied after <paramref name="bind"/> has
+    /// succeeded, so that they can use what it stored, such as in <c>TargetMethod</c>. If one can't
+    /// be applied, the others are removed, as with <see cref="PatchIntegration"/>. If
+    /// <see langword="null"/>, no patches are applied.
+    /// </param>
+    /// <param name="harmonyId">
+    /// The Harmony id to patch with; defaults to the name of <paramref name="patchAssembly"/>. Use
+    /// an id that nothing else patches with: a failure removes every patch applied with it.
+    /// </param>
+    /// <returns>Whether the integration is active, and if not, why.</returns>
+    [SinceVersion(0, 38, 0)]
+    protected ModIntegration BindIntegration(
+        string packageId,
+        Action<OtherModMembers> bind,
+        Version? minVersion = null,
+        Assembly? patchAssembly = null,
+        string? harmonyId = null
+    )
+    {
+        ArgumentNullException.ThrowIfNull(packageId);
+        ArgumentNullException.ThrowIfNull(bind);
+
+        return Integrate(
+            packageId,
+            minVersion,
+            bind,
+            patchAssembly == null ? null : PatchSetOf(patchAssembly, harmonyId)
+        );
+    }
+
+    private static PatchSet PatchSetOf(Assembly assembly, string? harmonyId) =>
+        new(assembly, harmonyId ?? assembly.GetName().Name ?? "");
+
+    private ModIntegration Integrate(
+        string packageId,
+        Version? minVersion,
+        Action<OtherModMembers>? bind,
+        PatchSet? patches
+    )
+    {
+        var integration = ApplyIntegration(packageId, minVersion, bind, patches);
         _integrations.Add(integration);
         DiagnosticsRegistry.Current.Record(
             new IntegrationResult(GetType().Assembly, integration, patches)
@@ -101,8 +176,16 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         return integration;
     }
 
-    private ModIntegration ApplyIntegration(string packageId, Version? minVersion, PatchSet patches)
+    private ModIntegration ApplyIntegration(
+        string packageId,
+        Version? minVersion,
+        Action<OtherModMembers>? bind,
+        PatchSet? patches
+    )
     {
+        Assembly[] sources =
+            patches == null ? [GetType().Assembly] : [GetType().Assembly, patches.Assembly];
+
         if (Utils.FindActiveMod(packageId) is not { } mod)
         {
             LogMessage($"Integration with {packageId}: skipped, the mod isn't active");
@@ -130,13 +213,61 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
                         mod.Name,
                         minVersion.ToString(),
                         versionText,
-                        [GetType().Assembly, patches.Assembly]
+                        sources
                     )
                 );
                 return new(packageId, mod.Name, ModIntegrationStatus.ModTooOld);
             }
         }
 
+        try
+        {
+            bind?.Invoke(new OtherModMembers(mod.Name, AssembliesOf(mod)));
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - a broken integration must not break the rest of the mod
+        catch (Exception e)
+        {
+            LogException(
+                $"Integration with {mod.Name}: disabled, it did not find what it needs in the mod",
+                e
+            );
+            DiagnosticsRegistry.Current.Record(
+                new IntegrationNotBoundEvent(packageId, mod.Name, e, sources)
+            );
+            return new(packageId, mod.Name, ModIntegrationStatus.Failed, e);
+        }
+#pragma warning restore CA1031
+
+        if (
+            patches != null
+            && ApplyIntegrationPatches(packageId, mod.Name, patches, sources) is { } failure
+        )
+        {
+            return new(packageId, mod.Name, ModIntegrationStatus.Failed, failure);
+        }
+
+        LogMessage($"Integration with {mod.Name}: active");
+        return new(packageId, mod.Name, ModIntegrationStatus.Active);
+    }
+
+    private static List<Assembly> AssembliesOf(ModMetaData mod) =>
+        LoadedModManager
+            .RunningModsListForReading.FirstOrDefault(content =>
+                string.Equals(content.PackageId, mod.PackageId, StringComparison.OrdinalIgnoreCase)
+            )
+            ?.assemblies.loadedAssemblies
+        ?? [];
+
+    /// <returns>
+    /// Why the patches couldn't be applied, or <see langword="null"/> if they were.
+    /// </returns>
+    private Exception? ApplyIntegrationPatches(
+        string packageId,
+        string modName,
+        PatchSet patches,
+        Assembly[] sources
+    )
+    {
         var harmony = new Harmony(patches.HarmonyId);
         try
         {
@@ -146,24 +277,18 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         catch (Exception e)
         {
             LogException(
-                $"Integration with {mod.Name}: disabled, its patches could not be applied",
+                $"Integration with {modName}: disabled, its patches could not be applied",
                 e
             );
             DiagnosticsRegistry.Current.Record(
-                new IntegrationFailedEvent(
-                    packageId,
-                    mod.Name,
-                    e,
-                    [GetType().Assembly, patches.Assembly]
-                )
+                new IntegrationFailedEvent(packageId, modName, e, sources)
             );
-            RemovePatches(harmony, mod.Name);
-            return new(packageId, mod.Name, ModIntegrationStatus.Failed, e);
+            RemovePatches(harmony, modName);
+            return e;
         }
 #pragma warning restore CA1031
 
-        LogMessage($"Integration with {mod.Name}: active");
-        return new(packageId, mod.Name, ModIntegrationStatus.Active);
+        return null;
     }
 
     private void RemovePatches(Harmony harmony, string modName)

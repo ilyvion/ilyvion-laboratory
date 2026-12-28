@@ -20,6 +20,13 @@ internal sealed class IlyvionModTests
             Version? minVersion = null
         ) => PatchIntegration(packageId, minVersion, harmonyId: harmonyId);
 
+        public ModIntegration CallBindIntegration(
+            string packageId,
+            Action<OtherModMembers> bind,
+            Version? minVersion = null,
+            Assembly? patchAssembly = null
+        ) => BindIntegration(packageId, bind, minVersion, patchAssembly, CustomHarmonyId);
+
         public void CallLoadSettingsWhenFinished() => LoadSettingsWhenFinished<TestSettings>();
     }
 
@@ -435,6 +442,120 @@ internal sealed class IlyvionModTests
             recorded.DisplayText.Contains("The patch is broken", StringComparison.Ordinal),
             recorded.DisplayText
         );
+    }
+
+    [Test]
+    public static void BindIntegrationLooksUpMembersOfTheOtherModWithoutPatching()
+    {
+        var mod = CreateMod();
+        Type? found = null;
+
+        var integration = mod.CallBindIntegration(
+            ActiveModId,
+            members => found = members.RequireType("ilyvion.Laboratory.IlyvionMod")
+        );
+
+        Expect.AreEqual(typeof(IlyvionMod), found);
+        Expect.AreEqual(ModIntegrationStatus.Active, integration.Status);
+        Expect.AreEqual("ilyvion's Laboratory", integration.ModName);
+        Expect.IsFalse(Harmony.HasAnyPatches(CustomHarmonyId), "Patches");
+        Expect.IsTrue(mod.Integrations.Single() == integration, "The integration is recorded");
+        Expect.IsNull(DiagnosticsRegistry.Current.GetIntegrations().Single().Patches);
+        Expect.AreEqual(0, DiagnosticsRegistry.Current.GetEvents().Count, "Problems");
+    }
+
+    [Test]
+    public static void BindIntegrationAppliesThePatchesAfterTheLookups()
+    {
+        using var restorer = new StateRestorer();
+        restorer.OnDispose(() => new Harmony(CustomHarmonyId).UnpatchAll(CustomHarmonyId));
+        var valueDuringLookups = 0;
+
+        var integration = CreateMod()
+            .CallBindIntegration(
+                ActiveModId,
+                _ => valueDuringLookups = PatchTarget(),
+                patchAssembly: typeof(IlyvionModTests).Assembly
+            );
+
+        Expect.AreEqual(ModIntegrationStatus.Active, integration.Status);
+        Expect.AreEqual(1, valueDuringLookups, "Patched during the lookups");
+        Expect.AreEqual(2, PatchTarget());
+    }
+
+    // The type exists, but in the game and not in the other mod.
+    [Test]
+    [ErrorsAllowed("Integration with ilyvion's Laboratory: disabled")]
+    public static void AMissingMemberTurnsOffOnlyItsIntegrationAndIsNamed()
+    {
+        var mod = CreateMod();
+
+        var broken = mod.CallBindIntegration(
+            ActiveModId,
+            members => members.RequireType("Verse.Pawn"),
+            patchAssembly: typeof(IlyvionModTests).Assembly
+        );
+        var working = mod.CallBindIntegration(ActiveModId, _ => { });
+
+        Expect.AreEqual(ModIntegrationStatus.Failed, broken.Status);
+        Expect.AreEqual(typeof(TypeLoadException), broken.Failure?.GetType());
+        Expect.IsFalse(Harmony.HasAnyPatches(CustomHarmonyId), "Patches");
+        Expect.AreEqual(ModIntegrationStatus.Active, working.Status);
+        var recorded = DiagnosticsRegistry.Current.GetEvents().Single();
+        Expect.AreEqual(HealthStatus.Degraded, recorded.Status);
+        Expect.AreEqual(
+            (string)
+                "ilyvion.Laboratory.Diagnostics.Integration.NotBound".Translate(
+                    "ilyvion's Laboratory",
+                    "ilyvion's Laboratory has no type named Verse.Pawn"
+                ),
+            recorded.DisplayText
+        );
+    }
+
+    [Test]
+    [ErrorsAllowed("Integration with ilyvion's Laboratory: disabled")]
+    public static void BindIntegrationRemovesTheAppliedPatchesWhenOneFails()
+    {
+        using var restorer = new StateRestorer();
+        restorer.Set(() => _breakPatch, v => _breakPatch = v, true);
+        restorer.OnDispose(() => new Harmony(CustomHarmonyId).UnpatchAll(CustomHarmonyId));
+
+        var integration = CreateMod()
+            .CallBindIntegration(
+                ActiveModId,
+                _ => { },
+                patchAssembly: typeof(IlyvionModTests).Assembly
+            );
+
+        Expect.AreEqual(ModIntegrationStatus.Failed, integration.Status);
+        Expect.IsFalse(Harmony.HasAnyPatches(CustomHarmonyId), "Patches");
+        Expect.AreEqual(
+            typeof(IntegrationFailedEvent),
+            DiagnosticsRegistry.Current.GetEvents().Single().GetType()
+        );
+    }
+
+    [Test]
+    [WarningsAllowed("Integration with ilyvion's Laboratory: skipped")]
+    public static void BindIntegrationLooksUpNothingWhenTheModIsNotActiveOrTooOld()
+    {
+        using var restorer = new StateRestorer();
+        var meta = Utils.FindActiveMod(ActiveModId)!.meta;
+        restorer.Set(() => meta.modVersion, v => meta.modVersion = v, "1.1.9");
+        var mod = CreateMod();
+        var lookedUp = false;
+
+        var notActive = mod.CallBindIntegration("ilyvion.no.such.mod", _ => lookedUp = true);
+        var tooOld = mod.CallBindIntegration(
+            ActiveModId,
+            _ => lookedUp = true,
+            new Version(1, 2, 0)
+        );
+
+        Expect.AreEqual(ModIntegrationStatus.ModNotActive, notActive.Status);
+        Expect.AreEqual(ModIntegrationStatus.ModTooOld, tooOld.Status);
+        Expect.IsFalse(lookedUp, "Looked up members");
     }
 
     [Test]

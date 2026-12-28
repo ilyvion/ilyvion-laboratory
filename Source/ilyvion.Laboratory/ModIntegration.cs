@@ -10,33 +10,36 @@ namespace ilyvion.Laboratory;
 public enum ModIntegrationStatus
 {
     /// <summary>
-    /// The other mod isn't active, so no patches were applied.
+    /// The other mod isn't active, so nothing was looked up in it and no patches were applied.
     /// </summary>
     [SinceVersion(0, 35, 0)]
     ModNotActive,
 
     /// <summary>
-    /// The other mod is active, but older than the integration needs, so no patches were applied.
+    /// The other mod is active, but older than the integration needs, so nothing was looked up in it
+    /// and no patches were applied.
     /// </summary>
     [SinceVersion(0, 35, 0)]
     ModTooOld,
 
     /// <summary>
-    /// The other mod is active and all of the integration's patches were applied.
+    /// The other mod is active, everything the integration looks up in it was found, and all of the
+    /// integration's patches were applied.
     /// </summary>
     [SinceVersion(0, 35, 0)]
     Active,
 
     /// <summary>
-    /// The other mod is active, but a patch couldn't be applied, so the integration's patches
-    /// were removed.
+    /// The other mod is active, but something the integration looks up in it wasn't found, or a
+    /// patch couldn't be applied. None of the integration's patches are in place.
     /// </summary>
     [SinceVersion(0, 35, 0)]
     Failed,
 }
 
 /// <summary>
-/// The outcome of <see cref="IlyvionMod.PatchIntegration"/>.
+/// The outcome of <see cref="IlyvionMod.PatchIntegration"/> or
+/// <see cref="IlyvionMod.BindIntegration"/>.
 /// </summary>
 [SinceVersion(0, 35, 0)]
 public sealed class ModIntegration
@@ -67,13 +70,13 @@ public sealed class ModIntegration
     public string ModName { get; }
 
     /// <summary>
-    /// Whether the integration's patches are applied, and if not, why.
+    /// Whether the integration is active, and if not, why.
     /// </summary>
     [SinceVersion(0, 35, 0)]
     public ModIntegrationStatus Status { get; }
 
     /// <summary>
-    /// Why the patches couldn't be applied, when <see cref="Status"/> is
+    /// What was thrown while looking up members or applying patches, when <see cref="Status"/> is
     /// <see cref="ModIntegrationStatus.Failed"/>.
     /// </summary>
     [SinceVersion(0, 35, 0)]

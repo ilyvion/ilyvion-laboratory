@@ -20,6 +20,9 @@
     <!-- {0}: the name of the other mod, {1}: the error messages, in English -->
     <!-- params: {0}: modName, {1}: detail -->
     <ilyvion.Laboratory.Diagnostics.Integration.Failed>The integration with {0} is turned off, because one of its patches could not be applied. The rest of the mod isn't affected.\nDetails: {1}</ilyvion.Laboratory.Diagnostics.Integration.Failed>
+    <!-- {0}: the name of the other mod, {1}: the error messages, in English, such as 'Other mod has no type named OtherMod.Trader' -->
+    <!-- params: {0}: modName, {1}: detail -->
+    <ilyvion.Laboratory.Diagnostics.Integration.NotBound>The integration with {0} is turned off, because it didn't find what it needs in that mod, which may have changed in an update. The rest of the mod isn't affected.\nDetails: {1}</ilyvion.Laboratory.Diagnostics.Integration.NotBound>
     <!-- {0}: the name of the other mod -->
     <!-- params: {0}: modName, {1}: minVersion, {2}: installedVersion -->
     <ilyvion.Laboratory.Diagnostics.Integration.TooOld>The integration with {0} is turned off, because it needs at least version {1} of that mod, but {2} is installed. Updating {0} may help.</ilyvion.Laboratory.Diagnostics.Integration.TooOld>
