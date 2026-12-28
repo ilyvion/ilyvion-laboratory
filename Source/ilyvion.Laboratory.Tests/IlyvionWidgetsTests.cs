@@ -206,4 +206,178 @@ internal sealed class IlyvionWidgetsTests
 
         Expect.AreEqual(0, drawn);
     }
+
+    private static readonly Rect _toggle = new(10f, 20f, 200f, 40f);
+
+    private static readonly List<Rect> _labels = [];
+    private static readonly List<(Rect Rect, Texture Texture)> _checkboxes = [];
+    private static readonly List<Rect> _clickAreas = [];
+    private static bool _click;
+
+    private static bool RecordLabel(Rect rect)
+    {
+        _labels.Add(rect);
+        return false;
+    }
+
+    private static bool RecordCheckbox(Rect position, Texture image)
+    {
+        if (
+            image == Widgets.CheckboxOnTex
+            || image == Widgets.CheckboxOffTex
+            || image == Widgets.CheckboxPartialTex
+        )
+        {
+            _checkboxes.Add((position, image));
+        }
+        return false;
+    }
+
+    private static bool ClickButton(Rect butRect, ref bool __result)
+    {
+        _clickAreas.Add(butRect);
+        __result = _click;
+        return false;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="draw"/> while the game draws its UI, with everything that is drawn
+    /// recorded, and every toggle clicked if <paramref name="click"/>.
+    /// </summary>
+    private static IEnumerator WithToggles(bool click, Action draw) =>
+        DrawingWindow.RunOnce(() =>
+        {
+            _labels.Clear();
+            _checkboxes.Clear();
+            _clickAreas.Clear();
+            _click = click;
+            using var label = new ScopedMethodHook(
+                AccessTools.Method(
+                    typeof(Widgets),
+                    nameof(Widgets.Label),
+                    [typeof(Rect), typeof(string)]
+                ),
+                prefix: new HarmonyMethod(typeof(IlyvionWidgetsTests), nameof(RecordLabel))
+            );
+            using var texture = new ScopedMethodHook(
+                AccessTools.Method(
+                    typeof(GUI),
+                    nameof(GUI.DrawTexture),
+                    [typeof(Rect), typeof(Texture)]
+                ),
+                prefix: new HarmonyMethod(typeof(IlyvionWidgetsTests), nameof(RecordCheckbox))
+            );
+            using var button = new ScopedMethodHook(
+                AccessTools.Method(typeof(Widgets), nameof(Widgets.ButtonInvisible)),
+                prefix: new HarmonyMethod(typeof(IlyvionWidgetsTests), nameof(ClickButton))
+            );
+            draw();
+        });
+
+    [Test]
+    public static IEnumerator AToggleHasItsCheckboxAtTheRightAndCanBeClickedAnywhere() =>
+        WithToggles(
+            click: false,
+            () =>
+            {
+                var on = true;
+                IlyvionWidgets.DrawToggle(_toggle, "Label", ref on, checkboxSize: 16f, margin: 5f);
+
+                Expect.IsTrue(on, "Unchanged without a click");
+                Expect.AreEqual(new Rect(189f, 32f, 16f, 16f), _checkboxes.Single().Rect);
+                Expect.AreEqual(new Rect(15f, 20f, 169f, 40f), _labels.Single(), "Label");
+                Expect.AreEqual(_toggle, _clickAreas.Single(), "Click area");
+            }
+        );
+
+    [Test]
+    public static IEnumerator TheLabelOfAToggleKeepsTheIconSpaceClear() =>
+        WithToggles(
+            click: false,
+            () =>
+            {
+                var on = false;
+                IlyvionWidgets.DrawToggle(
+                    _toggle,
+                    "Label",
+                    ref on,
+                    checkboxSize: 16f,
+                    margin: 5f,
+                    iconSpace: 30f
+                );
+                IlyvionWidgets.DrawToggle(_toggle, "Label", ref on, iconSpace: 500f);
+
+                Expect.AreEqual(new Rect(189f, 32f, 16f, 16f), _checkboxes[0].Rect);
+                Expect.AreEqual(new Rect(15f, 20f, 139f, 40f), _labels[0]);
+                Expect.AreEqual(0f, _labels[1].width, "Width without room for the label");
+            }
+        );
+
+    [Test]
+    public static IEnumerator ClickingAToggleSwitchesIt() =>
+        WithToggles(
+            click: true,
+            () =>
+            {
+                var on = false;
+                IlyvionWidgets.DrawToggle(_toggle, "Label", ref on);
+                Expect.IsTrue(on, "Turned on");
+
+                IlyvionWidgets.DrawToggle(_toggle, "Label", ref on);
+                Expect.IsFalse(on, "Turned off");
+
+                Expect.IsTrue(
+                    _checkboxes
+                        .Select(c => c.Texture)
+                        .SequenceEqual([Widgets.CheckboxOffTex, Widgets.CheckboxOnTex]),
+                    "Each shows the state before the click"
+                );
+            }
+        );
+
+    [Test]
+    public static IEnumerator AToggleThatIsPartlyOnIsTurnedOnByAClick()
+    {
+        (MultiCheckboxState State, Texture Texture, bool SetOn)[] cases =
+        [
+            (MultiCheckboxState.On, Widgets.CheckboxOnTex, false),
+            (MultiCheckboxState.Off, Widgets.CheckboxOffTex, true),
+            (MultiCheckboxState.Partial, Widgets.CheckboxPartialTex, true),
+        ];
+        return WithToggles(
+            click: true,
+            () =>
+            {
+                foreach (var (state, texture, setOn) in cases)
+                {
+                    _checkboxes.Clear();
+                    List<bool> calls = [];
+
+                    IlyvionWidgets.DrawToggle(_toggle, "Label", state, calls.Add);
+
+                    Expect.IsTrue(_checkboxes.Single().Texture == texture, $"Texture of {state}");
+                    Expect.IsTrue(calls.SequenceEqual([setOn]), $"Click on {state}");
+                }
+            }
+        );
+    }
+
+    [Test]
+    public static IEnumerator AToggleThatIsNotClickedDoesNotCallBack() =>
+        WithToggles(
+            click: false,
+            () =>
+            {
+                var calls = 0;
+
+                IlyvionWidgets.DrawToggle(
+                    _toggle,
+                    "Label",
+                    MultiCheckboxState.Partial,
+                    _ => calls++
+                );
+
+                Expect.AreEqual(0, calls);
+            }
+        );
 }

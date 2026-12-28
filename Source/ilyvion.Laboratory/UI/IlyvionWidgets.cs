@@ -267,6 +267,159 @@ public static class IlyvionWidgets
             drawCell(new Rect(rect.x + (i * cellWidth), rect.y, cellWidth, rect.height), values[i]);
         }
     }
+
+    /// <summary>
+    /// Draws a label with a checkbox at the right end of <paramref name="rect"/>. The whole rect is
+    /// highlighted under the mouse, shows the tooltip and can be clicked.
+    /// </summary>
+    /// <param name="rect">The rect of the whole toggle.</param>
+    /// <param name="label">The label, centered vertically at the left end.</param>
+    /// <param name="checkOn">Whether the toggle is on. A click changes it.</param>
+    /// <param name="tooltip">The tooltip, or <see langword="null"/> for none.</param>
+    /// <param name="checkboxSize">The width and height of the checkbox.</param>
+    /// <param name="margin">
+    /// The gap to the left of the label, between it and the checkbox, and to the right of the
+    /// checkbox.
+    /// </param>
+    /// <param name="iconSpace">
+    /// The width directly to the left of the checkbox that the label keeps clear, for icons that the
+    /// caller draws there. Draw icons that can be clicked before the toggle, which otherwise takes
+    /// the click.
+    /// </param>
+    /// <param name="gameFont">The font of the label.</param>
+    /// <param name="wordWrap">Whether a label that is too long continues on the next line.</param>
+    [SinceVersion(0, 38, 0)]
+    public static void DrawToggle(
+        Rect rect,
+        string label,
+        ref bool checkOn,
+        TipSignal? tooltip = null,
+        float checkboxSize = 24f,
+        float margin = 6f,
+        float iconSpace = 0f,
+        GameFont gameFont = GameFont.Small,
+        bool wordWrap = true
+    )
+    {
+        if (
+            DrawToggleAndGetClick(
+                rect,
+                label,
+                checkOn ? MultiCheckboxState.On : MultiCheckboxState.Off,
+                tooltip,
+                checkboxSize,
+                margin,
+                iconSpace,
+                gameFont,
+                wordWrap
+            )
+        )
+        {
+            checkOn = !checkOn;
+        }
+    }
+
+    /// <summary>
+    /// Draws a toggle that can also be partly on, such as for a group of which only some are on.
+    /// </summary>
+    /// <param name="rect">The rect of the whole toggle.</param>
+    /// <param name="label">The label, centered vertically at the left end.</param>
+    /// <param name="state">Whether the toggle is on, off or partly on.</param>
+    /// <param name="setOn">
+    /// Called when the toggle is clicked, with whether to turn it on. That is
+    /// <see langword="false"/> if it is on, and <see langword="true"/> if it is off or partly on.
+    /// </param>
+    /// <param name="tooltip">The tooltip, or <see langword="null"/> for none.</param>
+    /// <param name="checkboxSize">The width and height of the checkbox.</param>
+    /// <param name="margin">
+    /// The gap to the left of the label, between it and the checkbox, and to the right of the
+    /// checkbox.
+    /// </param>
+    /// <param name="iconSpace">
+    /// The width directly to the left of the checkbox that the label keeps clear, for icons that the
+    /// caller draws there. Draw icons that can be clicked before the toggle, which otherwise takes
+    /// the click.
+    /// </param>
+    /// <param name="gameFont">The font of the label.</param>
+    /// <param name="wordWrap">Whether a label that is too long continues on the next line.</param>
+    [SinceVersion(0, 38, 0)]
+    public static void DrawToggle(
+        Rect rect,
+        string label,
+        MultiCheckboxState state,
+        Action<bool> setOn,
+        TipSignal? tooltip = null,
+        float checkboxSize = 24f,
+        float margin = 6f,
+        float iconSpace = 0f,
+        GameFont gameFont = GameFont.Small,
+        bool wordWrap = true
+    )
+    {
+        ArgumentNullException.ThrowIfNull(setOn);
+
+        if (
+            DrawToggleAndGetClick(
+                rect,
+                label,
+                state,
+                tooltip,
+                checkboxSize,
+                margin,
+                iconSpace,
+                gameFont,
+                wordWrap
+            )
+        )
+        {
+            setOn(state != MultiCheckboxState.On);
+        }
+    }
+
+    /// <summary>Draws a toggle, and returns whether it was clicked.</summary>
+    private static bool DrawToggleAndGetClick(
+        Rect rect,
+        string label,
+        MultiCheckboxState state,
+        TipSignal? tooltip,
+        float checkboxSize,
+        float margin,
+        float iconSpace,
+        GameFont gameFont,
+        bool wordWrap
+    )
+    {
+        var checkboxRect = new Rect(
+            rect.xMax - margin - checkboxSize,
+            rect.y + ((rect.height - checkboxSize) / 2f),
+            checkboxSize,
+            checkboxSize
+        );
+        var labelX = rect.x + margin;
+        var labelRect = new Rect(
+            labelX,
+            rect.y,
+            Math.Max(checkboxRect.x - iconSpace - margin - labelX, 0f),
+            rect.height
+        );
+
+        Label(labelRect, label, TextAnchor.MiddleLeft, gameFont, wordWrap: wordWrap);
+        if (tooltip.HasValue)
+        {
+            TooltipHandler.TipRegion(rect, tooltip.Value);
+        }
+        GUI.DrawTexture(
+            checkboxRect,
+            state switch
+            {
+                MultiCheckboxState.On => Widgets.CheckboxOnTex,
+                MultiCheckboxState.Off => Widgets.CheckboxOffTex,
+                MultiCheckboxState.Partial or _ => Widgets.CheckboxPartialTex,
+            }
+        );
+        Widgets.DrawHighlightIfMouseover(rect);
+        return Widgets.ButtonInvisible(rect);
+    }
 }
 
 #if v1_3

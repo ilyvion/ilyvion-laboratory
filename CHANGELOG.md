@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can draw a row with a cell of equal width for each value of an enum with IlyvionWidgets.EnumRow, such as a row of toggles to choose one of the values.
 - The settings page of mods that declare their settings with DeclaredSettings has buttons to copy all of the mod's settings as text and to paste them, such as to share them or use them in another installation of the game. Pasting asks for confirmation first.
 - Mods can draw bars that show a value with FillableBar, such as how close a stock is to its target. A bar can fill up in any of the four directions, show an amount that is expected to be added as a second segment, and have any number of marks. MaxForTarget gives a scale that reaches a little past a target, so that its mark isn't at the very end.
+- Mods can draw a label with a checkbox with IlyvionWidgets.DrawToggle. The whole row can be clicked, and the checkbox can also show that only some of a group are on.
+- Mods can draw long lists whose rows differ in height with CullingScrollList, which skips the rows that are scrolled out of view.
 
 ## [0.37.0] - 2026-12-27
 
