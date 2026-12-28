@@ -2,8 +2,15 @@ name: Update Steam Description
 
 on:
     workflow_dispatch:
+        inputs:
+            check_only:
+                type: boolean
+                description: "Only check the Steam login and show what differs"
+                default: false
 
 jobs:
     update:
         uses: ilyvion/rimworld-utils/.github/workflows/update_steam_description.yml@main
         secrets: inherit
+        with:
+            check_only: ${{ inputs.check_only }}
