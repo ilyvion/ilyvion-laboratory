@@ -48,6 +48,29 @@ public sealed class DiagnosticsRegistryTests : IDisposable
 
     private string[] ReportTexts() => [.. _registry.GetEvents().Select(e => e.ReportText)];
 
+    private static FeatureFailedEvent FeatureFailure(string name, bool isTurnedOff) =>
+        new(name, new InvalidOperationException("expected"), isTurnedOff, [_testAssembly]);
+
+    [Fact]
+    public void TheProblemVersionOnlyChangesForNewProblemsAndNewStatuses()
+    {
+        Assert.Equal(0, _registry.ProblemVersion);
+
+        _registry.Record(FeatureFailure("Radar", isTurnedOff: false));
+        var first = _registry.ProblemVersion;
+        Assert.NotEqual(0, first);
+
+        _registry.Record(FeatureFailure("Radar", isTurnedOff: false));
+        Assert.Equal(first, _registry.ProblemVersion);
+
+        _registry.Record(FeatureFailure("Radar", isTurnedOff: true));
+        var turnedOff = _registry.ProblemVersion;
+        Assert.NotEqual(first, turnedOff);
+
+        _registry.Record(FeatureFailure("Sonar", isTurnedOff: false));
+        Assert.NotEqual(turnedOff, _registry.ProblemVersion);
+    }
+
     [Fact]
     public void AFallbackToTheOriginalIsRecordedWithTheTextThatIsLogged()
     {

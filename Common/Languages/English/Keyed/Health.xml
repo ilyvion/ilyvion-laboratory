@@ -167,6 +167,15 @@
     <!-- params: {0}: modName -->
     <ilyvion.Laboratory.Health.SaveChanges.Unknown>It isn't known whether {0} changed.</ilyvion.Laboratory.Health.SaveChanges.Unknown>
 
+    <!-- The health reports that were saved the last few times the game ran. A session is the time from starting the game to closing it -->
+    <ilyvion.Laboratory.Health.Tab.EarlierReports>Earlier reports</ilyvion.Laboratory.Health.Tab.EarlierReports>
+    <ilyvion.Laboratory.Health.EarlierReports.Description>If the game crashed or you have restarted it, you can still copy the health report from before that, to paste it into a bug report. A report is only saved when a mod has a problem while the game runs, and only the latest ones are kept.</ilyvion.Laboratory.Health.EarlierReports.Description>
+    <!-- {0}: a date and time, such as '2026-12-28 14:03' -->
+    <!-- params: {0}: time -->
+    <ilyvion.Laboratory.Health.EarlierReports.SessionStart>Game started {0}</ilyvion.Laboratory.Health.EarlierReports.SessionStart>
+    <!-- A button beside each report -->
+    <ilyvion.Laboratory.Health.EarlierReports.Copy>Copy</ilyvion.Laboratory.Health.EarlierReports.Copy>
+
     <!-- Only shown in development mode. Switches for extra messages in the game's log, by category. The names of the categories are always in English -->
     <ilyvion.Laboratory.Health.Tab.DebugLog>Debug log</ilyvion.Laboratory.Health.Tab.DebugLog>
     <ilyvion.Laboratory.Health.DebugLog.Description>Write more details about these to the game's log, until you turn them off or close the game.\n\nThis can be many messages per second. After too many messages, the game stops logging anything, including errors, so only turn on what you need.</ilyvion.Laboratory.Health.DebugLog.Description>
@@ -185,7 +194,7 @@
     <ilyvion.Laboratory.Health.Summary.Broken>Broken: Something doesn't work and causes errors when it is used. Broken mods: {0}. Incomplete mods: {1}.</ilyvion.Laboratory.Health.Summary.Broken>
 
     <ilyvion.Laboratory.Health.Settings.Open>Show mod health</ilyvion.Laboratory.Health.Settings.Open>
-    <ilyvion.Laboratory.Health.Settings.Open.Tip>Show the status of each mod that uses ilyvion's Laboratory, with the problems found in it.</ilyvion.Laboratory.Health.Settings.Open.Tip>
+    <ilyvion.Laboratory.Health.Settings.Open.Tip>Show the status of each mod that uses ilyvion's Laboratory, with the problems found in it, and the health reports from the last few times you played.</ilyvion.Laboratory.Health.Settings.Open.Tip>
     <ilyvion.Laboratory.Health.Settings.Copy>Copy health report</ilyvion.Laboratory.Health.Settings.Copy>
     <ilyvion.Laboratory.Health.Settings.Copy.Tip>Copy the problems found, the patches, integrations, version checks, running coroutines, use of cached values, injected fields and save conversions of each mod, the mods that changed since the loaded save was written, the game's version and the list of active mods, so you can paste them into a bug report.\n\nYour user name is removed from file paths in the report, and Steam IDs are removed. The report is always in English.</ilyvion.Laboratory.Health.Settings.Copy.Tip>
     <ilyvion.Laboratory.Health.Settings.Copy.Done>Copied the health report.</ilyvion.Laboratory.Health.Settings.Copy.Done>

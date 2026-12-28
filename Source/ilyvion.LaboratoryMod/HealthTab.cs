@@ -55,6 +55,7 @@ internal abstract class HealthTab : Tab
             new InjectedFieldsHealthTab(),
             new BackCompatHealthTab(),
             new SaveChangesHealthTab(),
+            new EarlierReportsHealthTab(),
             new DebugLogHealthTab(),
         ];
 }

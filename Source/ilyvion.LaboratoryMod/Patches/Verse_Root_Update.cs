@@ -15,6 +15,10 @@ internal static class Verse_Root_Update
         if (!__instance.destroyed)
         {
             MainThreadDispatcher.Drain();
+            if (!LongEventHandler.AnyEventNowOrWaiting)
+            {
+                SavedHealthReports.Current?.Update(Time.realtimeSinceStartup);
+            }
         }
     }
 }

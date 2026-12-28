@@ -1,0 +1,87 @@
+// SavedHealthReports.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+using ilyvion.Laboratory;
+
+namespace ilyvion.LaboratoryMod;
+
+/// <summary>
+/// Saves the health report while the game runs, whenever a mod has a new problem, so that there is
+/// still one after the game has crashed or was restarted. Sessions without a recorded problem have
+/// no report.
+/// </summary>
+/// <param name="archive">Where the reports are kept.</param>
+/// <param name="guard">Turns the saving off if it keeps failing.</param>
+internal sealed class SavedHealthReports(HealthReportArchive archive, FailureGuard guard)
+{
+    private readonly HealthReportSchedule _schedule = new();
+
+    /// <summary>
+    /// The reports of the running game. Tests substitute their own, or <see langword="null"/> for
+    /// none.
+    /// </summary>
+    internal static SavedHealthReports? Current { get; set; }
+
+    /// <summary>
+    /// Starts saving reports. Does nothing if that has been done since the game was started.
+    /// </summary>
+    internal static void Start(Action<string> logError) =>
+        Current ??= new SavedHealthReports(
+            new HealthReportArchive(
+                Path.Combine(
+                    GenFilePaths.SaveDataFolderPath,
+                    "ilyvion.Laboratory",
+                    "HealthReports"
+                ),
+                DateTime.UtcNow
+            ),
+            new FailureGuard("Saving health reports", logError)
+        );
+
+    /// <summary>
+    /// Saves the report if it is time to. Must be called on the main thread, while the game isn't
+    /// loading.
+    /// </summary>
+    /// <param name="now">The current time in seconds.</param>
+    internal void Update(float now)
+    {
+        // A report made while there are made-up problems would have those.
+        if (
+            !guard.ShouldRun
+            || FakePatchProblems.Shown != null
+            || !_schedule.IsDue(DiagnosticsRegistry.Current.ProblemVersion, now)
+        )
+        {
+            return;
+        }
+
+        try
+        {
+            archive.Write(RunningHealthReport.Create(RunningModHealth.GetAll()));
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - this must not stop the game's update
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            guard.Fail(e);
+        }
+    }
+
+    /// <summary>
+    /// The reports of the earlier sessions, the latest first, or none if they can't be read.
+    /// </summary>
+    internal IReadOnlyList<EarlierHealthReport> ReadEarlier()
+    {
+        try
+        {
+            return archive.ReadEarlier();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            IlyvionsLaboratoryMod._mod.LogWarning(
+                $"Could not read the health reports of earlier sessions: {e}"
+            );
+            return [];
+        }
+    }
+}

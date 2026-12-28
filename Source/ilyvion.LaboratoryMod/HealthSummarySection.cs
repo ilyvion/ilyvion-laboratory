@@ -51,13 +51,19 @@ internal static class HealthSummarySection
             )
         )
         {
-            CopyToClipboard(RunningHealthReport.Create(mods));
-            Messages.Message(
-                LanguageData.Health.Settings.Copy.Done,
-                MessageTypeDefOf.TaskCompletion,
-                historical: false
-            );
+            CopyReport(RunningHealthReport.Create(mods));
         }
+    }
+
+    /// <summary>Puts a health report on the clipboard and tells the player so.</summary>
+    internal static void CopyReport(string report)
+    {
+        CopyToClipboard(report);
+        Messages.Message(
+            LanguageData.Health.Settings.Copy.Done,
+            MessageTypeDefOf.TaskCompletion,
+            historical: false
+        );
     }
 
     private static bool DoButton(ref Rect rect, string label, string tooltip)

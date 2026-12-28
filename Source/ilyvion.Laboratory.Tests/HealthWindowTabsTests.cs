@@ -62,6 +62,10 @@ internal sealed class HealthWindowTabsTests
         );
         BackCompatConversions.Current.EndLoading();
         SavedModVersions.Changes = new ChangesSinceSave("1", "2", []);
+        var folder = SavedHealthReportsTests.UseTempFolder(restorer);
+        var start = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        new HealthReportArchive(folder, start).Write("earlier report");
+        SavedHealthReports.Current = SavedHealthReportsTests.Session(folder, start.AddDays(1));
     }
 
     private sealed class FailingCache : IFailableCache

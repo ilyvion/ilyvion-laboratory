@@ -22,6 +22,13 @@ internal sealed class DiagnosticsRegistry
     internal const int MaxCoroutineFailures = 20;
 
     private long _lastRecordingNumber;
+    private int _problemVersion;
+
+    /// <summary>
+    /// A number that changes when a problem is recorded that is new or has another status than
+    /// before, but not when a known one just happens again. It is 0 until the first problem.
+    /// </summary>
+    internal int ProblemVersion => Volatile.Read(ref _problemVersion);
 
     private readonly Lock _gate = new();
     private readonly List<DiagnosticEvent> _events = [];
@@ -98,8 +105,13 @@ internal sealed class DiagnosticsRegistry
             var index = _events.FindIndex(diagnosticEvent.ReportsSameProblemAs);
             if (index >= 0)
             {
+                var earlierStatus = _events[index].Status;
                 diagnosticEvent.Continue(_events[index]);
                 _events[index] = diagnosticEvent;
+                if (diagnosticEvent.Status != earlierStatus)
+                {
+                    _ = Interlocked.Increment(ref _problemVersion);
+                }
             }
             else
             {
@@ -108,6 +120,7 @@ internal sealed class DiagnosticsRegistry
                     MakeRoomFor(coroutineFailure);
                 }
                 _events.Add(diagnosticEvent);
+                _ = Interlocked.Increment(ref _problemVersion);
             }
         }
     }

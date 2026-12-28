@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can draw bars that show a value with FillableBar, such as how close a stock is to its target. A bar can fill up in any of the four directions, show an amount that is expected to be added as a second segment, and have any number of marks. MaxForTarget gives a scale that reaches a little past a target, so that its mark isn't at the very end.
 - Mods can draw a label with a checkbox with IlyvionWidgets.DrawToggle. The whole row can be clicked, and the checkbox can also show that only some of a group are on.
 - Mods can draw long lists whose rows differ in height with CullingScrollList, which skips the rows that are scrolled out of view.
+- The mod health report is saved while you play when a mod that uses ilyvion's Laboratory has a problem, so that you can still copy it after the game crashed or you restarted it. The reports from the last few times you played are in the new 'Earlier reports' tab of the mod health window. As in the copied report, user names in file paths and Steam IDs are removed.
 
 ## [0.37.0] - 2026-12-27
 
