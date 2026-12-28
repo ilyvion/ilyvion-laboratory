@@ -512,6 +512,110 @@ internal sealed class CoroutineScheduler
             : assembly;
     }
 
+    /// <summary>
+    /// Gets the assembly of the mod that a callback belongs to, or the library's own.
+    /// </summary>
+    internal static Assembly GetOwner(Action callback) =>
+        DiagnosticEvent.SourcesOf(callback).FirstOrDefault() ?? typeof(CoroutineScheduler).Assembly;
+
+    /// <summary>
+    /// Starts a coroutine that runs on the current game's ticks and has no parent, also when this is
+    /// called by a coroutine that is being run immediately to completion.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">There is no game.</exception>
+    internal static CoroutineHandle StartCoroutineInGame(
+        IEnumerable<IResumeCondition> coroutine,
+        string debugHandle,
+        Assembly owner,
+        bool runWhileGamePaused = false
+    )
+    {
+        CoroutineHandle handle = new(
+            coroutine.GetEnumerator(),
+            owner,
+            null,
+            debugHandle,
+            debugHandle,
+            null,
+            null,
+            runWhileGamePaused: runWhileGamePaused
+        );
+        Start(handle, alwaysInGame: true);
+        return handle;
+    }
+
+    // The callbacks that are called again and again in this scheduler's game.
+    private readonly RecurringCallbacks _recurringCallbacks = new();
+
+    /// <summary>
+    /// Implements <see cref="TickCallbacks.RunAfter"/>, with a function that tells whether the owner
+    /// is gone.
+    /// </summary>
+    internal static CoroutineHandle RunAfter(
+        int ticks,
+        Action callback,
+        Func<bool>? isOwnerGone,
+        bool runWhileGamePaused
+    )
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(ticks, 1);
+        ArgumentNullException.ThrowIfNull(callback);
+        _ = GetSchedulerForCallbacks();
+
+        return StartCoroutineInGame(
+            CallAfter(ticks, callback, isOwnerGone, CacheClock.CurrentTick()),
+            GetSourceName(callback.Method),
+            GetOwner(callback),
+            runWhileGamePaused
+        );
+    }
+
+    private static IEnumerable<IResumeCondition> CallAfter(
+        int ticks,
+        Action callback,
+        Func<bool>? isOwnerGone,
+        int startTick
+    )
+    {
+        // The coroutine first runs in the tick it was started in if that was during the tick, before
+        // the coroutines ran, and otherwise in the next one.
+        var ticksLeft = CacheClock.CurrentTick() == startTick ? ticks : ticks - 1;
+        if (ticksLeft > 0)
+        {
+            yield return new ResumeAfterTicks(ticksLeft - 1);
+        }
+        if (isOwnerGone?.Invoke() != true)
+        {
+            callback();
+        }
+    }
+
+    /// <summary>
+    /// Implements <see cref="TickCallbacks.RunEvery"/>, with a function that tells whether the owner
+    /// is gone.
+    /// </summary>
+    internal static void RunEvery(int interval, Action callback, Func<bool>? isOwnerGone)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(interval, 1);
+        ArgumentNullException.ThrowIfNull(callback);
+
+        GetSchedulerForCallbacks()._recurringCallbacks.Add(interval, callback, isOwnerGone);
+    }
+
+    /// <inheritdoc cref="TickCallbacks.Stop"/>
+    internal static bool StopRunning(Action callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+
+        return GetCurrentScheduler()?._recurringCallbacks.Remove(callback) == true;
+    }
+
+    private static CoroutineScheduler GetSchedulerForCallbacks() =>
+        GetCurrentScheduler()
+        ?? throw new InvalidOperationException(
+            "Cannot call something at a later tick: there is no active game"
+        );
+
     private static string GetSourceName(IEnumerable<IResumeCondition> coroutine) =>
         sourceNames.GetOrAdd(coroutine.GetType(), GetSourceName);
 
@@ -520,9 +624,9 @@ internal sealed class CoroutineScheduler
 
     /// <summary>
     /// Adds the coroutine of a new handle to the list it is to run on, or cancels it if it must not
-    /// run.
+    /// run. With <paramref name="alwaysInGame"/>, that list is always the current game's.
     /// </summary>
-    private static void Start(CoroutineHandle handle)
+    private static void Start(CoroutineHandle handle, bool alwaysInGame = false)
     {
         var debugHandle = handle.DebugHandle;
         // If this coroutine is being started while another coroutine is being resumed, add it to
@@ -533,7 +637,7 @@ internal sealed class CoroutineScheduler
         // the immediate-completion loop is spinning, hanging it forever.
         var scheduler = GetCurrentScheduler();
         var targetList =
-            currentCoroutineList
+            (alwaysInGame ? null : currentCoroutineList)
             ?? scheduler?._coroutines
             ?? throw new InvalidOperationException(
                 $"Cannot start coroutine {debugHandle}: there is no active game to attach it to. "
