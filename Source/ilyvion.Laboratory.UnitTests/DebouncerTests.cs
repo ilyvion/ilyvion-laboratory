@@ -1,0 +1,215 @@
+// DebouncerTests.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+using System.Diagnostics;
+
+namespace ilyvion.Laboratory.UnitTests;
+
+public sealed class DebouncerTests : CoroutineTestBase
+{
+    private readonly DebounceQueue _queue;
+    private readonly List<string> _ran = [];
+
+    // In seconds.
+    private int _now;
+    private object? _currentGame = new();
+    private bool _isLoading;
+
+    public DebouncerTests()
+    {
+        _queue = new(() => _now * Stopwatch.Frequency, () => _currentGame, () => _isLoading);
+    }
+
+    private Debouncer Create(Action action, float delay = 10f, bool runsInAnyGame = false) =>
+        new(action, delay, runsInAnyGame, _queue);
+
+    private Debouncer Create(string name, bool runsInAnyGame = false) =>
+        Create(() => _ran.Add(name), runsInAnyGame: runsInAnyGame);
+
+    private void UpdateAt(int now)
+    {
+        _now = now;
+        _queue.Update();
+    }
+
+    [Fact]
+    public void TheActionRunsOnceWhenTheDelayHasPassedSinceTheLastRequest()
+    {
+        var debouncer = Create("action");
+        UpdateAt(0);
+        Assert.False(debouncer.IsWaiting);
+
+        debouncer.Request();
+        UpdateAt(8);
+        debouncer.Request();
+        UpdateAt(17);
+        Assert.Empty(_ran);
+        Assert.True(debouncer.IsWaiting);
+
+        UpdateAt(18);
+        Assert.False(debouncer.IsWaiting);
+        UpdateAt(100);
+        Assert.Equal(["action"], _ran);
+
+        debouncer.Request();
+        UpdateAt(110);
+        Assert.Equal(["action", "action"], _ran);
+    }
+
+    [Fact]
+    public void DebouncersDoNotAffectEachOther()
+    {
+        var first = Create("first");
+        var second = Create("second");
+        first.Request();
+        _now = 5;
+        second.Request();
+
+        UpdateAt(10);
+        Assert.Equal(["first"], _ran);
+        UpdateAt(15);
+        Assert.Equal(["first", "second"], _ran);
+    }
+
+    [Fact]
+    public void ACancelledActionDoesNotRun()
+    {
+        var debouncer = Create("action");
+        debouncer.Cancel();
+        debouncer.Request();
+        debouncer.Cancel();
+
+        Assert.False(debouncer.IsWaiting);
+        UpdateAt(10);
+        Assert.Empty(_ran);
+    }
+
+    [Fact]
+    public void RunNowRunsOnlyAWaitingActionAndOnlyOnce()
+    {
+        var debouncer = Create("action");
+        debouncer.RunNow();
+        Assert.Empty(_ran);
+
+        debouncer.Request();
+        debouncer.RunNow();
+        Assert.Equal(["action"], _ran);
+
+        debouncer.RunNow();
+        UpdateAt(10);
+        Assert.Equal(["action"], _ran);
+    }
+
+    [Fact]
+    public void AnExceptionReachesTheCallerOfRunNow()
+    {
+        var debouncer = Create(() => throw new InvalidOperationException("expected"));
+        debouncer.Request();
+
+        _ = Assert.Throws<InvalidOperationException>(debouncer.RunNow);
+        Assert.False(debouncer.IsWaiting);
+    }
+
+    [Fact]
+    [ErrorsExpected("run by a Debouncer, failed:\n.*expected")]
+    public void AnActionThatThrowsIsLoggedAndDoesNotStopTheOthers()
+    {
+        var failing = Create(() => throw new InvalidOperationException("expected"));
+        failing.Request();
+        Create("later").Request();
+
+        UpdateAt(10);
+
+        Assert.Equal(["later"], _ran);
+        Assert.False(failing.IsWaiting);
+    }
+
+    [Fact]
+    public void AnActionThatRequestsItselfWaitsForTheNextUpdate()
+    {
+        Debouncer? debouncer = null;
+        debouncer = Create(
+            () =>
+            {
+                _ran.Add("run");
+                debouncer!.Request();
+            },
+            delay: 0f
+        );
+        debouncer.Request();
+
+        UpdateAt(0);
+        _ = Assert.Single(_ran);
+        UpdateAt(0);
+        Assert.Equal(2, _ran.Count);
+    }
+
+    [Fact]
+    public void ActionsWaitUntilLoadingIsDone()
+    {
+        Create(() => _isLoading = true).Request();
+        Create("later").Request();
+
+        UpdateAt(10);
+        Assert.Empty(_ran);
+        UpdateAt(20);
+        Assert.Empty(_ran);
+
+        _isLoading = false;
+        UpdateAt(20);
+        Assert.Equal(["later"], _ran);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void OnlyActionsThatRunInAnyGameSurviveAChangeOfGame(bool hadGame, bool hasGame)
+    {
+        var oldGame = hadGame ? new object() : null;
+        _currentGame = oldGame;
+        var ofGame = Create("game");
+        var ofAnyGame = Create("any", runsInAnyGame: true);
+        ofGame.Request();
+        ofAnyGame.Request();
+
+        _currentGame = hasGame ? new object() : null;
+        Assert.False(ofGame.IsWaiting);
+        Assert.True(ofAnyGame.IsWaiting);
+        UpdateAt(5);
+
+        // Dropped, not kept until the game is the current one again.
+        _currentGame = oldGame;
+        UpdateAt(10);
+        Assert.Equal(["any"], _ran);
+    }
+
+    [Fact]
+    public void RunNowDoesNotRunAnActionOfAGameThatWasLeft()
+    {
+        var debouncer = Create("game");
+        debouncer.Request();
+        _currentGame = null;
+
+        debouncer.RunNow();
+
+        Assert.Empty(_ran);
+    }
+
+    [Fact]
+    public void ARequestInTheNextGameBelongsToThatGame()
+    {
+        var debouncer = Create("game");
+        debouncer.Request();
+        _currentGame = new();
+        debouncer.Request();
+
+        UpdateAt(10);
+
+        Assert.Equal(["game"], _ran);
+    }
+
+    [Fact]
+    public void CreatingOneWithoutAnActionThrows() =>
+        _ = Assert.Throws<ArgumentNullException>(() => Create((Action)null!));
+}

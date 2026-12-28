@@ -20,8 +20,7 @@ namespace ilyvion.Laboratory;
 public struct LogThrottle
 #pragma warning restore CA1815
 {
-    private bool _hasLogged;
-    private long _loggedAt;
+    private RealTimeThrottle _throttle;
     private int _leftOut;
 
     /// <summary>
@@ -38,7 +37,7 @@ public struct LogThrottle
     /// </param>
     internal bool ShouldLog(long now, float intervalSeconds, out int leftOut)
     {
-        if (_hasLogged && (now - _loggedAt) / (double)Stopwatch.Frequency < intervalSeconds)
+        if (!_throttle.TryRun(now, intervalSeconds))
         {
             _leftOut++;
             leftOut = 0;
@@ -47,8 +46,6 @@ public struct LogThrottle
 
         leftOut = _leftOut;
         _leftOut = 0;
-        _loggedAt = now;
-        _hasLogged = true;
         return true;
     }
 }

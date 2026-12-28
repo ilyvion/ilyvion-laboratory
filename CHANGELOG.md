@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can use TickCallbacks.RunAfter to run code once after a number of game ticks, such as at the next tick. It can be cancelled, is left out if the thing it is for is no longer spawned, and can optionally also count down while the game is paused. A mod can be told about an error in the code with failedCallback.
 - Mods can spread the updates of the values in a CachedValues or an OwnerCache over the ticks with staggerUpdates. Values that were updated on the same tick, such as right after loading a save, then don't all go out of date together, which avoids doing the work for all of them on one tick. A value is never kept for longer than its update interval.
 - Mods can log warnings, errors and exceptions at most once per interval with IlyvionMod's LogWarningThrottled, LogErrorThrottled and LogExceptionThrottled, so that a problem that happens every tick doesn't fill the log, but is still seen if it comes back later. A LogThrottle field remembers when each one was last logged. The interval is in real time, one minute by default, and each message says how many were left out since the last one.
+- Mods can limit how often they do something with RealTimeThrottle.Every, which counts seconds and also works while the game is paused, and TickThrottle.Every, which counts game ticks. A field remembers when it was last done.
+- Mods can use a Debouncer to run code once something has stopped changing for a while, such as to filter a long list when the player stops typing. It also works while the game is paused and in the main menu. Mods choose whether waiting code is dropped or still runs when the player leaves the game.
 
 ### Changed
 

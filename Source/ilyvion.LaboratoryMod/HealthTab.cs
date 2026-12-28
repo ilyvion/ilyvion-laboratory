@@ -137,7 +137,7 @@ internal abstract class LiveHealthTab : ModListHealthTab
 
     private readonly Dictionary<Assembly, ModContentPack?> _mods = [];
     private object? _source;
-    private float _nextRefresh;
+    private RealTimeThrottle _refreshThrottle;
 
     public override bool Show
     {
@@ -160,15 +160,18 @@ internal abstract class LiveHealthTab : ModListHealthTab
     protected abstract void Refresh();
 
     /// <summary>Has the data read again before the tab is drawn the next time.</summary>
-    protected void RefreshSoon() => _nextRefresh = 0f;
+    protected void RefreshSoon() => _refreshThrottle = default;
 
     protected void RefreshIfNeeded()
     {
         var source = Source;
-        if (source != _source || Time.realtimeSinceStartup >= _nextRefresh)
+        if (source != _source)
         {
             _source = source;
-            _nextRefresh = Time.realtimeSinceStartup + RefreshInterval;
+            RefreshSoon();
+        }
+        if (RealTimeThrottle.Every(ref _refreshThrottle, RefreshInterval))
+        {
             Refresh();
         }
     }

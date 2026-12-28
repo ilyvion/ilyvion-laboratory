@@ -173,19 +173,27 @@ internal sealed class MainThreadQueue
                 continue;
             }
 
-            try
-            {
-                entry.Action();
-            }
+            RunAndLogFailure(entry.Action, "queued to run on the main thread");
+        }
+    }
+
+    /// <summary>Runs an action of a mod, and logs an error if it throws.</summary>
+    /// <param name="action">The action to run.</param>
+    /// <param name="origin">What the error says about why the action was run.</param>
+    internal static void RunAndLogFailure(Action action, string origin)
+    {
+        try
+        {
+            action();
+        }
 #pragma warning disable CA1031 // Do not catch general exception types - one mod's action must not stop the others
-            catch (Exception e)
+        catch (Exception e)
 #pragma warning restore CA1031
-            {
-                var method = entry.Action.Method;
-                Logger.LogError(
-                    $"The action {method.DeclaringType?.FullName}.{method.Name}, queued to run on the main thread, failed:\n{e}"
-                );
-            }
+        {
+            var method = action.Method;
+            Logger.LogError(
+                $"The action {method.DeclaringType?.FullName}.{method.Name}, {origin}, failed:\n{e}"
+            );
         }
     }
 }

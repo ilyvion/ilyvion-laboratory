@@ -15,6 +15,7 @@ internal static class Verse_Root_Update
         if (!__instance.destroyed)
         {
             MainThreadDispatcher.Drain();
+            Debouncer.UpdateAll();
             if (!LongEventHandler.AnyEventNowOrWaiting)
             {
                 SavedHealthReports.Current?.Update(Time.realtimeSinceStartup);
