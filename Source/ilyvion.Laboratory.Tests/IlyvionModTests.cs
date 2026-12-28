@@ -100,7 +100,7 @@ internal sealed class IlyvionModTests
     {
         foreach (var original in harmony.GetPatchedMethods().ToList())
         {
-            var info = Harmony.GetPatchInfo(original);
+            var info = Harmony.GetPatchInfo(original)!;
             var patchMethods = info
                 .Prefixes.Concat(info.Postfixes)
                 .Concat(info.Transpilers)
@@ -145,7 +145,7 @@ internal sealed class IlyvionModTests
     public static void PatchIntegrationAppliesThePatchesWhenTheModIsActive()
     {
         var mod = CreateMod();
-        var assemblyName = typeof(IlyvionModTests).Assembly.GetName().Name;
+        var assemblyName = typeof(IlyvionModTests).Assembly.GetName().Name!;
         ModIntegration integration;
         try
         {
@@ -444,8 +444,8 @@ internal sealed class IlyvionModTests
 
         var owners = Harmony
             .GetPatchInfo(
-                AccessTools.Method(typeof(MainMenuDrawer), nameof(MainMenuDrawer.MainMenuOnGUI))
-            )
+                AccessTools.Method(typeof(MainMenuDrawer), nameof(MainMenuDrawer.MainMenuOnGUI))!
+            )!
             .Owners;
 
         Expect.IsTrue(owners.Contains(content.PackageId), string.Join(", ", owners));

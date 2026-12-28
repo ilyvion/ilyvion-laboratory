@@ -70,7 +70,7 @@ internal sealed class PatchesHealthTabTests
         var target = AccessTools.Method(
             typeof(IlyvionModTests),
             nameof(IlyvionModTests.PatchTarget)
-        );
+        )!;
         HarmonyMethod otherPatch = new(typeof(FileLog), nameof(FileLog.FlushBuffer));
         _ = new Harmony(OtherModId).Patch(target, prefix: otherPatch, postfix: otherPatch);
         _ = new Harmony(UnknownModId).Patch(
@@ -78,7 +78,7 @@ internal sealed class PatchesHealthTabTests
             postfix: new HarmonyMethod(typeof(GenUI), nameof(GenUI.ResetLabelAlign))
         );
         _ = new Harmony(IlyvionModTests.CustomHarmonyId).Patch(
-            AccessTools.Method(typeof(PatchesHealthTabTests), "ObsoleteTarget"),
+            AccessTools.Method(typeof(PatchesHealthTabTests), "ObsoleteTarget")!,
             postfix: new HarmonyMethod(typeof(PatchesHealthTabTests), nameof(EmptyPostfix))
         );
     }

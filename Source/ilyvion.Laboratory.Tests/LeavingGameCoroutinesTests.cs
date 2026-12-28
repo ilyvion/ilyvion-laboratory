@@ -89,7 +89,7 @@ internal sealed class LeavingGameCoroutinesTests
     [Test]
     public static void GoingToTheMainMenuCancelsCoroutines() =>
         ExpectPrefixCancelsCoroutinesUnlessSkipped(
-            AccessTools.Method(typeof(GenScene), nameof(GenScene.GoToMainMenu)),
+            AccessTools.Method(typeof(GenScene), nameof(GenScene.GoToMainMenu))!,
             typeof(Verse_GenScene_GoToMainMenu)
         );
 
@@ -100,7 +100,7 @@ internal sealed class LeavingGameCoroutinesTests
                 typeof(GameDataSaveLoader),
                 nameof(GameDataSaveLoader.LoadGame),
                 [typeof(string)]
-            ),
+            )!,
             typeof(Verse_GameDataSaveLoader_LoadGame)
         );
 

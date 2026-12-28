@@ -114,8 +114,8 @@ public sealed class DiagnosticsRegistryTests : IDisposable
         List<string> errors = [];
         MethodInfo[] methods =
         [
-            AccessTools.Method(typeof(ModBase), nameof(ModBase.LogError)),
-            AccessTools.Method(typeof(DiagnosticsRegistryTests), nameof(Dispose)),
+            AccessTools.Method(typeof(ModBase), nameof(ModBase.LogError))!,
+            AccessTools.Method(typeof(DiagnosticsRegistryTests), nameof(Dispose))!,
         ];
 
         _ = HarmonyTargetUtility.ExpectSingle(methods, "patch Several", errors.Add);
@@ -133,7 +133,7 @@ public sealed class DiagnosticsRegistryTests : IDisposable
     public void ExpectSingleRecordsNothingForOneMethod()
     {
         _ = HarmonyTargetUtility.ExpectSingle(
-            [AccessTools.Method(typeof(ModBase), nameof(ModBase.LogError))],
+            [AccessTools.Method(typeof(ModBase), nameof(ModBase.LogError))!],
             "patch Target",
             _ => { }
         );
@@ -157,7 +157,7 @@ public sealed class DiagnosticsRegistryTests : IDisposable
             Delegate.CreateDelegate(
                 typeof(Action),
                 new DiagnosticsRegistry(),
-                AccessTools.Method(typeof(DiagnosticsRegistryTests), nameof(CalledOnTheLibrary))
+                AccessTools.Method(typeof(DiagnosticsRegistryTests), nameof(CalledOnTheLibrary))!
             );
 
         Assert.Equal(_testAssembly, Assert.Single(DiagnosticEvent.SourcesOf(callback)));

@@ -16,11 +16,13 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
         LogException(default)
     );
 #pragma warning restore CS8625 // Cannot convert null literal to non-nullable reference type.
-    private static readonly FieldInfo _field_ScribeSaver_SaveStream = AccessTools.Field(
+
+    // If one of these isn't found, its instruction isn't either, which is logged as a mismatch.
+    private static readonly FieldInfo? _field_ScribeSaver_SaveStream = AccessTools.Field(
         typeof(ScribeSaver),
         "saveStream"
     );
-    private static readonly MethodInfo _method_XmlwriterSettings_setIndent =
+    private static readonly MethodInfo? _method_XmlwriterSettings_setIndent =
         AccessTools.PropertySetter(typeof(XmlWriterSettings), nameof(XmlWriterSettings.Indent));
 
     [HarmonyReversePatch]
@@ -62,7 +64,10 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
                             "instantiation of FileStream",
                             [
                                 .. createFileStream,
-                                new(i => i.StoresField(_field_ScribeSaver_SaveStream)),
+                                new(i =>
+                                    _field_ScribeSaver_SaveStream != null
+                                    && i.StoresField(_field_ScribeSaver_SaveStream)
+                                ),
                             ]
                         )
                         .RemoveInstructions(createFileStream.Length)
@@ -73,7 +78,10 @@ internal static class Verse_ScribeSaver_InitSaving_Reverse
                         .ExpectMatchStartForward(
                             "assignment of XmlWriterSettings.Indent",
                             new CodeMatch(i => i.LoadsConstant()),
-                            new CodeMatch(i => i.Calls(_method_XmlwriterSettings_setIndent))
+                            new CodeMatch(i =>
+                                _method_XmlwriterSettings_setIndent != null
+                                && i.Calls(_method_XmlwriterSettings_setIndent)
+                            )
                         )
                         .SetInstruction(new(OpCodes.Ldarg_3));
 

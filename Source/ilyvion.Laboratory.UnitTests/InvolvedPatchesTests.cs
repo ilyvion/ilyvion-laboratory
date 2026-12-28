@@ -30,12 +30,12 @@ public sealed class InvolvedPatchesTests : IDisposable
             : null;
         HarmonyMethod patch = new(typeof(InvolvedPatchesTests), nameof(Patch));
         _ = _harmony.Patch(
-            AccessTools.Method(typeof(InvolvedPatchesTests), nameof(Throws)),
+            AccessTools.Method(typeof(InvolvedPatchesTests), nameof(Throws))!,
             prefix: patch,
             postfix: patch
         );
         _ = _harmony.Patch(
-            AccessTools.Method(typeof(InvolvedPatchesTests), nameof(NotCalled)),
+            AccessTools.Method(typeof(InvolvedPatchesTests), nameof(NotCalled))!,
             prefix: patch
         );
     }

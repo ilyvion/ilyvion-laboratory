@@ -175,11 +175,12 @@ public sealed class SampleDiagnosticsTools
 
         var empty = new HarmonyMethod(typeof(SampleDiagnosticsTools), nameof(Nothing));
         var other = new Harmony(OtherModId);
+        _ = other.Patch(((Action)FailingTarget).Method, postfix: empty);
         _ = other.Patch(
-            AccessTools.Method(typeof(SampleDiagnosticsTools), nameof(FailingTarget)),
+            AccessTools.Method(typeof(FloatMenu), "UpdateBaseColor")
+                ?? throw new MissingMethodException(nameof(FloatMenu), "UpdateBaseColor"),
             postfix: empty
         );
-        _ = other.Patch(AccessTools.Method(typeof(FloatMenu), "UpdateBaseColor"), postfix: empty);
     }
 
     private static void Nothing() { }

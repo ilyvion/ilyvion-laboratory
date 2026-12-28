@@ -141,19 +141,19 @@ internal sealed class HealthWindowTests
                 typeof(Widgets),
                 nameof(Widgets.Label),
                 [typeof(Rect), typeof(string)]
-            ),
+            )!,
             nameof(RecordLabel)
         );
         using var icons = Hook(
-            AccessTools.Method(typeof(HealthDisplay), nameof(HealthDisplay.DrawIcon)),
+            AccessTools.Method(typeof(HealthDisplay), nameof(HealthDisplay.DrawIcon))!,
             nameof(RecordIcon)
         );
         using var tabs = Hook(
-            AccessTools.Method(typeof(Verse.TabRecord), nameof(Verse.TabRecord.Draw)),
+            AccessTools.Method(typeof(Verse.TabRecord), nameof(Verse.TabRecord.Draw))!,
             nameof(RecordTab)
         );
         using var buttons = Hook(
-            AccessTools.Method(typeof(Widgets), nameof(Widgets.ButtonInvisible)),
+            AccessTools.Method(typeof(Widgets), nameof(Widgets.ButtonInvisible))!,
             prefix: null,
             postfix: nameof(ClickRow)
         );
@@ -400,7 +400,7 @@ internal sealed class HealthWindowTests
         using var restorer = PinState();
         ApplyPatches(restorer);
         _ = new Harmony(IlyvionModTests.CustomHarmonyId).Patch(
-            AccessTools.Method(typeof(IlyvionModTests), nameof(IlyvionModTests.PatchTarget)),
+            AccessTools.Method(typeof(IlyvionModTests), nameof(IlyvionModTests.PatchTarget))!,
             prefix: new HarmonyMethod(typeof(HealthWindowTests), nameof(EmptyPrefix))
         );
 
@@ -568,7 +568,7 @@ internal sealed class HealthWindowTests
     internal static void PretendModsAreReloaded()
     {
         var patches = Harmony.GetPatchInfo(
-            AccessTools.Method(typeof(LoadedModManager), nameof(LoadedModManager.ClearDestroy))
+            AccessTools.Method(typeof(LoadedModManager), nameof(LoadedModManager.ClearDestroy))!
         );
         foreach (var patch in patches?.Postfixes ?? Enumerable.Empty<Patch>())
         {

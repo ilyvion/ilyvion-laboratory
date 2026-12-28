@@ -57,7 +57,7 @@ internal sealed class CustomFontPatchesTests
 
     private static bool IsPatched(string propertyName) =>
         Harmony
-            .GetPatchInfo(AccessTools.PropertyGetter(typeof(Text), propertyName))
+            .GetPatchInfo(AccessTools.PropertyGetter(typeof(Text), propertyName)!)
             ?.Prefixes.Any(p => p.owner == HarmonyId)
         ?? false;
 

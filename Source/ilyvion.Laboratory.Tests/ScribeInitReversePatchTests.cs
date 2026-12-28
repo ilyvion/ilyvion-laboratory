@@ -77,7 +77,7 @@ internal sealed class ScribeInitReversePatchTests
     ) =>
         ExpectMismatchWithout(
             typeof(Verse_ScribeLoader_InitLoading_Reverse),
-            AccessTools.Method(typeof(ScribeLoader), nameof(ScribeLoader.InitLoading)),
+            AccessTools.Method(typeof(ScribeLoader), nameof(ScribeLoader.InitLoading))!,
             declaringType,
             memberName,
             error
@@ -98,7 +98,7 @@ internal sealed class ScribeInitReversePatchTests
     ) =>
         ExpectMismatchWithout(
             typeof(Verse_ScribeSaver_InitSaving_Reverse),
-            AccessTools.Method(typeof(ScribeSaver), nameof(ScribeSaver.InitSaving)),
+            AccessTools.Method(typeof(ScribeSaver), nameof(ScribeSaver.InitSaving))!,
             declaringType,
             memberName,
             error
@@ -140,7 +140,7 @@ internal sealed class ScribeInitReversePatchTests
 
     private static void ReversePatch(string original, string standIn, Type patchType) =>
         _ = Harmony.ReversePatch(
-            AccessTools.Method(typeof(ScribeInitReversePatchTests), original),
+            AccessTools.Method(typeof(ScribeInitReversePatchTests), original)!,
             new HarmonyMethod(typeof(ScribeInitReversePatchTests), standIn),
             TranspilerOf(patchType)
         );
@@ -297,7 +297,7 @@ internal sealed class ScribeInitReversePatchTests
     public static void InitLoadingPatchDoesNotDependOnLocalVariableSlots(int a, int b) =>
         ExpectSamePatchWithSwappedLocals(
             typeof(Verse_ScribeLoader_InitLoading_Reverse),
-            AccessTools.Method(typeof(ScribeLoader), nameof(ScribeLoader.InitLoading)),
+            AccessTools.Method(typeof(ScribeLoader), nameof(ScribeLoader.InitLoading))!,
             a,
             b
         );
@@ -308,7 +308,7 @@ internal sealed class ScribeInitReversePatchTests
     public static void InitSavingPatchDoesNotDependOnLocalVariableSlots(int a, int b) =>
         ExpectSamePatchWithSwappedLocals(
             typeof(Verse_ScribeSaver_InitSaving_Reverse),
-            AccessTools.Method(typeof(ScribeSaver), nameof(ScribeSaver.InitSaving)),
+            AccessTools.Method(typeof(ScribeSaver), nameof(ScribeSaver.InitSaving))!,
             a,
             b
         );

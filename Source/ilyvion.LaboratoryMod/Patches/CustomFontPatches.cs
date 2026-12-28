@@ -34,7 +34,8 @@ internal static class CustomFontPatches
 
     private static void PatchGetter(Harmony harmony, string propertyName, string prefixName) =>
         _ = harmony.Patch(
-            AccessTools.PropertyGetter(typeof(Text), propertyName),
+            AccessTools.PropertyGetter(typeof(Text), propertyName)
+                ?? throw new MissingMethodException(nameof(Text), propertyName),
             prefix: new HarmonyMethod(typeof(CustomFontPatches), prefixName)
         );
 

@@ -498,7 +498,7 @@ public sealed class TranspilerUtilityTests
         var iterator = owner.Iterate(1);
 
         var field = TranspilerUtility.IteratorThisField(
-            AccessTools.Method(typeof(IteratorOwner), nameof(IteratorOwner.Iterate))
+            AccessTools.Method(typeof(IteratorOwner), nameof(IteratorOwner.Iterate))!
         );
 
         Assert.NotNull(field);
@@ -509,7 +509,7 @@ public sealed class TranspilerUtilityTests
     public static void IteratorThisFieldReturnsNullForNonIterator()
     {
         var field = TranspilerUtility.IteratorThisField(
-            AccessTools.Method(typeof(IteratorOwner), nameof(IteratorOwner.NotAnIterator))
+            AccessTools.Method(typeof(IteratorOwner), nameof(IteratorOwner.NotAnIterator))!
         );
 
         Assert.Null(field);
@@ -522,7 +522,7 @@ public sealed class TranspilerUtilityTests
         try
         {
             _ = TranspilerUtility.IteratorThisField(
-                AccessTools.Method(typeof(IteratorOwner), nameof(IteratorOwner.StaticIterate))
+                AccessTools.Method(typeof(IteratorOwner), nameof(IteratorOwner.StaticIterate))!
             );
         }
         catch (ArgumentException e)

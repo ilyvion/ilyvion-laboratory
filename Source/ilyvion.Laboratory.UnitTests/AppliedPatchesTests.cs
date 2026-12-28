@@ -32,7 +32,7 @@ public sealed class AppliedPatchesTests : IDisposable
     private static HarmonyMethod PatchMethod(string name) => new(typeof(AppliedPatchesTests), name);
 
     private static MethodInfo Method(string name) =>
-        AccessTools.Method(typeof(AppliedPatchesTests), name);
+        AccessTools.Method(typeof(AppliedPatchesTests), name)!;
 
     private static int Current() => 1;
 
@@ -129,7 +129,7 @@ public sealed class AppliedPatchesTests : IDisposable
 
         Assert.Equal(
             "Use another class.",
-            AppliedPatches.ObsoleteAttributeOf(AccessTools.Method(nested, "Get"))?.Message
+            AppliedPatches.ObsoleteAttributeOf(AccessTools.Method(nested, "Get")!)?.Message
         );
     }
 }

@@ -75,11 +75,19 @@ internal static class MouseInput
 
         var harmony = new Harmony("ilyvion.Laboratory.BridgeTools");
         _ = harmony.Patch(
-            AccessTools.PropertyGetter(typeof(Verse.UI), nameof(Verse.UI.MousePositionOnUI)),
+            AccessTools.PropertyGetter(typeof(Verse.UI), nameof(Verse.UI.MousePositionOnUI))
+                ?? throw new MissingMethodException(
+                    nameof(Verse.UI),
+                    nameof(Verse.UI.MousePositionOnUI)
+                ),
             prefix: new HarmonyMethod(typeof(MouseInput), nameof(UsePointerOnUI))
         );
         _ = harmony.Patch(
-            AccessTools.Method(typeof(UnityGUIBugsFixer), nameof(UnityGUIBugsFixer.MouseDrag)),
+            AccessTools.Method(typeof(UnityGUIBugsFixer), nameof(UnityGUIBugsFixer.MouseDrag))
+                ?? throw new MissingMethodException(
+                    nameof(UnityGUIBugsFixer),
+                    nameof(UnityGUIBugsFixer.MouseDrag)
+                ),
             prefix: new HarmonyMethod(typeof(MouseInput), nameof(ReportDrag))
         );
         HookEngine(harmony);
@@ -123,11 +131,19 @@ internal static class MouseInput
     {
         // Called in every input phase, right after the physical mouse's events.
         _ = harmony.Patch(
-            AccessTools.Method(typeof(ImguiDispatch), nameof(ImguiDispatch.DispatchKeyboard)),
+            AccessTools.Method(typeof(ImguiDispatch), nameof(ImguiDispatch.DispatchKeyboard))
+                ?? throw new MissingMethodException(
+                    nameof(ImguiDispatch),
+                    nameof(ImguiDispatch.DispatchKeyboard)
+                ),
             prefix: new HarmonyMethod(typeof(MouseInput), nameof(DispatchPending))
         );
         _ = harmony.Patch(
-            AccessTools.Method(typeof(ImguiDispatch), nameof(ImguiDispatch.Dispatch)),
+            AccessTools.Method(typeof(ImguiDispatch), nameof(ImguiDispatch.Dispatch))
+                ?? throw new MissingMethodException(
+                    nameof(ImguiDispatch),
+                    nameof(ImguiDispatch.Dispatch)
+                ),
             prefix: new HarmonyMethod(typeof(MouseInput), nameof(UsePointerInPass))
         );
     }

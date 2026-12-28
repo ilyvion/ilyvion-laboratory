@@ -30,21 +30,21 @@ internal sealed class FloatSubMenuTests
             AccessTools.PropertyGetter(
                 typeof(Verse.UI),
                 nameof(Verse.UI.MousePositionOnUIInverted)
-            ),
+            )!,
             postfix: nameof(MoveMouse)
         );
         Hook(
-            AccessTools.Method(typeof(FloatMenuOption), nameof(FloatMenuOption.DoGUI)),
+            AccessTools.Method(typeof(FloatMenuOption), nameof(FloatMenuOption.DoGUI))!,
             prefix: nameof(RecordOption),
             postfix: nameof(ForgetOption)
         );
         Hook(
-            AccessTools.Method(typeof(Widgets), nameof(Widgets.ButtonInvisible)),
+            AccessTools.Method(typeof(Widgets), nameof(Widgets.ButtonInvisible))!,
             postfix: nameof(ClickOption)
         );
         // Closes a menu when the real mouse is far away from it.
         Hook(
-            AccessTools.Method(typeof(FloatMenu), "UpdateBaseColor"),
+            AccessTools.Method(typeof(FloatMenu), "UpdateBaseColor")!,
             prefix: nameof(DoNotVanishByItself)
         );
     }
@@ -303,7 +303,7 @@ internal sealed class FloatSubMenuTests
         using var restorer = HealthState.Pin();
         var guard = PinFadingGuard(restorer);
         Hook(
-            AccessTools.Method(typeof(FloatSubMenu), nameof(FloatSubMenu.GetOpacity)),
+            AccessTools.Method(typeof(FloatSubMenu), nameof(FloatSubMenu.GetOpacity))!,
             prefix: nameof(ThrowException)
         );
 

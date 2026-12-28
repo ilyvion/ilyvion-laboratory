@@ -8,7 +8,8 @@ namespace ilyvion.LaboratoryMod;
 internal static class FailedReversePatch
 {
     private static readonly ConstructorInfo _constructor_InvalidOperationException =
-        AccessTools.Constructor(typeof(InvalidOperationException), [typeof(string)]);
+        AccessTools.Constructor(typeof(InvalidOperationException), [typeof(string)])
+        ?? throw new MissingMethodException(nameof(InvalidOperationException), ".ctor");
 
     /// <summary>
     /// The complete method body for a reverse patch whose transpiler could not be applied: it

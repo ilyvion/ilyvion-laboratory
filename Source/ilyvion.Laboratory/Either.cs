@@ -937,9 +937,13 @@ public static class Scribe_Either
             (DefLookDelegate<T>)
                 Delegate.CreateDelegate(
                     typeof(DefLookDelegate<T>),
-                    AccessTools
-                        .Method(typeof(Scribe_Defs), nameof(Scribe_Defs.Look))
-                        .MakeGenericMethod(typeof(T))
+                    (
+                        AccessTools.Method(typeof(Scribe_Defs), nameof(Scribe_Defs.Look))
+                        ?? throw new MissingMethodException(
+                            nameof(Scribe_Defs),
+                            nameof(Scribe_Defs.Look)
+                        )
+                    ).MakeGenericMethod(typeof(T))
                 );
     }
 }
