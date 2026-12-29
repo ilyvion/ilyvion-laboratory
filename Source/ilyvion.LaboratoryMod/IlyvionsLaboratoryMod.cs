@@ -29,6 +29,16 @@ internal sealed class IlyvionsLaboratoryMod : IlyvionMod
 #if !v1_7_OR_GREATER
         // RimWorld 1.7 binds injected fields itself, as soon as the mod assemblies have loaded.
         InjectedFieldShim.ProcessRunningMods();
+
+        // Before other mods apply their patches, in constructors that run after this one.
+        try
+        {
+            InfixShim.Install();
+        }
+        catch (Exception e)
+        {
+            LogException("Could not add support for infix patches to Harmony", e);
+        }
 #endif
 
         // Harmony.DEBUG = true;

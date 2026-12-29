@@ -236,7 +236,13 @@ internal static class AppliedPatches
         [
             (PrefixKind, info.Prefixes),
             ("postfix", info.Postfixes),
+#if v1_7_OR_GREATER
             ("transpiler", info.Transpilers),
+#else
+            .. info
+                .Transpilers.GroupBy(patch => TranspilerKindOf(patch))
+                .Select(kind => (kind.Key, (IEnumerable<Patch>)kind)),
+#endif
             ("finalizer", info.Finalizers),
 #if v1_6_OR_GREATER
             ("inner prefix", info.InnerPrefixes),
@@ -248,6 +254,32 @@ internal static class AppliedPatches
         ];
         return kinds.SelectMany(kind => kind.Patches.Select(patch => (kind.Kind, patch)));
     }
+
+#if !v1_7_OR_GREATER
+    /// <summary>
+    /// The kind of a patch that Harmony lists as a transpiler, which is also how
+    /// <see cref="InfixShim"/> registers infix patches.
+    /// </summary>
+    private static string TranspilerKindOf(Patch patch)
+    {
+        try
+        {
+            return InfixShim.RoleOf(patch.PatchMethod) switch
+            {
+                InfixRole.Prefix => "inner prefix",
+                InfixRole.Postfix => "inner postfix",
+                InfixRole.Finalizer => "inner finalizer",
+                null or _ => "transpiler",
+            };
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - finding the patch method can fail for a patch of another mod, which must not hide the others
+        catch (Exception)
+        {
+            return "transpiler";
+        }
+#pragma warning restore CA1031
+    }
+#endif
 
     /// <summary>
     /// The full name of <paramref name="method"/>, with its parameters to tell overloads apart.

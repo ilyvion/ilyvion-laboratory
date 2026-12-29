@@ -39,6 +39,17 @@
     <ItemGroup Condition="'$(RimWorldVersion)' != '1.7'">
         <Publicize Include="UnityEngine.IMGUIModule:UnityEngine.GUI.blendMaterial" />
         <Publicize Include="mscorlib:System.Collections.Generic.List`1._items" />
+        <!-- InfixShim patches these -->
+        <Publicize Include="0Harmony:HarmonyLib.AttributePatch" />
+        <Publicize Include="0Harmony:HarmonyLib.AttributePatch.Create" />
+        <Publicize Include="0Harmony:HarmonyLib.AttributePatch.info" />
+        <Publicize Include="0Harmony:HarmonyLib.AttributePatch.type" />
+        <Publicize Include="0Harmony:HarmonyLib.CodeTranspiler" />
+        <Publicize Include="0Harmony:HarmonyLib.CodeTranspiler.GetResult" />
+        <Publicize Include="0Harmony:HarmonyLib.PatchFunctions" />
+        <Publicize Include="0Harmony:HarmonyLib.PatchFunctions.UpdateWrapper" />
+        <Publicize Include="0Harmony:HarmonyLib.PatchTools" />
+        <Publicize Include="0Harmony:HarmonyLib.PatchTools.GetOriginalMethod" />
     </ItemGroup>
 
     <!--

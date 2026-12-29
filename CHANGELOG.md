@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mod health window and the copied health report show errors in code that mods run with Debouncer or MainThreadDispatcher. A mod with such an error is red.
 - Mods can let work on another thread wait for something from the game with MainThreadDispatcher's RunAndWait, which runs a function on the game's main thread and returns its result. The wait can be cancelled, and ends with an exception if the player leaves the game. RunAndWaitAlways also runs the function after that.
 - Mods can prepare a method for a patch that they apply later in the game with HarmonyTargetUtility.PreventInlining. On RimWorld 1.3 to 1.6, code that ran before such a patch was applied could ignore it if the method is small. The mod has to call PreventInlining before the code that uses the method runs for the first time. On RimWorld 1.7, it does nothing, since such patches already work there.
+- On RimWorld 1.6 and earlier, mods depending on ilyvion's Laboratory can use Harmony 3's infix patches: prefixes, postfixes and finalizers for a single method call, property or field access, object creation or constant inside a method. The same [HarmonyInfix] and [HarmonyOuter] declarations compile and work on every RimWorld version. On 1.7 Harmony applies them itself. On earlier versions, __resultRef and delegate parameters are not supported, neither is adding infix patches with harmony.Patch, and InfixOuterBody.Auto only works in classes that name their target in [HarmonyPatch].
+- On RimWorld 1.6 and earlier, the mod health window lists infix patches as inner prefixes, postfixes and finalizers.
 
 ### Changed
 
