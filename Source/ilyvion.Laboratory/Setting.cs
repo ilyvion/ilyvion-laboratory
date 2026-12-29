@@ -5,12 +5,31 @@ using ilyvion.Laboratory.UI;
 
 namespace ilyvion.Laboratory;
 
+/// <summary>What was lost of a setting's saved value when it was loaded.</summary>
+internal enum SettingLoadLoss
+{
+    /// <summary>Nothing, or there was no saved value.</summary>
+    None,
+
+    /// <summary>Items of a collection that can't be read.</summary>
+    Items,
+
+    /// <summary>The whole value, since it can't be read or isn't valid.</summary>
+    Value,
+}
+
 /// <summary>
 /// What <see cref="DeclaredSettings"/> needs from a <see cref="Setting{T}"/> of any type.
 /// </summary>
 internal interface ISetting
 {
     string Name { get; }
+
+    /// <summary>
+    /// The label, or <see cref="Name"/> if the label has no translation, as for a setting that is
+    /// never on the settings page.
+    /// </summary>
+    string LabelOrName { get; }
 
     DeclaredSettings? Owner { get; set; }
 
@@ -65,6 +84,12 @@ internal interface ISetting
     /// later changes are compared with.
     /// </summary>
     void AcceptLoadedValue();
+
+    /// <summary>
+    /// What was lost of the saved value when it was last loaded. Nothing counts as lost if an
+    /// override of <see cref="DeclaredSettings.ExposeData"/> converted the saved value itself.
+    /// </summary>
+    SettingLoadLoss LoadLoss { get; }
 
     /// <summary>Runs the callback for a loaded value.</summary>
     void NotifyLoaded();
@@ -131,6 +156,8 @@ public sealed class Setting<T> : ISetting
 
     // The value the game was started with.
     private T _loadedValue;
+
+    private SettingLoadLoss _loadLoss;
 
     // How the player made a change on the settings page that they may not be done with.
     private SettingInput? _unfinishedChange;
@@ -456,12 +483,13 @@ public sealed class Setting<T> : ISetting
             }
 
             var key = TranslationKey + ".Tip";
-            // CanTranslate is false for a text that only exists in English.
-            return key.CanTranslate() || LanguageDatabase.defaultLanguage.HaveTextForKey(key)
-                ? key.Translate()
-                : null;
+            return HasTranslation(key) ? key.Translate() : null;
         }
     }
+
+    // CanTranslate is false for a text that only exists in English.
+    private static bool HasTranslation(string key) =>
+        key.CanTranslate() || LanguageDatabase.defaultLanguage.HaveTextForKey(key);
 
     internal string ValueText(T value) =>
         ValueLabel?.Invoke(value)
@@ -480,6 +508,12 @@ public sealed class Setting<T> : ISetting
     /// </summary>
     private bool Assign(T value)
     {
+        // An override of ExposeData has converted the saved value.
+        if (Scribe.mode == LoadSaveMode.LoadingVars && Owner is { IsLoading: true })
+        {
+            _loadLoss = SettingLoadLoss.None;
+        }
+
         if (_isReadOnly || AreEqual(Value, value))
         {
             return false;
@@ -566,6 +600,9 @@ public sealed class Setting<T> : ISetting
 
     private bool AreEqual(T a, T b) => _type.AreEqual(a, b);
 
+    string ISetting.LabelOrName =>
+        Label != null || HasTranslation(TranslationKey) ? LabelText : Name;
+
     DeclaredSettings? ISetting.Owner
     {
         get => Owner;
@@ -632,6 +669,7 @@ public sealed class Setting<T> : ISetting
     /// <summary>Reads the saved value, or gives the default if there is none or it can't be read.</summary>
     private T ReadSavedValue()
     {
+        _loadLoss = SettingLoadLoss.None;
         if (
             Scribe.loader.curXmlParent?[Name] is not { } node
             || string.Equals(
@@ -649,15 +687,19 @@ public sealed class Setting<T> : ISetting
             return _type.Load(
                 node,
                 (text, e) =>
+                {
+                    _loadLoss = SettingLoadLoss.Items;
                     Log.Warning(
                         $"'{text}' in the saved value of the setting '{Name}' of "
                             + $"{Owner?.GetType()} can't be read, so it is left out. {e.Message}"
-                    )
+                    );
+                }
             );
         }
 #pragma warning disable CA1031 // Do not catch general exception types - what parsing throws depends on the type, and one bad value must not lose the others
         catch (Exception e)
         {
+            _loadLoss = SettingLoadLoss.Value;
             Log.Warning(
                 $"The saved value '{node.InnerText}' of the setting '{Name}' of {Owner?.GetType()} "
                     + $"can't be read. Using the default, {_type.ToText(Default)}. {e.Message}"
@@ -678,9 +720,12 @@ public sealed class Setting<T> : ISetting
                     + $"valid. Using the default, {_type.ToText(Default)}."
             );
             _value = Default;
+            _loadLoss = SettingLoadLoss.Value;
         }
         UseAsLoadedValue();
     }
+
+    SettingLoadLoss ISetting.LoadLoss => _loadLoss;
 
     void ISetting.FinishChangeIfDone(SettingInput input)
     {

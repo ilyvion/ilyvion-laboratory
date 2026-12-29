@@ -45,12 +45,36 @@ internal static class SettingsClipboard
 
         Find.WindowStack.Add(
             Dialog_MessageBox.CreateConfirmation(
-                LanguageData.Settings.Paste.Confirm,
+                ConfirmationText(pasted),
                 () => new SettingsSnapshot(settings, pasted).Restore(),
                 destructive: true
             )
         );
     }
+
+    /// <summary>The question to the player, with the settings whose copied values were lost.</summary>
+    private static string ConfirmationText(DeclaredSettings pasted)
+    {
+        List<string> paragraphs = [LanguageData.Settings.Paste.Confirm];
+        var values = LabelsOf(pasted, SettingLoadLoss.Value);
+        if (values.Count > 0)
+        {
+            paragraphs.Add(LanguageData.Settings.Paste.LostValues(values.ToLineList("  - ")));
+        }
+        var items = LabelsOf(pasted, SettingLoadLoss.Items);
+        if (items.Count > 0)
+        {
+            paragraphs.Add(LanguageData.Settings.Paste.LostItems(items.ToLineList("  - ")));
+        }
+        return string.Join("\n\n", paragraphs);
+    }
+
+    private static List<string> LabelsOf(DeclaredSettings settings, SettingLoadLoss loss) =>
+        [
+            .. settings
+                .Settings.Where(setting => setting.LoadLoss == loss)
+                .Select(setting => setting.LabelOrName),
+        ];
 
     internal static string ToText(DeclaredSettings settings) =>
         ScribeFileUtility.SaveToString(

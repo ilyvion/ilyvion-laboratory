@@ -186,6 +186,90 @@ internal sealed class SettingsClipboardTests
         Expect.AreEqual(10, target.Lower.Value, "Not valid");
     }
 
+    /// <summary>
+    /// Has a setting for each way in which a saved value can be lost, and converts the old format of
+    /// <see cref="Converted"/>.
+    /// </summary>
+    private sealed class LossySettings : DeclaredSettings
+    {
+        public readonly Setting<int> Unreadable = new("unreadable", 1) { Label = () => "Unread" };
+        public readonly Setting<int> Invalid = new("invalid", 1)
+        {
+            Label = () => "Not valid",
+            Validator = value => value >= 0,
+        };
+        public readonly Setting<IReadOnlyList<int>> Numbers = new("numbers", [1])
+        {
+            Label = () => "Some numbers",
+        };
+        public readonly Setting<int> Converted = new("converted", 1) { Label = () => "Converted" };
+        public readonly Setting<int> Untranslated = new("untranslated", 1);
+
+        public LossySettings()
+        {
+            // A correction doesn't bring the lost value back.
+            Invalid.OnLoaded = _ => Unreadable.Value = 7;
+        }
+
+        public override void ExposeData()
+        {
+            base.ExposeData();
+            if (
+                Scribe.mode == LoadSaveMode.LoadingVars
+                && Scribe.loader.curXmlParent["converted"]?.InnerText == "old"
+            )
+            {
+                // The default, which isn't a change of the value.
+                Converted.Value = 1;
+            }
+        }
+    }
+
+    private static string ConfirmationFor(string settingsXml)
+    {
+        var text = SettingsClipboard.ToText(new LossySettings { Unreadable = { Value = 2 } });
+        _clipboard = text.Replace(
+            "<unreadable>2</unreadable>",
+            settingsXml,
+            StringComparison.Ordinal
+        );
+        SettingsClipboard.Paste(new LossySettings());
+        return Dialogs.Single().text.ToString();
+    }
+
+    [Test]
+    [WarningsAllowed("can't be read", "isn't valid")]
+    public static void TheConfirmationListsTheSettingsWhoseValuesAreLost() =>
+        Expect.AreEqual(
+            string.Join(
+                "\n\n",
+                LanguageData.Settings.Paste.Confirm,
+                LanguageData.Settings.Paste.LostValues(
+                    "  - Unread\n  - Not valid\n  - untranslated"
+                ),
+                LanguageData.Settings.Paste.LostItems("  - Some numbers")
+            ),
+            ConfirmationFor(
+                "<unreadable>x</unreadable><invalid>-1</invalid>"
+                    + "<numbers><li>1</li><li>x</li></numbers><untranslated>x</untranslated>"
+            )
+        );
+
+    [Test]
+    public static void SettingsThatAreMissingFromTheTextAreNotListedAsLost() =>
+        Expect.AreEqual(
+            (string)LanguageData.Settings.Paste.Confirm,
+            ConfirmationFor("<invalid>5</invalid>")
+        );
+
+    [Test]
+    [WarningsAllowed("The saved value 'old' of the setting 'converted'")]
+    public static void AValueThatTheModConvertsIsNotListedAsLost() =>
+        Expect.AreEqual(
+            (string)LanguageData.Settings.Paste.Confirm,
+            ConfirmationFor("<converted>old</converted>")
+        );
+
     // The meta header lists the player's mods.
     [Test]
     public static void TheTextHasNoMetaHeader() =>

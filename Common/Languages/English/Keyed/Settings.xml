@@ -21,6 +21,10 @@
     <ilyvion.Laboratory.Settings.Paste>Paste settings</ilyvion.Laboratory.Settings.Paste>
     <ilyvion.Laboratory.Settings.Paste.Confirm>Replace all of this mod's settings with the copied ones? Settings that aren't in the copied text get their default values.</ilyvion.Laboratory.Settings.Paste.Confirm>
     <ilyvion.Laboratory.Settings.Paste.Invalid>The clipboard doesn't contain settings of this mod.</ilyvion.Laboratory.Settings.Paste.Invalid>
+    <!-- params: {0}: settingLabels -->
+    <ilyvion.Laboratory.Settings.Paste.LostItems>Some entries in the copied lists of these settings can't be read and are left out:\n{0}</ilyvion.Laboratory.Settings.Paste.LostItems>
+    <!-- params: {0}: settingLabels -->
+    <ilyvion.Laboratory.Settings.Paste.LostValues>The copied values of these settings can't be used and are left out, such as because they are from another version of the mod:\n{0}</ilyvion.Laboratory.Settings.Paste.LostValues>
     <ilyvion.Laboratory.Settings.Paste.Tip>Replace all of this mod's settings with ones that were copied with 'Copy settings'.</ilyvion.Laboratory.Settings.Paste.Tip>
     <ilyvion.Laboratory.Settings.Reset.Tip>Reset to default</ilyvion.Laboratory.Settings.Reset.Tip>
     <ilyvion.Laboratory.Settings.ResetAll>Reset all to default</ilyvion.Laboratory.Settings.ResetAll>
