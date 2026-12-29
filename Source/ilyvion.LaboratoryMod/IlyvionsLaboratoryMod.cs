@@ -43,6 +43,8 @@ internal sealed class IlyvionsLaboratoryMod : IlyvionMod
             Verse_ScribeSaver_InitSaving_Reverse.InitSavingWithCustomStream;
 
         SavedHealthReports.Start(LogError);
+        // As early as possible, so that the log has the changes even if the game stops while loading.
+        LastSavedMods.Start();
 
         UpdateNotifications.SaveSettings = WriteSettings;
         UpdateNotifications.TurnOffModUpdates = TurnOffModUpdates;

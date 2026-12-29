@@ -252,10 +252,12 @@ internal sealed class GameLifecycleInGameTests : IWorldGeneration
         using var restorer = new StateRestorer();
         restorer.Set(() => Prefs.PauseOnLoad, v => Prefs.PauseOnLoad = v, true);
         Find.TickManager.CurTimeSpeed = TimeSpeed.Paused;
+        var lastSavedMods = LastSavedModsTests.UseTempFile(restorer);
         using var recorder = new LifecycleRecorder();
         try
         {
             GameDataSaveLoader.SaveGame(SaveName);
+            Expect.IsTrue(File.Exists(lastSavedMods), "Saving keeps the versions of the mods");
             GameDataSaveLoader.LoadGame(SaveName);
             var loading = Stopwatch.StartNew();
             while (

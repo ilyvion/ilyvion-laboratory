@@ -68,13 +68,17 @@ internal sealed class SavedModVersions : IExposable
     {
         var loaded = _loaded;
         _loaded = null;
-        Changes = ChangesSinceSave.Find(
-            loaded?._gameVersion,
-            loaded?._mods?.Where(mod => mod != null).Select(mod => mod.Snapshot).ToList(),
+        Changes = (loaded ?? new SavedModVersions()).ChangesUntilNow();
+    }
+
+    /// <summary>Compares these versions with the running ones.</summary>
+    internal ChangesSinceSave ChangesUntilNow() =>
+        ChangesSinceSave.Find(
+            _gameVersion,
+            _mods?.Where(mod => mod != null).Select(mod => mod.Snapshot).ToList(),
             VersionControl.CurrentVersionStringWithRev,
             RunningMods
         );
-    }
 
     public void ExposeData()
     {

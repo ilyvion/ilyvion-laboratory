@@ -27,10 +27,19 @@ public static class ScribeFileUtility
         ArgumentNullException.ThrowIfNull(rootNodeName);
         ArgumentNullException.ThrowIfNull(look);
 
+        Save(path, rootNodeName, look, withMetaHeader: true);
+    }
+
+    /// <summary>
+    /// Like <see cref="Save(string, string, Action)"/>, but the meta header can be left out. Only
+    /// <see cref="LoadFromString"/> can load a file without one.
+    /// </summary>
+    internal static void Save(string path, string rootNodeName, Action look, bool withMetaHeader)
+    {
         var tempPath = path + TempExtension;
         try
         {
-            WriteFile(tempPath, rootNodeName, look);
+            WriteFile(tempPath, rootNodeName, look, withMetaHeader);
             if (File.Exists(path))
             {
                 File.Replace(tempPath, path, destinationBackupFileName: null);
@@ -49,10 +58,15 @@ public static class ScribeFileUtility
 
     private const string TempExtension = ".tmp";
 
-    private static void WriteFile(string path, string rootNodeName, Action look)
+    private static void WriteFile(
+        string path,
+        string rootNodeName,
+        Action look,
+        bool withMetaHeader
+    )
     {
         Scribe.saver.InitSaving(path, rootNodeName);
-        WriteAndFinalize(look, withMetaHeader: true);
+        WriteAndFinalize(look, withMetaHeader);
     }
 
     private static void WriteAndFinalize(Action look, bool withMetaHeader)

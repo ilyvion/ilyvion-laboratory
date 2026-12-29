@@ -108,6 +108,26 @@ public sealed class ModChangeTests
             ["RimWorld: 1.6 -> 1.7", "Mod a [author.a]: 1 -> 2"],
             Report("1.6", [Mod("a", "1")], Mod("a", "2"))
         );
+
+    private static IReadOnlyList<string> KnownChanges(
+        string? oldGameVersion,
+        ModSnapshot[]? saved,
+        params ModSnapshot[] current
+    ) => ChangesSinceSave.Find(oldGameVersion, saved, "1.7", current).KnownChanges;
+
+    [Fact]
+    public void KnownChangesLeaveOutModsWithNothingToCompare() =>
+        Assert.Equal(
+            ["RimWorld: 1.6 -> 1.7", "Mod a [author.a]: 1 -> 2"],
+            KnownChanges("1.6", [Mod("a", "1"), Mod("b")], Mod("a", "2"), Mod("b"))
+        );
+
+    [Fact]
+    public void ThereAreNoKnownChangesWhenNothingChangedOrNothingWasSaved()
+    {
+        Assert.Empty(KnownChanges("1.7", [Mod("a", "1")], Mod("a", "1")));
+        Assert.Empty(KnownChanges(null, null, Mod("a", "1")));
+    }
 }
 
 public sealed class ModWriteTimeTests : IDisposable

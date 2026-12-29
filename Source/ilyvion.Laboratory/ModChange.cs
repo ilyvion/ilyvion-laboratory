@@ -151,6 +151,19 @@ internal sealed record ChangesSinceSave(
         IReadOnlyCollection<ModSnapshot> current
     ) => new(oldGameVersion, gameVersion, saved == null ? null : ModChange.Find(saved, current));
 
+    private string GameReportText => $"RimWorld: {OldGameVersion} -> {GameVersion}";
+
+    /// <summary>
+    /// The changes in English, without the mods that have nothing to compare.
+    /// </summary>
+    internal IReadOnlyList<string> KnownChanges =>
+        [
+            .. GameChanged ? [GameReportText] : Array.Empty<string>(),
+            .. (Mods ?? [])
+                .Where(change => change.Kind != ModChangeKind.Unknown)
+                .Select(change => change.ReportText),
+        ];
+
     internal HealthReportSection ReportSection
     {
         get
@@ -158,7 +171,7 @@ internal sealed record ChangesSinceSave(
             List<string> items = [];
             if (GameChanged)
             {
-                items.Add($"RimWorld: {OldGameVersion} -> {GameVersion}");
+                items.Add(GameReportText);
             }
             if (Mods == null)
             {
