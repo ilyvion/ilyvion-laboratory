@@ -154,7 +154,8 @@ public class SearchableFloatMenu : FloatMenu
 
     /// <summary>
     /// Draws the empty search field as <see cref="QuickSearchWidget"/> does, but as transparent as
-    /// the menu. The widget itself is always opaque.
+    /// the menu. The widget itself is always opaque. The field is drawn without the focus that it may
+    /// have, since the game draws the text cursor of a focused field opaque.
     /// </summary>
     private void DrawFadedSearch(Rect rect)
     {
@@ -177,11 +178,20 @@ public class SearchableFloatMenu : FloatMenu
             ),
             TexButton.Search
         );
-        GUI.SetNextControlName(Search.controlName);
-        _ = Widgets.TextField(
-            new Rect(rect.x + IconSpace, rect.y, rect.width - SpaceBesideField, rect.height),
-            ""
-        );
+        var focused = GUIUtility.keyboardControl;
+        GUIUtility.keyboardControl = 0;
+        try
+        {
+            GUI.SetNextControlName(Search.controlName);
+            _ = Widgets.TextField(
+                new Rect(rect.x + IconSpace, rect.y, rect.width - SpaceBesideField, rect.height),
+                ""
+            );
+        }
+        finally
+        {
+            GUIUtility.keyboardControl = focused;
+        }
     }
 
     private void DrawSearchField()

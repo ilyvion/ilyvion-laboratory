@@ -13,6 +13,7 @@ internal sealed class SearchableFloatMenuTests
     private static Vector2 _mouse;
     private static bool _isEnterUsed;
     private static float? _fieldOpacity;
+    private static bool _isFieldDrawnFocused;
 
     private readonly List<IDisposable> hooks = [];
 
@@ -330,6 +331,30 @@ internal sealed class SearchableFloatMenuTests
         Expect.AreEqual(0.5f, _fieldOpacity);
     }
 
+    [Test]
+    public IEnumerator TheTextCursorIsHiddenWhileTheMenuFades()
+    {
+        Hook(
+            AccessTools.Method(
+                typeof(Widgets),
+                nameof(Widgets.TextField),
+                [typeof(Rect), typeof(string)]
+            )!,
+            prefix: nameof(RecordOpacity)
+        );
+        var menu = Open(focusSearch: true, Option("Apple"));
+        yield return WaitForRepaint();
+        Expect.IsTrue(_isFieldDrawnFocused, "Drawn with the focus before");
+
+        // Keeps the game from calculating the color, going by the real mouse.
+        menu.vanishIfMouseDistant = true;
+        menu.baseColor = new Color(1f, 1f, 1f, 0.5f);
+        yield return WaitForRepaint();
+        Expect.IsFalse(_isFieldDrawnFocused, "Drawn with the focus while fading");
+        // On only while the field has the focus, which can't be read outside of the window on 1.6.
+        Expect.IsTrue(menu.preventCameraMotion, "Still has the focus");
+    }
+
     private void Hook(MethodInfo method, string? prefix = null, string? postfix = null) =>
         hooks.Add(
             new ScopedMethodHook(
@@ -419,6 +444,7 @@ internal sealed class SearchableFloatMenuTests
         if (Event.current.type == EventType.Repaint)
         {
             _fieldOpacity = GUI.color.a;
+            _isFieldDrawnFocused = GUIUtility.keyboardControl != 0;
         }
     }
 
