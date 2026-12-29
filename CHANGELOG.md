@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can measure how long parts of their code take with IlyvionMod.Profile, such as patches, code that runs every tick or parts of a window. The new 'Timings' tab of the mod health window and the copied health report show the average time per frame and per run and the longest run of each part, and the time of all of them together. Only code on the game's main thread is measured, and only while the mod health window is open. On RimWorld 1.7, the game's own 'Frame profiler' debug action shows these parts too, with the mod's name.
 - The mod health window and the copied health report show errors in code that mods run with Debouncer or MainThreadDispatcher. A mod with such an error is red.
 - Mods can let work on another thread wait for something from the game with MainThreadDispatcher's RunAndWait, which runs a function on the game's main thread and returns its result. The wait can be cancelled, and ends with an exception if the player leaves the game. RunAndWaitAlways also runs the function after that.
+- Mods can prepare a method for a patch that they apply later in the game with HarmonyTargetUtility.PreventInlining. On RimWorld 1.3 to 1.6, code that ran before such a patch was applied could ignore it if the method is small. The mod has to call PreventInlining before the code that uses the method runs for the first time. On RimWorld 1.7, it does nothing, since such patches already work there.
 
 ### Changed
 

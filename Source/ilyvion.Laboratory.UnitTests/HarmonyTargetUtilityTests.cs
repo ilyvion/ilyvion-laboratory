@@ -143,4 +143,79 @@ public sealed class HarmonyTargetUtilityTests
         Assert.True(errors[0].Contains(".InnerTarget", StringComparison.Ordinal));
         Assert.True(errors[0].Contains(".InnerOther", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public static void PreventInliningRejectsNull() =>
+        _ = Assert.Throws<ArgumentNullException>(() => HarmonyTargetUtility.PreventInlining(null!));
+
+    [Fact]
+    public static void PreventInliningAddsNoPatchesToTheMethod()
+    {
+        using InliningSample sample = new();
+
+        HarmonyTargetUtility.PreventInlining(sample.Small);
+
+        Assert.Empty(AppliedPatches.GetPatchesOn(sample.Small));
+        Assert.Equal(InliningSample.Original, sample.CallSmall());
+        Assert.Equal(InliningSample.Original, sample.CallOuterCaller());
+    }
+
+#if v1_7_OR_GREATER
+    [Fact]
+    public static void PreventInliningLeavesTheMethodAlone()
+    {
+        using InliningSample sample = new();
+
+        HarmonyTargetUtility.PreventInlining(sample.Small);
+
+        Assert.Null(Harmony.GetPatchInfo(sample.Small));
+    }
+#else
+    [Fact]
+    public static void PreventInliningMakesALaterPatchWorkForCallersThatRanBeforeIt()
+    {
+        using InliningSample sample = new();
+        HarmonyTargetUtility.PreventInlining(sample.Small);
+        _ = sample.CallCaller();
+        _ = sample.CallOuterCaller();
+
+        sample.PatchSmall();
+        Assert.Equal(InliningSample.Patched, sample.CallCaller());
+        Assert.Equal(InliningSample.Patched, sample.CallOuterCaller());
+
+        sample.Unpatch(sample.Small);
+        Assert.Equal(InliningSample.Original, sample.CallCaller());
+        Assert.Equal(InliningSample.Original, sample.CallOuterCaller());
+
+        sample.PatchSmall();
+        Assert.Equal(InliningSample.Patched, sample.CallCaller());
+        Assert.Equal(InliningSample.Patched, sample.CallOuterCaller());
+    }
+
+    [Fact]
+    public static void PreventInliningKeepsThePatchesThatTheMethodHas()
+    {
+        using InliningSample sample = new();
+        sample.PatchSmall();
+
+        HarmonyTargetUtility.PreventInlining(sample.Small);
+
+        _ = Assert.Single(AppliedPatches.GetPatchesOn(sample.Small));
+        Assert.Equal(InliningSample.Patched, sample.CallCaller());
+    }
+
+    [Fact]
+    public static void PreventInliningWorksForAMethodWhosePatchesWereRemoved()
+    {
+        using InliningSample sample = new();
+        sample.PatchSmall();
+        sample.Unpatch(sample.Small);
+
+        HarmonyTargetUtility.PreventInlining(sample.Small);
+        Assert.Equal(InliningSample.Original, sample.CallCaller());
+
+        sample.PatchSmall();
+        Assert.Equal(InliningSample.Patched, sample.CallCaller());
+    }
+#endif
 }

@@ -93,4 +93,35 @@ public static class HarmonyTargetUtility
         logError(skipped.ReportText);
         return false;
     }
+
+    /// <summary>
+    /// Makes a patch that is applied to <paramref name="method"/> later work for every caller.
+    /// Before RimWorld 1.7, callers that were compiled before the patch was applied ignore it if
+    /// they inlined the method, which happens with small methods that aren't virtual. Does nothing
+    /// on RimWorld 1.7, where such callers use the patch.
+    /// </summary>
+    /// <remarks>
+    /// Call this before the callers run for the first time, such as in the mod's constructor: it
+    /// has no effect on those that already inlined the method. It isn't needed for patches that are
+    /// applied at that time themselves. Harmony replaces the method with an unchanged copy, which
+    /// takes about a millisecond and can't be undone.
+    /// </remarks>
+    /// <param name="method">
+    /// The method to patch later. It must be one that Harmony can patch, so not an abstract or an
+    /// open generic one.
+    /// </param>
+    [SinceVersion(0, 39, 0)]
+    public static void PreventInlining(MethodBase method)
+    {
+        ArgumentNullException.ThrowIfNull(method);
+
+#if !v1_7_OR_GREATER
+        // Harmony has the patch info of a method for as long as it is replaced, even if all of its
+        // patches were removed.
+        if (Harmony.GetPatchInfo(method) == null)
+        {
+            _ = new Harmony("ilyvion.laboratory.preventinlining").Patch(method);
+        }
+#endif
+    }
 }
