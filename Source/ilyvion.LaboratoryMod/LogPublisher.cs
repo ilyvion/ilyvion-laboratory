@@ -34,6 +34,21 @@ internal sealed record LogPublisher(string ModName, Action ShowPrompt)
     internal static LogPublisher? Current { get; set; }
 
     /// <summary>
+    /// Whether the game writes this session's log to the file that the other mod uploads. Without it,
+    /// the other mod uploads the log of an earlier session. Tests substitute it.
+    /// </summary>
+    /// <remarks>
+    /// On 1.7, the game writes no log file with the -NoFileLog argument, or after an error in writing
+    /// it. Earlier versions have no such argument.
+    /// </remarks>
+    internal static Func<bool> IsLogFileWritten { get; set; } =
+#if v1_7_OR_GREATER
+        () => !Waylith.Logging.FileLog.Disabled;
+#else
+        () => true;
+#endif
+
+    /// <summary>
     /// Finds the first supported mod that is active and has the expected members. Only works after
     /// all mod classes have been created, since the standalone mod loads its assembly in its own.
     /// </summary>

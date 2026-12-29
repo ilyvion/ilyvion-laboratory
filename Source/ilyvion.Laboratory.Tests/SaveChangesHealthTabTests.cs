@@ -157,6 +157,28 @@ internal sealed class SaveChangesHealthTabTests
         );
     }
 
+    // Otherwise, opening the tab makes the one for the cached values of mods appear.
+    [Test]
+    public static IEnumerator DrawingTheChangesIsNotCountedAsAModsUseOfACache()
+    {
+        using var restorer = PinStateAndMods(LaboratoryWith("1.0"));
+        SetPages(
+            restorer,
+            Laboratory.ModMetaData,
+            new PublishedFileId_t(42),
+            "https://example.com/mod"
+        );
+        SaveAndLoadWith(LaboratoryWith("1.1"));
+        var meter = new CacheMeter(() => 0);
+        restorer.OnDispose(meter.Stop);
+        meter.KeepCurrent();
+
+        yield return Draw(new HealthWindow());
+
+        ExpectDetails(Translated(TabKeys + "Version", Laboratory.Name, "1.0", "1.1"), TabTitle);
+        Expect.AreEqual("", string.Join(",", meter.GetUses().Select(use => use.Name)));
+    }
+
     private static string Changelog => Translated(TabKeys + "Changelog");
 
     private static string WorkshopPage =>

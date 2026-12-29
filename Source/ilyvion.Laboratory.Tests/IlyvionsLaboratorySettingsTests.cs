@@ -313,6 +313,11 @@ internal sealed class IlyvionsLaboratorySettingsTests
         restorer.Set(() => FakePatchProblems.Shown, v => FakePatchProblems.Shown = v, null);
         restorer.Set(() => RunningVersionChecks.All, v => RunningVersionChecks.All = v, []);
         restorer.Set(() => LogPublisher.Current, v => LogPublisher.Current = v, null);
+        restorer.Set(
+            () => LogPublisher.IsLogFileWritten,
+            v => LogPublisher.IsLogFileWritten = v,
+            () => true
+        );
         restorer.OnDispose(UpdateNotifications.InvalidateAllUpdatesCache);
         return restorer;
     }
@@ -741,6 +746,29 @@ internal sealed class IlyvionsLaboratorySettingsTests
         yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
 
         Expect.IsFalse(_buttonLabels.Contains(ShareReportKey.Translate()), "The button is there");
+    }
+
+    [Test]
+    public static IEnumerator TheHealthReportCannotBeSharedWhileTheGameWritesNoLogFile()
+    {
+        using var restorer = PinState();
+        LogPublisher.Current = new("Some Publisher", () => { });
+        LogPublisher.IsLogFileWritten = () => false;
+
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
+
+        Expect.IsTrue(
+            _inactiveButtonLabels.Contains(ShareReportKey.Translate()),
+            "The button is there, but inactive"
+        );
+        Expect.IsTrue(
+            _tooltips.Contains((ShareReportKey + ".NoLogFile").Translate("Some Publisher")),
+            "The tooltip says why"
+        );
+        Expect.IsFalse(
+            _tooltips.Contains((ShareReportKey + ".Tip").Translate("Some Publisher")),
+            "The usual tooltip is shown too"
+        );
     }
 
     [Test]

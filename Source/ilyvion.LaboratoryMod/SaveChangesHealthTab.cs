@@ -86,7 +86,11 @@ internal sealed class SaveChangesHealthTab : HealthTab
 
         var textRect = rect with { height = ModPages.RowHeight };
         ModPages.DrawButtons(ref textRect, links);
-        textRect.height = Mathf.Max(ModPages.RowHeight, TextCache.Height(text, textRect.width));
+        // Not measured with TextCache, whose use would show up among the cached values of mods.
+        textRect.height = Mathf.Max(
+            ModPages.RowHeight,
+            Verse.Text.CalcHeight(text, textRect.width)
+        );
         using (GUIScope.TextAnchor(TextAnchor.MiddleLeft))
         {
             Widgets.Label(textRect, text);

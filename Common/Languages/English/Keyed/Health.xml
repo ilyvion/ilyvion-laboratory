@@ -207,6 +207,9 @@
     <ilyvion.Laboratory.Health.Settings.Share>Upload log with health report</ilyvion.Laboratory.Health.Settings.Share>
     <!-- params: {0}: modName -->
     <ilyvion.Laboratory.Health.Settings.Share.Tip>Write the health report to the game's log and open the window of {0} that uploads the log, to get a link that you can paste into a bug report. Nothing is uploaded until you confirm it there.\n\nThe report is at the end of the log. If the log is very long, its end is left out, unless you allow an unlimited log size in the options of that window.</ilyvion.Laboratory.Health.Settings.Share.Tip>
+    <!-- In place of the button's tooltip, while the button can't be used -->
+    <!-- params: {0}: modName -->
+    <ilyvion.Laboratory.Health.Settings.Share.NoLogFile>The game isn't writing its log to a file, so {0} would upload the log of an earlier session, without the health report.\n\nThis is usually because the game was started with -NoFileLog. To upload the log, remove that from the game's launch options and restart the game.\n\nYou can still copy the health report with the button above.</ilyvion.Laboratory.Health.Settings.Share.NoLogFile>
     <!-- params: {0}: modName -->
     <ilyvion.Laboratory.Health.Settings.Share.Failed>Could not open the window of {0}. The health report is in the game's log, with the error.</ilyvion.Laboratory.Health.Settings.Share.Failed>
 </LanguageData>
