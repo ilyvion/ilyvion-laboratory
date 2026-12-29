@@ -79,6 +79,35 @@ public sealed class ProfilerMeterTests : CoroutineTestBase
         AssertTimes("recursive", calls: 2, perCall: 2, perFrame: 4);
     }
 
+    private void AssertLongest(string label, double milliseconds) =>
+        Assert.Equal(
+            milliseconds,
+            Assert.Single(_meter.GetTimes(), code => code.Label == label).LongestMilliseconds,
+            precision: 3
+        );
+
+    [Fact]
+    public void TheLongestRunIsKeptForEachLabel()
+    {
+        Run("a", 1);
+        Run("a", 30);
+        Run("a", 2);
+        Run("b", 5);
+        _meter.AddFrame();
+
+        AssertLongest("a", 30);
+        AssertLongest("b", 5);
+    }
+
+    [Fact]
+    public void TheLongestRunOfALabelInsideItselfIsTheOutermostOne()
+    {
+        Run("recursive", 1, () => Run("recursive", 2, () => Run("recursive", 4)));
+        Run("recursive", 5);
+
+        AssertLongest("recursive", 7);
+    }
+
     [Fact]
     public void TheSameLabelInTwoModsIsMeasuredSeparately()
     {

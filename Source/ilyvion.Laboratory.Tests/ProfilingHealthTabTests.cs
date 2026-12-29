@@ -19,11 +19,12 @@ internal sealed class ProfilingHealthTabTests
     private static string Format(double milliseconds, string format) =>
         milliseconds.ToString(format, System.Globalization.CultureInfo.CurrentCulture);
 
-    private static string Details(double perFrame, double perCall, int calls) =>
+    private static string Details(double perFrame, double perCall, double longest, int calls) =>
         Translated(
             ProfilingKeys + "Details",
             Format(perFrame, "0.000"),
             Format(perCall, "0.00000"),
+            Format(longest, "0.00000"),
             calls
         );
 
@@ -32,7 +33,7 @@ internal sealed class ProfilingHealthTabTests
 
     /// <summary>
     /// Starts measuring, and lets two frames pass in which the Laboratory's mod runs code that takes
-    /// 4 ms, 2 of them in two runs of code inside it.
+    /// 6 ms, 4 of them in two runs of code inside it, which take 1 and 3 ms.
     /// </summary>
     internal static void RunMeasuredCode(StateRestorer restorer)
     {
@@ -47,7 +48,7 @@ internal sealed class ProfilingHealthTabTests
         for (var i = 0; i < 2; i++)
         {
             using var inner = IlyvionsLaboratoryMod._mod.Profile("inner");
-            milliseconds++;
+            milliseconds += 1 + (2 * i);
         }
     }
 
@@ -64,11 +65,11 @@ internal sealed class ProfilingHealthTabTests
         Expect.AreEqual(Translated(HealthKeys + "Tab.Profiling"), string.Join(",", _tabs));
         Expect.IsTrue(_icons.All(status => status == HealthStatus.Healthy), "Everything is green");
         ExpectDetails(
-            Total(2d),
+            Total(3d),
             "inner",
-            Details(1d, 1d, 2),
+            Details(2d, 2d, 3d, 2),
             "outer",
-            Details(2d, 4d, 1),
+            Details(3d, 6d, 6d, 1),
             // The tab's title is drawn after its contents.
             Translated(HealthKeys + "Tab.Profiling")
         );
@@ -84,7 +85,7 @@ internal sealed class ProfilingHealthTabTests
 
         ExpectDetails(
             HealthWindowTests.Laboratory.Name,
-            Total(2d),
+            Total(3d),
             Translated(HealthKeys + "Tab.Profiling")
         );
     }
@@ -101,9 +102,9 @@ internal sealed class ProfilingHealthTabTests
             "\n  ",
             "### Measured code\n\n- ```text",
             HealthWindowTests.Laboratory.Name,
-            "All measured code together: 2.000 ms per frame",
-            "inner: 1.000 ms per frame, 1.00000 ms per call (2 calls)",
-            "outer: 2.000 ms per frame, 4.00000 ms per call (1 calls)",
+            "All measured code together: 3.000 ms per frame",
+            "inner: 2.000 ms per frame, 2.00000 ms per call, 3.00000 ms at most (2 calls)",
+            "outer: 3.000 ms per frame, 6.00000 ms per call, 6.00000 ms at most (1 calls)",
             "```\n"
         );
         Expect.IsTrue(report.Contains(expected, StringComparison.Ordinal), report);

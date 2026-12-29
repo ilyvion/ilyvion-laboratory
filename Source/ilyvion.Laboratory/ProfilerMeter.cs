@@ -11,12 +11,14 @@ namespace ilyvion.Laboratory;
 /// <param name="Calls">How many scopes have ended.</param>
 /// <param name="MillisecondsPerCall">The average time of a scope.</param>
 /// <param name="MillisecondsPerFrame">The average time of all of the scopes in a frame.</param>
+/// <param name="LongestMilliseconds">The time of the scope that took the longest.</param>
 internal sealed record ProfiledCode(
     Assembly Owner,
     string Label,
     int Calls,
     double MillisecondsPerCall,
-    double MillisecondsPerFrame
+    double MillisecondsPerFrame,
+    double LongestMilliseconds
 );
 
 /// <summary>
@@ -45,6 +47,8 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
 
         internal long Time { get; private set; }
 
+        internal long LongestTime { get; private set; }
+
         internal int Calls { get; private set; }
 
         internal void Begin() => _openScopes++;
@@ -55,6 +59,7 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
             if (--_openScopes == 0)
             {
                 Time += time;
+                LongestTime = Math.Max(LongestTime, time);
             }
         }
     }
@@ -153,7 +158,8 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
                         label.Key,
                         label.Value.Calls,
                         ToMilliseconds(label.Value.Time) / label.Value.Calls,
-                        PerFrame(label.Value)
+                        PerFrame(label.Value),
+                        ToMilliseconds(label.Value.LongestTime)
                     ))
             ),
         ];

@@ -77,6 +77,7 @@ internal sealed class ProfilingHealthTab : LiveHealthTab
                 LanguageData.Health.Profiling.Details(
                     FormatPerFrame(code.MillisecondsPerFrame, culture),
                     FormatPerCall(code.MillisecondsPerCall, culture),
+                    FormatPerCall(code.LongestMilliseconds, culture),
                     code.Calls
                 )
             );
@@ -96,7 +97,8 @@ internal sealed class ProfilingHealthTab : LiveHealthTab
                 .. _times[health.Mod]
                     .Select(code =>
                         $"{code.Label}: {FormatPerFrame(code.MillisecondsPerFrame, culture)} ms per frame, "
-                        + $"{FormatPerCall(code.MillisecondsPerCall, culture)} ms per call ({code.Calls} calls)"
+                        + $"{FormatPerCall(code.MillisecondsPerCall, culture)} ms per call, "
+                        + $"{FormatPerCall(code.LongestMilliseconds, culture)} ms at most ({code.Calls} calls)"
                     ),
             ]
         );

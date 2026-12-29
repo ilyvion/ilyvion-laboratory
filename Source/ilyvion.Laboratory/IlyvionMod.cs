@@ -361,12 +361,16 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     /// <summary>
     /// Measures how long a piece of code takes, such as a patch, something that runs every tick, or
     /// a part of a window. The mod health window and the copied health report show the average times
-    /// for each label.
+    /// and the longest run for each label.
     /// </summary>
     /// <remarks>
     /// It only measures while the mod health window is open, and costs next to nothing otherwise.
     /// Only code on the main thread is measured. The time includes that of scopes inside this one,
     /// but the total of the mod counts it only once.
+    /// <para>
+    /// The first run of a piece of code can be the longest because the code is compiled then. Close
+    /// the window and open it again to measure without it.
+    /// </para>
     /// <para>
     /// On RimWorld 1.7 and later, the code is also shown in the game's own frame profiler while that
     /// is recording, as the mod's name followed by the label. That one can also show other threads.
