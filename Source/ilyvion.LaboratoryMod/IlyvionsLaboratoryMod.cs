@@ -60,6 +60,11 @@ internal sealed class IlyvionsLaboratoryMod : IlyvionMod
 
     protected internal override void OnGameLoaded(Game game) => SavedModVersions.FindChanges();
 
+    internal void FindLogPublisher() =>
+        LogPublisher.Current = LogPublisher.Find(
+            (packageId, bind) => BindIntegration(packageId, bind)
+        );
+
     private void TurnOffModUpdates()
     {
         Settings.SetShowModUpdates(false);
@@ -85,6 +90,18 @@ internal static class LatePatching
         // Harmony.DEBUG = true;
         CustomFontPatches.ApplyIfEnabled(IlyvionsLaboratoryMod._mod.Harmony);
         // Harmony.DEBUG = false;
+    }
+}
+
+/// <summary>
+/// Looks up members of other mods that are only there after those mods' constructors have run.
+/// </summary>
+[StaticConstructorOnStartup]
+internal static class LateIntegrations
+{
+    static LateIntegrations()
+    {
+        IlyvionsLaboratoryMod._mod.FindLogPublisher();
     }
 }
 

@@ -203,4 +203,10 @@
     <ilyvion.Laboratory.Health.Settings.Copy>Copy health report</ilyvion.Laboratory.Health.Settings.Copy>
     <ilyvion.Laboratory.Health.Settings.Copy.Tip>Copy the problems found, the patches, integrations, version checks, running coroutines, use of cached values, injected fields and save conversions of each mod, the mods that changed since the loaded save was written, the game's version and the list of active mods, so you can paste them into a bug report.\n\nYour user name is removed from file paths in the report, and Steam IDs are removed. The report is always in English.</ilyvion.Laboratory.Health.Settings.Copy.Tip>
     <ilyvion.Laboratory.Health.Settings.Copy.Done>Copied the health report.</ilyvion.Laboratory.Health.Settings.Copy.Done>
+    <!-- Only shown if a mod that can upload the game's log is active -->
+    <ilyvion.Laboratory.Health.Settings.Share>Upload log with health report</ilyvion.Laboratory.Health.Settings.Share>
+    <!-- params: {0}: modName -->
+    <ilyvion.Laboratory.Health.Settings.Share.Tip>Write the health report to the game's log and open the window of {0} that uploads the log, to get a link that you can paste into a bug report. Nothing is uploaded until you confirm it there.\n\nThe report is at the end of the log. If the log is very long, its end is left out, unless you allow an unlimited log size in the options of that window.</ilyvion.Laboratory.Health.Settings.Share.Tip>
+    <!-- params: {0}: modName -->
+    <ilyvion.Laboratory.Health.Settings.Share.Failed>Could not open the window of {0}. The health report is in the game's log, with the error.</ilyvion.Laboratory.Health.Settings.Share.Failed>
 </LanguageData>

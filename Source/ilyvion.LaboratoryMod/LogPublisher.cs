@@ -1,0 +1,115 @@
+// LogPublisher.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+using ilyvion.Laboratory;
+
+namespace ilyvion.LaboratoryMod;
+
+/// <summary>
+/// Another mod that uploads the game's log and gives the player a link to it.
+/// </summary>
+/// <param name="ModName">The mod's name.</param>
+/// <param name="ShowPrompt">Opens the mod's window that asks whether to upload the log.</param>
+internal sealed record LogPublisher(string ModName, Action ShowPrompt)
+{
+    internal const string StandalonePackageId = "m00nl1ght.UnofficialUpdates.HugsLogPublisher";
+    internal const string HugsLibPackageId = "UnlimitedHugs.HugsLib";
+
+    private const string StandaloneAssemblyName = "HugsLogPublisher";
+    private const string PromptMethod = "ShowPublishPrompt";
+
+    // With both mods active, the standalone one replaces HugsLib's window with its own.
+    private static readonly (
+        string PackageId,
+        Func<OtherModMembers, Action> FindPrompt
+    )[] _supportedMods =
+    [
+        (StandalonePackageId, FindStandalonePrompt),
+        (HugsLibPackageId, FindHugsLibPrompt),
+    ];
+
+    /// <summary>
+    /// The one to use, or <see langword="null"/> if no supported mod is active.
+    /// </summary>
+    internal static LogPublisher? Current { get; set; }
+
+    /// <summary>
+    /// Finds the first supported mod that is active and has the expected members. Only works after
+    /// all mod classes have been created, since the standalone mod loads its assembly in its own.
+    /// </summary>
+    /// <param name="integrate">Calls <see cref="IlyvionMod.BindIntegration"/>.</param>
+    internal static LogPublisher? Find(
+        Func<string, Action<OtherModMembers>, ModIntegration> integrate
+    )
+    {
+        foreach (var (packageId, findPrompt) in _supportedMods)
+        {
+            if (Utils.FindActiveMod(packageId) == null)
+            {
+                continue;
+            }
+
+            Action? showPrompt = null;
+            var integration = integrate(packageId, members => showPrompt = findPrompt(members));
+            if (integration.Status == ModIntegrationStatus.Active && showPrompt != null)
+            {
+                return new(integration.ModName, showPrompt);
+            }
+        }
+        return null;
+    }
+
+    private static Action FindStandalonePrompt(OtherModMembers members)
+    {
+        const string TypeName = "HugsLogPublisher.LogPublisher";
+
+        // Other mods by the same author ship the assembly too. Only the newest copy is loaded, and
+        // it counts as an assembly of the mod that it is from.
+        var type =
+            LoadedModManager
+                .RunningModsListForReading.SelectMany(mod => mod.assemblies.loadedAssemblies)
+                .FirstOrDefault(assembly => assembly.GetName().Name == StandaloneAssemblyName)
+                ?.GetType(TypeName, throwOnError: false)
+            ?? members.RequireType(TypeName);
+        var instance = members.RequireField(type, "Instance");
+        var prompt = members.RequireMethod(type, PromptMethod, []);
+        return () => prompt.Invoke(instance.GetValue(null), null);
+    }
+
+    private static Action FindHugsLibPrompt(OtherModMembers members)
+    {
+        var controllerType = members.RequireType("HugsLib.HugsLibController");
+        var controller = members.RequireProperty(controllerType, "Instance");
+        var publisher = members.RequireProperty(controllerType, "LogUploader");
+        var prompt = members.RequireMethod(publisher.PropertyType, PromptMethod, []);
+        return () => prompt.Invoke(publisher.GetValue(controller.GetValue(null)), null);
+    }
+
+    /// <summary>
+    /// Writes a health report to the game's log, which is all that the other mod uploads, and opens
+    /// the other mod's window.
+    /// </summary>
+    internal void Share(string report)
+    {
+        var mod = IlyvionsLaboratoryMod._mod;
+
+        // The game stops logging after too many messages, until the count is reset.
+        Log.ResetMessageCount();
+        mod.LogMessage($"The player shares this mod health report:\n\n{report}");
+        try
+        {
+            ShowPrompt();
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - other mods' methods can throw anything
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            mod.LogException($"Could not open the window of {ModName} to upload the log", e);
+            Messages.Message(
+                LanguageData.Health.Settings.Share.Failed(ModName),
+                MessageTypeDefOf.RejectInput,
+                historical: false
+            );
+        }
+    }
+}

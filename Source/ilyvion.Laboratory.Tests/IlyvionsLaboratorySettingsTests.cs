@@ -312,6 +312,7 @@ internal sealed class IlyvionsLaboratorySettingsTests
         restorer.Set(() => SavedHealthReports.Current, v => SavedHealthReports.Current = v, null);
         restorer.Set(() => FakePatchProblems.Shown, v => FakePatchProblems.Shown = v, null);
         restorer.Set(() => RunningVersionChecks.All, v => RunningVersionChecks.All = v, []);
+        restorer.Set(() => LogPublisher.Current, v => LogPublisher.Current = v, null);
         restorer.OnDispose(UpdateNotifications.InvalidateAllUpdatesCache);
         return restorer;
     }
@@ -698,6 +699,67 @@ internal sealed class IlyvionsLaboratorySettingsTests
             ExpectContains(copied, $"[{mod.PackageIdPlayerFacing}]");
         }
         Expect.AreEqual(1, Messages.liveMessages.Count, "Messages shown");
+        Messages.liveMessages.Clear();
+    }
+
+    private const string ShareReportKey = "ilyvion.Laboratory.Health.Settings.Share";
+
+    [Test]
+    public static IEnumerator TheHealthReportIsInTheLogWhenTheLogPublisherOpens()
+    {
+        using var restorer = PinState();
+        List<string> loggedBefore = [];
+        LogPublisher.Current = new(
+            "Some Publisher",
+            () => loggedBefore = LogAssertions.LoggedTexts("</details>\n")
+        );
+        Log.Clear();
+
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), ShareReportKey);
+
+        Expect.AreEqual(1, loggedBefore.Count, "Reports logged before the window opens");
+        ExpectContains(
+            loggedBefore[0],
+            $"## Mod health report\n\nRimWorld {VersionControl.CurrentVersionStringWithRev}\n"
+        );
+        Expect.IsTrue(
+            _tooltips.Contains((ShareReportKey + ".Tip").Translate("Some Publisher")),
+            "The tooltip names the mod"
+        );
+        Expect.AreEqual(
+            SpaceBetween(ShowHealthKey, CopyReportKey),
+            SpaceBetween(CopyReportKey, ShareReportKey)
+        );
+        Expect.AreEqual(0, Messages.liveMessages.Count, "Messages shown");
+    }
+
+    [Test]
+    public static IEnumerator TheHealthReportCanOnlyBeSharedWithALogPublisher()
+    {
+        using var restorer = PinState();
+
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
+
+        Expect.IsFalse(_buttonLabels.Contains(ShareReportKey.Translate()), "The button is there");
+    }
+
+    [Test]
+    [ErrorsAllowed("Could not open the window of Some Publisher to upload the log")]
+    public static IEnumerator ThePlayerIsToldWhenTheLogPublisherFails()
+    {
+        using var restorer = PinState();
+        LogPublisher.Current = new(
+            "Some Publisher",
+            () => throw new InvalidOperationException("broken")
+        );
+
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), ShareReportKey);
+
+        Expect.AreEqual(1, Messages.liveMessages.Count, "Messages shown");
+        Expect.AreEqual(
+            (string)(ShareReportKey + ".Failed").Translate("Some Publisher"),
+            Messages.liveMessages[0].text
+        );
         Messages.liveMessages.Clear();
     }
 

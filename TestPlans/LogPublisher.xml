@@ -1,0 +1,28 @@
+<TestPlan>
+    <name>LogPublisher</name>
+    <jobs>
+        <li>
+            <name>Log Publisher integration</name>
+            <commandLineArgs>--test --where "class == LogPublisherTests"</commandLineArgs>
+            <loadWithMods>
+                <li>brrainz.harmony</li>
+                <li>ludeon.rimworld</li>
+                <li>ilyvion.laboratory</li>
+                <li>m00nl1ght.unofficialupdates.hugslogpublisher</li>
+            </loadWithMods>
+            <timeOut>600</timeOut>
+        </li>
+        <li>
+            <name>Log Publisher integration with another mod that has its assembly</name>
+            <commandLineArgs>--test --where "class == LogPublisherTests"</commandLineArgs>
+            <loadWithMods>
+                <li>brrainz.harmony</li>
+                <li>ludeon.rimworld</li>
+                <li>ilyvion.laboratory</li>
+                <li>m00nl1ght.mappreview</li>
+                <li>m00nl1ght.unofficialupdates.hugslogpublisher</li>
+            </loadWithMods>
+            <timeOut>600</timeOut>
+        </li>
+    </jobs>
+</TestPlan>

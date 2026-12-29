@@ -1,0 +1,17 @@
+<!-- HugsLib doesn't support RimWorld 1.7, so run this on 1.6. -->
+<TestPlan>
+    <name>HugsLib</name>
+    <jobs>
+        <li>
+            <name>HugsLib integration</name>
+            <commandLineArgs>--test --where "class == LogPublisherTests"</commandLineArgs>
+            <loadWithMods>
+                <li>brrainz.harmony</li>
+                <li>ludeon.rimworld</li>
+                <li>unlimitedhugs.hugslib</li>
+                <li>ilyvion.laboratory</li>
+            </loadWithMods>
+            <timeOut>600</timeOut>
+        </li>
+    </jobs>
+</TestPlan>

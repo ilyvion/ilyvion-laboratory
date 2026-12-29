@@ -7,7 +7,8 @@ namespace ilyvion.LaboratoryMod;
 
 /// <summary>
 /// The part of the settings page that sums up the mods' health, with buttons that open the
-/// <see cref="HealthWindow"/> and copy the <see cref="HealthReport"/>.
+/// <see cref="HealthWindow"/>, copy the <see cref="HealthReport"/> and, with a
+/// <see cref="LogPublisher"/>, share it.
 /// </summary>
 internal static class HealthSummarySection
 {
@@ -52,6 +53,18 @@ internal static class HealthSummarySection
         )
         {
             CopyReport(RunningHealthReport.Create(mods));
+        }
+
+        if (
+            LogPublisher.Current is { } publisher
+            && DoButton(
+                ref rect,
+                LanguageData.Health.Settings.Share.Self,
+                LanguageData.Health.Settings.Share.Tip(publisher.ModName)
+            )
+        )
+        {
+            publisher.Share(RunningHealthReport.Create(mods));
         }
     }
 
