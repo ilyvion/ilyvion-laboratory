@@ -51,8 +51,14 @@ public readonly ref struct ProfilerScope
 #if v1_7_OR_GREATER
         if (_isInFrameProfiler)
         {
-            FrameProfiler.LeaveScope();
+            LeaveFrameProfiler();
         }
 #endif
     }
+
+#if v1_7_OR_GREATER
+    // Not inlined, so that Dispose doesn't load the game's assemblies, which are missing in CI.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void LeaveFrameProfiler() => FrameProfiler.LeaveScope();
+#endif
 }
