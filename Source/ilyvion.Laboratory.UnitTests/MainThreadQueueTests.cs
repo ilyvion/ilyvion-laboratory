@@ -11,6 +11,7 @@ public sealed class MainThreadQueueTests : CoroutineTestBase
     private readonly DiagnosticsRegistry _registry = new();
     private readonly MainThreadQueue _queue = new();
     private readonly List<string> _ran = [];
+    private readonly CancellationTokenSource _cancellation = new();
     private object? _currentGame = new();
     private bool _isLoading;
 
@@ -22,6 +23,7 @@ public sealed class MainThreadQueueTests : CoroutineTestBase
     protected override void Dispose(bool disposing)
     {
         DiagnosticsRegistry.Current = _original;
+        _cancellation.Dispose();
         base.Dispose(disposing);
     }
 
@@ -182,5 +184,143 @@ public sealed class MainThreadQueueTests : CoroutineTestBase
         Drain();
 
         Assert.Empty(_ran);
+    }
+
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+
+    // Runs the queue on this thread until the other one is done, as the game does every frame.
+    private void DrainUntilDone(Task task)
+    {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        while (!task.IsCompleted)
+        {
+            Assert.True(stopwatch.Elapsed < Timeout, "The other thread is still waiting.");
+            Drain();
+            _ = Thread.Yield();
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AWaitingThreadGetsTheResultFromTheThreadThatRunsTheQueue(bool always)
+    {
+        var game = _currentGame;
+        var waiting = Task.Run(() =>
+            always
+                ? _queue.RunAndWaitAlways(() => Environment.CurrentManagedThreadId, default)
+                : _queue.RunAndWaitForGame(() => Environment.CurrentManagedThreadId, game, default)
+        );
+        var drainingThread = Environment.CurrentManagedThreadId;
+
+        DrainUntilDone(waiting);
+
+        Assert.Equal(drainingThread, await waiting.ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task AWaitingThreadGetsTheExceptionAndItIsNotReported()
+    {
+        static int ThrowsForCaller()
+        {
+            throw new InvalidOperationException("expected");
+        }
+        var waiting = Task.Run(() => _queue.RunAndWaitAlways(ThrowsForCaller, default));
+
+        DrainUntilDone(waiting);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => waiting);
+        Assert.Contains(nameof(ThrowsForCaller), exception.StackTrace, StringComparison.Ordinal);
+        Assert.Empty(_registry.GetEvents());
+    }
+
+    [Fact]
+    public async Task AThreadThatWaitsForAGameThatWasLeftIsReleased()
+    {
+        var oldGame = _currentGame;
+        _currentGame = new();
+        var waiting = Task.Run(() =>
+            _queue.RunAndWaitForGame(
+                () =>
+                {
+                    _ran.Add("old game");
+                    return 0;
+                },
+                oldGame,
+                default
+            )
+        );
+
+        DrainUntilDone(waiting);
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        Assert.Empty(_ran);
+    }
+
+    [Fact]
+    public async Task CancellingReleasesTheThreadAndKeepsTheFunctionFromRunning()
+    {
+        var waiting = Task.Run(() =>
+            _queue.RunAndWaitAlways(
+                () =>
+                {
+                    _ran.Add("cancelled");
+                    return 0;
+                },
+                _cancellation.Token
+            )
+        );
+
+        // Usually long enough for the function to be queued. If not, it never is.
+        _cancellation.CancelAfter(50);
+        Assert.Same(waiting, await Task.WhenAny(waiting, Task.Delay(Timeout)));
+        Drain();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        Assert.Empty(_ran);
+    }
+
+    [Fact]
+    public void NothingIsQueuedWithATokenThatIsAlreadyCancelled()
+    {
+        _ = Assert.ThrowsAny<OperationCanceledException>(() =>
+            _queue.RunAndWaitAlways(
+                () =>
+                {
+                    _ran.Add("cancelled");
+                    return 0;
+                },
+                new CancellationToken(canceled: true)
+            )
+        );
+
+        Drain();
+
+        Assert.Empty(_ran);
+    }
+
+    [Fact]
+    public async Task CancellingAFunctionThatHasStartedStillReturnsItsResult()
+    {
+        Task<int>? waiting = null;
+        var wasReleasedEarly = false;
+        waiting = Task.Run(() =>
+            _queue.RunAndWaitAlways(
+                () =>
+                {
+                    _cancellation.Cancel();
+                    // Enough time for the waiting thread to notice.
+                    Thread.Sleep(50);
+                    wasReleasedEarly = Volatile.Read(ref waiting)?.IsCompleted ?? false;
+                    return 7;
+                },
+                _cancellation.Token
+            )
+        );
+
+        DrainUntilDone(waiting);
+
+        Assert.Equal(7, await waiting.ConfigureAwait(true));
+        Assert.False(wasReleasedEarly);
     }
 }

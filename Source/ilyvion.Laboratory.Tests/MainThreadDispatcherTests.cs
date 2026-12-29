@@ -77,6 +77,97 @@ internal sealed class MainThreadDispatcherTests
     }
 
     [Test]
+    public static IEnumerator AnotherThreadCanWaitForResultsFromTheMainThread()
+    {
+        var waiting = Task.Run(() =>
+            MainThreadDispatcher.RunAndWait(() => UnityData.IsInMainThread)
+            && MainThreadDispatcher.RunAndWait(() => UnityData.IsInMainThread, Current.Game)
+            && MainThreadDispatcher.RunAndWaitAlways(() => UnityData.IsInMainThread)
+        );
+
+        yield return WaitUntil(() => waiting.IsCompleted);
+        Expect.IsTrue(waiting.Result);
+    }
+
+    [Test]
+    public static IEnumerator AnotherThreadCanWaitForActionsOnTheMainThread()
+    {
+        var ran = 0;
+        var ranOnMainThread = true;
+        void Action()
+        {
+            ran++;
+            ranOnMainThread &= UnityData.IsInMainThread;
+        }
+
+        var waiting = Task.Run(() =>
+        {
+            MainThreadDispatcher.RunAndWait(Action);
+            MainThreadDispatcher.RunAndWait(Action, Current.Game);
+            MainThreadDispatcher.RunAndWaitAlways(Action);
+            return ran;
+        });
+
+        yield return WaitUntil(() => waiting.IsCompleted);
+        Expect.AreEqual(3, waiting.Result);
+        Expect.IsTrue(ranOnMainThread);
+    }
+
+    // The wait would never end, since the queue isn't run while this thread is blocked.
+    [Test]
+    public static void WaitingOnTheMainThreadThrows()
+    {
+        var ran = false;
+        bool Function()
+        {
+            ran = true;
+            return ran;
+        }
+
+        _ = Expect.Throws<InvalidOperationException>(() =>
+            MainThreadDispatcher.RunAndWait(Function)
+        );
+        _ = Expect.Throws<InvalidOperationException>(() =>
+            MainThreadDispatcher.RunAndWait(Function, null)
+        );
+        _ = Expect.Throws<InvalidOperationException>(() =>
+            MainThreadDispatcher.RunAndWaitAlways(Function)
+        );
+        MainThreadDispatcher.Drain();
+        Expect.IsFalse(ran);
+    }
+
+    // The loading screen would never end, since the queue isn't run before the event is done.
+    [Test]
+    public static IEnumerator WaitingInAnAsynchronousLongEventThrows()
+    {
+        Exception? thrown = null;
+        var isDone = false;
+        LongEventHandler.QueueLongEvent(
+            () =>
+            {
+                // Lets the test fail, not hang, if the call waits.
+                using CancellationTokenSource source = new(TimeSpan.FromSeconds(5));
+                try
+                {
+                    _ = MainThreadDispatcher.RunAndWaitAlways(() => true, source.Token);
+                }
+                catch (Exception e)
+                {
+                    thrown = e;
+                }
+                Volatile.Write(ref isDone, true);
+            },
+            "LoadingLongEvent",
+            doAsynchronously: true,
+            exceptionHandler: null
+        );
+
+        yield return WaitUntil(() => Volatile.Read(ref isDone));
+        Expect.IsTrue(thrown is InvalidOperationException);
+    }
+
+    [Test]
     public static void ActionsOfAGameThatWasLeftAreDropped()
     {
         List<string> ran = [];
@@ -157,5 +248,21 @@ internal sealed class MainThreadDispatcherTests
         _ = Expect.Throws<ArgumentNullException>(() => MainThreadDispatcher.Enqueue(null!));
         _ = Expect.Throws<ArgumentNullException>(() => MainThreadDispatcher.Enqueue(null!, null));
         _ = Expect.Throws<ArgumentNullException>(() => MainThreadDispatcher.EnqueueAlways(null!));
+        _ = Expect.Throws<ArgumentNullException>(() =>
+            MainThreadDispatcher.RunAndWait((Func<int>)null!)
+        );
+        _ = Expect.Throws<ArgumentNullException>(() =>
+            MainThreadDispatcher.RunAndWait((Func<int>)null!, null)
+        );
+        _ = Expect.Throws<ArgumentNullException>(() =>
+            MainThreadDispatcher.RunAndWaitAlways((Func<int>)null!)
+        );
+        _ = Expect.Throws<ArgumentNullException>(() => MainThreadDispatcher.RunAndWait(null!));
+        _ = Expect.Throws<ArgumentNullException>(() =>
+            MainThreadDispatcher.RunAndWait(null!, null)
+        );
+        _ = Expect.Throws<ArgumentNullException>(() =>
+            MainThreadDispatcher.RunAndWaitAlways(null!)
+        );
     }
 }

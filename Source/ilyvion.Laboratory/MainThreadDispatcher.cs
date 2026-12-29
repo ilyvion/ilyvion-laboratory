@@ -14,8 +14,13 @@ namespace ilyvion.Laboratory;
 /// is logged as an error, shown in the mod health window, and doesn't stop the others. One that is
 /// queued by another action runs in a later frame.
 /// <para>
-/// All methods can be called from any thread. In a coroutine, use
+/// All methods that queue an action can be called from any thread. In a coroutine, use
 /// <see cref="Coroutines.ResumeWhenTaskCompleted"/> to wait for work on another thread.
+/// </para>
+/// <para>
+/// Work on another thread that needs something from the game before it can go on can get it with
+/// <see cref="RunAndWait{T}(Func{T}, CancellationToken)"/>, which blocks that thread until the main
+/// thread has run a function.
 /// </para>
 /// <para>
 /// Unity only allows most GUI functions, such as <see cref="GUI.FocusControl"/>, while it handles a
@@ -124,6 +129,209 @@ public static class MainThreadDispatcher
     }
 
     /// <summary>
+    /// Runs a function that belongs to the current game, or to the main menu if there is no game, on
+    /// the main thread and returns its result. The calling thread is blocked until then.
+    /// </summary>
+    /// <remarks>
+    /// The function runs together with the actions queued with <see cref="Enqueue(Action)"/>, so
+    /// getting the result can take a frame, and a loading screen makes it take until the loading is
+    /// done. An exception that the function throws is thrown on the calling thread, and neither
+    /// logged nor shown in the mod health window.
+    /// <para>
+    /// The main thread must never wait for the calling thread, such as with
+    /// <see cref="Task.Wait()"/> or <see cref="Thread.Join()"/>, since the game then hangs. The same
+    /// goes for the action of an asynchronous long event. The wait also doesn't end when the game is
+    /// closed, so call this from a background thread, such as with <see cref="Task.Run(Action)"/>.
+    /// </para>
+    /// <para>
+    /// This only looks at which game is the current one when it is called. If the player may leave
+    /// the game before that, use the overload that takes a game.
+    /// </para>
+    /// </remarks>
+    /// <typeparam name="T">The type of the result.</typeparam>
+    /// <param name="function">The function to run on the main thread.</param>
+    /// <param name="cancellationToken">
+    /// Ends the wait, and keeps the function from running. If it has already started, the wait goes
+    /// on until it is done, and its result is returned.
+    /// </param>
+    /// <returns>What <paramref name="function"/> returned.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="function"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// This was called on the main thread, or on the thread of an asynchronous long event, where the
+    /// wait would never end.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// <paramref name="cancellationToken"/> was cancelled, or the player has left or loaded a game
+    /// before the function's turn. The function hasn't run then.
+    /// </exception>
+    [SinceVersion(0, 39, 0)]
+    public static T RunAndWait<T>(
+        Func<T> function,
+        CancellationToken cancellationToken = default
+    ) => RunAndWait(function, Current.Game, cancellationToken);
+
+    /// <summary>
+    /// Runs a function that belongs to the given game on the main thread and returns its result. The
+    /// calling thread is blocked until then.
+    /// </summary>
+    /// <remarks>
+    /// <inheritdoc cref="RunAndWait{T}(Func{T}, CancellationToken)" path="/remarks/node()[not(self::para[2])]"/>
+    /// </remarks>
+    /// <typeparam name="T">The type of the result.</typeparam>
+    /// <param name="function">The function to run on the main thread.</param>
+    /// <param name="game">
+    /// <inheritdoc cref="Enqueue(Action, Game)" path="/param[@name='game']"/>
+    /// </param>
+    /// <param name="cancellationToken">
+    /// <inheritdoc cref="RunAndWait{T}(Func{T}, CancellationToken)" path="/param[@name='cancellationToken']"/>
+    /// </param>
+    /// <returns>What <paramref name="function"/> returned.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="function"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// This was called on the main thread, or on the thread of an asynchronous long event, where the
+    /// wait would never end.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// <paramref name="cancellationToken"/> was cancelled, or <paramref name="game"/> wasn't the
+    /// current game when the function's turn came. The function hasn't run then.
+    /// </exception>
+    [SinceVersion(0, 39, 0)]
+    public static T RunAndWait<T>(
+        Func<T> function,
+        Game? game,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        ThrowIfWaitWouldNeverEnd();
+        return Queue.RunAndWaitForGame(function, game, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs a function on the main thread, even if the player leaves or loads a game before its
+    /// turn, and returns its result. The calling thread is blocked until then. The function must not
+    /// rely on anything from the game it was queued in.
+    /// </summary>
+    /// <remarks>
+    /// <inheritdoc cref="RunAndWait{T}(Func{T}, CancellationToken)" path="/remarks/node()[not(self::para[2])]"/>
+    /// </remarks>
+    /// <typeparam name="T">The type of the result.</typeparam>
+    /// <param name="function">The function to run on the main thread.</param>
+    /// <param name="cancellationToken">
+    /// <inheritdoc cref="RunAndWait{T}(Func{T}, CancellationToken)" path="/param[@name='cancellationToken']"/>
+    /// </param>
+    /// <returns>What <paramref name="function"/> returned.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="function"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// This was called on the main thread, or on the thread of an asynchronous long event, where the
+    /// wait would never end.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// <paramref name="cancellationToken"/> was cancelled. The function hasn't run then.
+    /// </exception>
+    [SinceVersion(0, 39, 0)]
+    public static T RunAndWaitAlways<T>(
+        Func<T> function,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        ThrowIfWaitWouldNeverEnd();
+        return Queue.RunAndWaitAlways(function, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs an action that belongs to the current game, or to the main menu if there is no game, on
+    /// the main thread. The calling thread is blocked until it is done.
+    /// </summary>
+    /// <remarks>
+    /// This works like <see cref="RunAndWait{T}(Func{T}, CancellationToken)"/>, whose remarks say
+    /// when the wait would never end.
+    /// </remarks>
+    /// <param name="action">The action to run on the main thread.</param>
+    /// <param name="cancellationToken">
+    /// Ends the wait, and keeps the action from running. If it has already started, the wait goes on
+    /// until it is done.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="action"/> is null.</exception>
+    /// <inheritdoc cref="RunAndWait{T}(Func{T}, CancellationToken)" path="/exception[position() > 1]"/>
+    [SinceVersion(0, 39, 0)]
+    public static void RunAndWait(Action action, CancellationToken cancellationToken = default) =>
+        RunAndWait(action, Current.Game, cancellationToken);
+
+    /// <summary>
+    /// Runs an action that belongs to the given game on the main thread. The calling thread is
+    /// blocked until it is done.
+    /// </summary>
+    /// <inheritdoc cref="RunAndWait(Action, CancellationToken)" path="/remarks"/>
+    /// <param name="action">The action to run on the main thread.</param>
+    /// <param name="game">
+    /// <inheritdoc cref="Enqueue(Action, Game)" path="/param[@name='game']"/>
+    /// </param>
+    /// <param name="cancellationToken">
+    /// <inheritdoc cref="RunAndWait(Action, CancellationToken)" path="/param[@name='cancellationToken']"/>
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="action"/> is null.</exception>
+    /// <inheritdoc cref="RunAndWait{T}(Func{T}, Game, CancellationToken)" path="/exception[position() > 1]"/>
+    [SinceVersion(0, 39, 0)]
+    public static void RunAndWait(
+        Action action,
+        Game? game,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        _ = RunAndWait(WithResult(action), game, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs an action on the main thread, even if the player leaves or loads a game before its turn.
+    /// The calling thread is blocked until it is done. The action must not rely on anything from the
+    /// game it was queued in.
+    /// </summary>
+    /// <inheritdoc cref="RunAndWait(Action, CancellationToken)" path="/remarks"/>
+    /// <param name="action">The action to run on the main thread.</param>
+    /// <param name="cancellationToken">
+    /// <inheritdoc cref="RunAndWait(Action, CancellationToken)" path="/param[@name='cancellationToken']"/>
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="action"/> is null.</exception>
+    /// <inheritdoc cref="RunAndWaitAlways{T}(Func{T}, CancellationToken)" path="/exception[position() > 1]"/>
+    [SinceVersion(0, 39, 0)]
+    public static void RunAndWaitAlways(
+        Action action,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        _ = RunAndWaitAlways(WithResult(action), cancellationToken);
+    }
+
+    private static Func<bool> WithResult(Action action) =>
+        () =>
+        {
+            action();
+            return true;
+        };
+
+    // Queued actions neither run while the main thread is blocked nor before a long event is done.
+    private static void ThrowIfWaitWouldNeverEnd()
+    {
+        if (UnityData.IsInMainThread)
+        {
+            throw new InvalidOperationException(
+                "Can't wait for the main thread on the main thread itself. Call the function directly."
+            );
+        }
+        if (LongEventHandler.eventThread == Thread.CurrentThread)
+        {
+            throw new InvalidOperationException(
+                "Can't wait for the main thread in a long event, since nothing is run there until "
+                    + "the event is done."
+            );
+        }
+    }
+
+    /// <summary>
     /// Runs the queued actions. Must be called on the main thread, once per frame.
     /// </summary>
     internal static void Drain() => Drain(Queue);
@@ -144,7 +352,12 @@ public static class MainThreadDispatcher
 /// </summary>
 internal sealed class MainThreadQueue
 {
-    private readonly record struct Entry(Action Action, object? Game, bool RunsInAnyGame);
+    private readonly record struct Entry(
+        Action Action,
+        object? Game,
+        bool RunsInAnyGame,
+        Action? Dropped = null
+    );
 
     private readonly ConcurrentQueue<Entry> _entries = new();
 
@@ -153,6 +366,31 @@ internal sealed class MainThreadQueue
 
     internal void EnqueueAlways(Action action) =>
         _entries.Enqueue(new(action, Game: null, RunsInAnyGame: true));
+
+    /// <summary>
+    /// Queues a function and blocks until <see cref="Drain"/>, called on another thread, has run or
+    /// dropped it.
+    /// </summary>
+    internal T RunAndWaitForGame<T>(
+        Func<T> function,
+        object? game,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        WaitingCall<T> call = new(function);
+        _entries.Enqueue(new(call.Run, game, RunsInAnyGame: false, call.Drop));
+        return call.Wait(cancellationToken);
+    }
+
+    /// <inheritdoc cref="RunAndWaitForGame"/>
+    internal T RunAndWaitAlways<T>(Func<T> function, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        WaitingCall<T> call = new(function);
+        _entries.Enqueue(new(call.Run, Game: null, RunsInAnyGame: true));
+        return call.Wait(cancellationToken);
+    }
 
     /// <summary>
     /// Runs the actions that were queued before this call, until there are none left or
@@ -171,6 +409,7 @@ internal sealed class MainThreadQueue
             }
             if (!entry.RunsInAnyGame && !ReferenceEquals(entry.Game, getCurrentGame()))
             {
+                entry.Dropped?.Invoke();
                 continue;
             }
 
@@ -204,6 +443,62 @@ internal sealed class MainThreadQueue
                 )
             );
             Logger.LogError($"The action {name}, {origin}, failed:\n{e}");
+        }
+    }
+
+    /// <summary>
+    /// A queued function that a thread waits for. It is run, dropped or cancelled, whichever comes
+    /// first, and the other two then do nothing.
+    /// </summary>
+    private sealed class WaitingCall<T>(Func<T> function)
+    {
+        private readonly TaskCompletionSource<T> _completion = new();
+        private int _isSettled;
+
+        private bool TrySettle() => Interlocked.Exchange(ref _isSettled, 1) == 0;
+
+        internal void Run()
+        {
+            if (!TrySettle())
+            {
+                return;
+            }
+            try
+            {
+                _completion.SetResult(function());
+            }
+#pragma warning disable CA1031 // Do not catch general exception types - it is thrown again on the waiting thread
+            catch (Exception e)
+#pragma warning restore CA1031
+            {
+                _completion.SetException(e);
+            }
+        }
+
+        internal void Drop()
+        {
+            if (TrySettle())
+            {
+                _completion.SetException(
+                    new OperationCanceledException(
+                        "The game that this was queued for is no longer the current one."
+                    )
+                );
+            }
+        }
+
+        internal T Wait(CancellationToken cancellationToken)
+        {
+            try
+            {
+                // Unlike Task.Wait, this doesn't throw the function's exception.
+                _ = Task.WaitAny([_completion.Task], cancellationToken);
+            }
+            catch (OperationCanceledException) when (!TrySettle())
+            {
+                // The function has already started, so the caller gets its result.
+            }
+            return _completion.Task.GetAwaiter().GetResult();
         }
     }
 }
