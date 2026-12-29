@@ -1,4 +1,7 @@
-﻿using System.Diagnostics;
+﻿// IlyvionMod.cs
+// Copyright (c) 2024–2026 Alexander Krivács Schrøder
+
+using System.Diagnostics;
 
 [assembly: InternalsVisibleTo("ilyvion.LaboratoryMod")]
 [assembly: InternalsVisibleTo("ilyvion.Laboratory.BridgeTools")]

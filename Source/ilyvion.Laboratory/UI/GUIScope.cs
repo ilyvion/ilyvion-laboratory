@@ -1,5 +1,6 @@
+// GUIScope.cs
 // Copyright (c) 2023 bradson
-// Copyright (c) 2024 Alexander Krivács Schrøder
+// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
 // Taken from
 // <https://github.com/bbradson/Adaptive-Storage-Framework/blob/main/Source/GUIScope.cs>
 // and adapted to my needs

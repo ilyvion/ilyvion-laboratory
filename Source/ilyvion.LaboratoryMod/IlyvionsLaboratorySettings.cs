@@ -1,3 +1,6 @@
+// IlyvionsLaboratorySettings.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
 using ilyvion.Laboratory;
 using ilyvion.Laboratory.UI;
 

@@ -1,3 +1,6 @@
+// Patch_UpdateUtil_DoUpdateListing.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
 namespace ilyvion.LaboratoryMod.TabulaRasa;
 
 /// <summary>

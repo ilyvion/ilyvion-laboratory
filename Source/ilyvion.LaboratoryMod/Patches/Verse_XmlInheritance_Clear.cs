@@ -1,3 +1,6 @@
+// Verse_XmlInheritance_Clear.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
 namespace ilyvion.LaboratoryMod;
 
 [HarmonyPatch(typeof(XmlInheritance), nameof(XmlInheritance.Clear))]

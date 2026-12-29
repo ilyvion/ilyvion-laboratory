@@ -1,3 +1,6 @@
+// OrderedEnumerable.cs
+// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
+
 namespace ilyvion.Laboratory;
 
 // Source: <https://github.com/LogosBible/Logos.Utility/blob/master/src/Logos.Utility/OrderedEnumerable.cs>

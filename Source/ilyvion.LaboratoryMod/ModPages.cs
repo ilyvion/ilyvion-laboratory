@@ -1,3 +1,6 @@
+// ModPages.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
 using System.Text.RegularExpressions;
 using ilyvion.Laboratory;
 using ilyvion.Laboratory.Extensions;

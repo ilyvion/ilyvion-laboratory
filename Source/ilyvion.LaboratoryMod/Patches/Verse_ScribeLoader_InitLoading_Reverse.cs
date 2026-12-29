@@ -1,3 +1,6 @@
+// Verse_ScribeLoader_InitLoading_Reverse.cs
+// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
+
 using System.Reflection.Emit;
 using ilyvion.Laboratory;
 using Logger = ilyvion.Laboratory.Logger;

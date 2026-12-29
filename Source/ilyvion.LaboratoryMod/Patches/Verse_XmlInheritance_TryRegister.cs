@@ -1,3 +1,6 @@
+// Verse_XmlInheritance_TryRegister.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
 using System.Xml;
 using XmlInheritanceNode = Verse.XmlInheritance.XmlInheritanceNode;
 

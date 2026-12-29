@@ -1,3 +1,6 @@
+// CodeInstructionsExtensions.cs
+// Copyright (c) 2025–2026 Alexander Krivács Schrøder
+
 using System.Reflection.Emit;
 
 namespace ilyvion.Laboratory;

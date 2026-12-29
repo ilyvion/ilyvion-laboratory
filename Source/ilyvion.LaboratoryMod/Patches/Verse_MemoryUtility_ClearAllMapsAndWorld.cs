@@ -1,3 +1,6 @@
+// Verse_MemoryUtility_ClearAllMapsAndWorld.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
 using ilyvion.Laboratory;
 using ilyvion.Laboratory.Coroutines;
 using Verse.Profile;

@@ -1,5 +1,5 @@
 // Verse_BackCompatibility_GetBackCompatibleType.cs
-// Copyright (c) 2024 Alexander Krivács Schrøder
+// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
 
 using System.Xml;
 using ilyvion.Laboratory;

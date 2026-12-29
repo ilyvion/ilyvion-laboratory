@@ -1,3 +1,6 @@
+// MultiTickCoroutines.cs
+// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
+
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;

@@ -1,3 +1,6 @@
+// CircularBuffer.cs
+// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
+
 // Sourced from <https://github.com/joaoportela/CircularBuffer-CSharp>
 
 namespace ilyvion.Laboratory.Collections;

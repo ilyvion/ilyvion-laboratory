@@ -1,3 +1,6 @@
+// SinceVersionAttribute.cs
+// Copyright (c) 2025–2026 Alexander Krivács Schrøder
+
 namespace ilyvion.Laboratory;
 
 [SinceVersion(0, 19, 0)]

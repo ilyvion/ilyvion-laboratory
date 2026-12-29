@@ -1,3 +1,6 @@
+// Scribe_CircularBuffer.cs
+// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
+
 namespace ilyvion.Laboratory.Collections;
 
 #pragma warning disable CA1707

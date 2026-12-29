@@ -1,3 +1,6 @@
+// GraphScale.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
 namespace ilyvion.Laboratory.UI;
 
 /// <summary>The part of the y axis a graph shows, and the distance between its ticks.</summary>

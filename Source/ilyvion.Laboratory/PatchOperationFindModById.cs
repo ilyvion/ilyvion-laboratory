@@ -1,3 +1,6 @@
+// PatchOperationFindModById.cs
+// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
+
 using System.Xml;
 
 namespace ilyvion.Laboratory;

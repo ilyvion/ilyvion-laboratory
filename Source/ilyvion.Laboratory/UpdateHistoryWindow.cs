@@ -1,3 +1,6 @@
+// UpdateHistoryWindow.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
 using ilyvion.Laboratory.UI;
 
 namespace ilyvion.Laboratory;

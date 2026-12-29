@@ -1,3 +1,6 @@
+// IlyvionsLaboratoryMod.cs
+// Copyright (c) 2024–2026 Alexander Krivács Schrøder
+
 using ilyvion.Laboratory;
 
 [assembly: InternalsVisibleTo("ilyvion.Laboratory.Tests")]

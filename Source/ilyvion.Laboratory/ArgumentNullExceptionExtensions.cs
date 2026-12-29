@@ -1,3 +1,6 @@
+// ArgumentNullExceptionExtensions.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
 #if !v1_7_OR_GREATER
 using System.Diagnostics.CodeAnalysis;
 

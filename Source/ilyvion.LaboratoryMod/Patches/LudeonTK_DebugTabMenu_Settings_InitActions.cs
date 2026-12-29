@@ -1,3 +1,6 @@
+// LudeonTK_DebugTabMenu_Settings_InitActions.cs
+// Copyright (c) 2024–2026 Alexander Krivács Schrøder
+
 #if !v1_3
 #if !v1_4
 using LudeonTK;

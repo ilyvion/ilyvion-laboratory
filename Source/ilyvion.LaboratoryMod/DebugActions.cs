@@ -1,3 +1,6 @@
+// DebugActions.cs
+// Copyright (c) 2024–2026 Alexander Krivács Schrøder
+
 using ilyvion.Laboratory;
 using ilyvion.Laboratory.Coroutines;
 #if !v1_3 && !v1_4

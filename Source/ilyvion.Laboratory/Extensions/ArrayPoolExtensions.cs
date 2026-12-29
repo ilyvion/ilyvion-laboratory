@@ -1,3 +1,6 @@
+// ArrayPoolExtensions.cs
+// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
+
 using System.Buffers;
 
 namespace ilyvion.Laboratory.Extensions;

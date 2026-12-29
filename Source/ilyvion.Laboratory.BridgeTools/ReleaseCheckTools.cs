@@ -1,3 +1,6 @@
+// ReleaseCheckTools.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
 using ilyvion.Laboratory.Coroutines;
 using ilyvion.LaboratoryMod;
 using RimBridgeServer.Sdk;

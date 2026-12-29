@@ -1,3 +1,6 @@
+// Verse_XmlInheritance_GetBestParentFor.cs
+// Copyright (c) 2025–2026 Alexander Krivács Schrøder
+
 using ilyvion.Laboratory.ParentNameHandlers;
 using Logger = ilyvion.Laboratory.Logger;
 using XmlInheritanceNode = Verse.XmlInheritance.XmlInheritanceNode;

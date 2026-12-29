@@ -1,4 +1,7 @@
-﻿// Parts of the code:
+﻿// RectExtensions.cs
+// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
+
+// Parts of the code:
 // Copyright Karel Kroeze, 2020-2020
 
 namespace ilyvion.Laboratory.Extensions;

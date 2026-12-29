@@ -1,3 +1,6 @@
+// IlyvionWidgets.cs
+// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
+
 // Parts of the code:
 // Copyright Karel Kroeze, 2017-2020
 

@@ -1,5 +1,5 @@
 // WeakTable.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2025–2026 Alexander Krivács Schrøder
 
 using System.Diagnostics.CodeAnalysis;
 

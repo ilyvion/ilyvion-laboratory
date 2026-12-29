@@ -1,3 +1,6 @@
+// Verse_ScribeSaver_InitSaving_Reverse.cs
+// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
+
 using System.Reflection.Emit;
 using System.Xml;
 using ilyvion.Laboratory;

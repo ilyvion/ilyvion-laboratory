@@ -1,4 +1,7 @@
-﻿// Parts of the code:
+﻿// StringExtensions.cs
+// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
+
+// Parts of the code:
 // Copyright Karel Kroeze, 2020-2020
 
 using ilyvion.Laboratory.UI;
