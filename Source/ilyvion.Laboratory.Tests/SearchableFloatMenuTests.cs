@@ -310,6 +310,143 @@ internal sealed class SearchableFloatMenuTests
     }
 
     [Test]
+    public static IEnumerator EnterChoosesTheOnlyMatchInsideNestedSubmenus()
+    {
+        var chosen = new List<string>();
+        var inner = new FloatSubMenu(
+            "Inner",
+            [Option("Stone"), new FloatMenuOption("Treasure", () => chosen.Add("Treasure"))]
+        );
+        var outer = new FloatSubMenu("Outer", [Option("Wood"), inner]);
+        var menu = Open(outer, Option("Plain"));
+        yield return Type("treasure");
+
+        yield return PressEnter();
+        yield return WaitForRepaint();
+        Expect.AreEqual("Inner", ShownInLastSubmenu());
+
+        _isEnterUsed = false;
+        yield return PressEnter();
+        yield return WaitForRepaint();
+        Expect.IsTrue(_isEnterUsed);
+        Expect.IsTrue(outer.IsSubMenuOpen);
+        Expect.AreEqual("Treasure", ShownInLastSubmenu());
+        Expect.AreEqual(0, chosen.Count);
+
+        _isEnterUsed = false;
+        yield return PressEnter();
+        Expect.IsTrue(_isEnterUsed);
+        Expect.AreEqual("Treasure", string.Join(",", chosen));
+        Expect.IsFalse(menu.IsOpen);
+        Expect.IsFalse(outer.IsSubMenuOpen);
+        Expect.IsFalse(inner.IsSubMenuOpen);
+    }
+
+    [Test]
+    public static IEnumerator SubmenuOpenedWithTheMouseShowsOnlyTheMatchesUntilTheSearchIsCleared()
+    {
+        var subMenu = new FloatSubMenu("Sub", [Option("Treasure"), Option("Stone")]);
+        var menu = Open(subMenu, Option("Plain"));
+        yield return Type("treasure");
+
+        MoveOverFirstOption(menu);
+        yield return WaitForRepaint();
+        Expect.AreEqual("Treasure", ShownInLastSubmenu());
+
+        MoveOverSearchField(menu);
+        yield return Type("");
+        MoveOverFirstOption(menu);
+        yield return WaitForRepaint();
+        Expect.AreEqual("Treasure,Stone", ShownInLastSubmenu());
+    }
+
+    [Test]
+    public static IEnumerator SubmenuWhoseLabelMatchesShowsAllOfItsOptions()
+    {
+        var inner = new FloatSubMenu("Inner", [Option("Gold"), Option("Silver")]);
+        var outer = new FloatSubMenu("Treasure", [inner, Option("Treasure map")]);
+        var menu = Open(outer, Option("Plain"));
+        yield return Type("treasure");
+
+        yield return PressEnter();
+        yield return WaitForRepaint();
+        Expect.AreEqual("Inner,Treasure map", ShownInLastSubmenu());
+
+        MoveOverFirstOption(LastSubmenu());
+        yield return WaitForRepaint();
+        Expect.AreEqual("Gold,Silver", ShownInLastSubmenu());
+        Expect.IsTrue(menu.IsOpen);
+    }
+
+    [Test]
+    public static IEnumerator EnterKeepsASubmenuWithSeveralMatchesOpen()
+    {
+        var chosen = 0;
+        var subMenu = new FloatSubMenu(
+            "Sub",
+            [
+                new FloatMenuOption("Treasure", () => chosen++),
+                new FloatMenuOption("Treasure map", () => chosen++),
+                Option("Stone"),
+            ]
+        );
+        var menu = Open(subMenu, Option("Plain"));
+        yield return Type("treasure");
+        yield return PressEnter();
+        yield return WaitForRepaint();
+        Expect.IsTrue(subMenu.IsSubMenuOpen);
+
+        _isEnterUsed = false;
+        yield return PressEnter();
+
+        Expect.IsTrue(_isEnterUsed);
+        Expect.IsTrue(subMenu.IsSubMenuOpen);
+        Expect.IsTrue(menu.IsOpen);
+        Expect.AreEqual(0, chosen);
+    }
+
+    [Test]
+    public static IEnumerator EnterDoesNotChooseInASubmenuWhileOptionsOutsideItMatch()
+    {
+        var chosen = 0;
+        var subMenu = new FloatSubMenu(
+            "Sub",
+            [new FloatMenuOption("Treasure", () => chosen++), Option("Stone")]
+        );
+        var menu = Open(subMenu, Option("Treasure map"));
+        yield return Type("treasure");
+        // Options move under the mouse while the player types, which can open a submenu unasked.
+        MoveOverFirstOption(menu);
+        yield return WaitForRepaint();
+        Expect.IsTrue(subMenu.IsSubMenuOpen);
+
+        yield return PressEnter();
+
+        Expect.IsTrue(_isEnterUsed);
+        Expect.AreEqual(0, chosen);
+        Expect.IsTrue(subMenu.IsSubMenuOpen);
+        Expect.IsTrue(menu.IsOpen);
+    }
+
+    [Test]
+    public static IEnumerator EnterDoesNotChooseADisabledOptionInASubmenu()
+    {
+        var subMenu = new FloatSubMenu(
+            "Sub",
+            [new FloatMenuOption("Treasure", null), Option("Stone")]
+        );
+        var menu = Open(subMenu, Option("Plain"));
+        yield return Type("treasure");
+        yield return PressEnter();
+        yield return WaitForRepaint();
+
+        yield return PressEnter();
+
+        Expect.IsTrue(subMenu.IsSubMenuOpen);
+        Expect.IsTrue(menu.IsOpen);
+    }
+
+    [Test]
     public IEnumerator SearchFieldFadesWithTheMenu()
     {
         Hook(
@@ -384,6 +521,26 @@ internal sealed class SearchableFloatMenuTests
     /// <summary>The labels of the options below the search field.</summary>
     private static string Shown(SearchableFloatMenu menu) =>
         string.Join(",", menu.options.Skip(1).Select(option => option.Label));
+
+    /// <summary>The submenu that was opened last.</summary>
+    private static FloatSubMenu.SubMenuWindow LastSubmenu() =>
+        Find
+            .WindowStack.Windows.OfType<FloatSubMenu.SubMenuWindow>()
+            .OrderByDescending(window => window.ID)
+            .First();
+
+    private static string ShownInLastSubmenu() =>
+        string.Join(",", LastSubmenu().options.Select(option => option.Label));
+
+    private static void MoveOverSearchField(SearchableFloatMenu menu) =>
+        _mouse = menu.windowRect.position + new Vector2(20f, 10f);
+
+    /// <summary>Moves the mouse over the first option, below the search field if there is one.</summary>
+    private static void MoveOverFirstOption(FloatMenu menu)
+    {
+        var fieldHeight = menu is SearchableFloatMenu ? menu.options[0].RequiredHeight : 0f;
+        _mouse = menu.windowRect.position + new Vector2(20f, fieldHeight + 10f);
+    }
 
     private static IEnumerator Type(string text)
     {

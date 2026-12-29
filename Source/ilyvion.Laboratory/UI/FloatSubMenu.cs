@@ -11,6 +11,10 @@ namespace ilyvion.Laboratory.UI;
 /// It works in any <see cref="FloatMenu"/>. Choosing an option in a submenu closes all of the menus.
 /// While a submenu is open, <see cref="FloatMenu.vanishIfMouseDistant"/> is off for the menu that it
 /// was opened from, and the menus fade and close together as the mouse moves away from all of them.
+/// <para>
+/// In a <see cref="SearchableFloatMenu"/>, the submenu opens with only the options that match the
+/// search, unless the text of this option matches too.
+/// </para>
 /// </remarks>
 [SinceVersion(0, 37, 0)]
 public sealed class FloatSubMenu : FloatMenuOption
@@ -191,8 +195,23 @@ public sealed class FloatSubMenu : FloatMenuOption
         // The submenu takes over the parent's settings while it is open, so there can only be one.
         CloseSubMenuOf(parentMenu);
 
-        subMenu = new SubMenuWindow(this, parentMenu, screenRect);
+        subMenu = new SubMenuWindow(this, parentMenu, screenRect, GetFilterFor(parentMenu));
         Find.WindowStack.Add(subMenu);
+    }
+
+    /// <summary>
+    /// The search that the options of the submenu have to match, or <see langword="null"/> to show all
+    /// of them, as when this option or a submenu that it is in matches the search itself.
+    /// </summary>
+    private QuickSearchFilter? GetFilterFor(FloatMenu parentMenu)
+    {
+        var filter = parentMenu switch
+        {
+            SearchableFloatMenu { Search.filter: { Active: true } active } => active,
+            SubMenuWindow parent => parent.Filter,
+            _ => null,
+        };
+        return filter?.Matches(Label) == false ? filter : null;
     }
 
     private void CloseSubMenu()
@@ -233,12 +252,22 @@ public sealed class FloatSubMenu : FloatMenuOption
         private bool vanishWithParents;
         private bool parentVanished;
 
-        internal SubMenuWindow(FloatSubMenu owner, FloatMenu parentMenu, Rect ownerScreenRect)
-            : base(owner.options)
+        internal SubMenuWindow(
+            FloatSubMenu owner,
+            FloatMenu parentMenu,
+            Rect ownerScreenRect,
+            QuickSearchFilter? filter
+        )
+            : base(
+                filter == null
+                    ? owner.options
+                    : [.. owner.options.Where(o => SearchableFloatMenu.Matches(o, filter))]
+            )
         {
             this.owner = owner;
             this.ownerScreenRect = ownerScreenRect;
             ParentMenu = parentMenu;
+            Filter = filter;
             givesColonistOrders = parentMenu.givesColonistOrders;
             vanishIfMouseDistant = false;
             onlyOneOfTypeAllowed = false;
@@ -247,8 +276,29 @@ public sealed class FloatSubMenu : FloatMenuOption
 
         internal FloatMenu ParentMenu { get; }
 
+        /// <summary>The search that this menu's options match, if they were filtered.</summary>
+        internal QuickSearchFilter? Filter { get; }
+
         private FloatMenu RootMenu =>
             ParentMenu is SubMenuWindow parent ? parent.RootMenu : ParentMenu;
+
+        /// <summary>
+        /// The only option in this menu, if the search also left nothing else in the menus that it was
+        /// opened from.
+        /// </summary>
+        private FloatMenuOption? OnlyMatch
+        {
+            get
+            {
+                var parentMatch = ParentMenu switch
+                {
+                    SearchableFloatMenu menu => menu.OnlyMatch,
+                    SubMenuWindow menu => menu.OnlyMatch,
+                    _ => null,
+                };
+                return parentMatch == owner && options.Count == 1 ? options[0] : null;
+            }
+        }
 
         private static ref bool VanishSetting(FloatMenu menu) =>
             ref menu is SubMenuWindow subMenu
@@ -314,6 +364,19 @@ public sealed class FloatSubMenu : FloatMenuOption
             {
                 RootMenu.Close(doCloseSound: false);
             }
+        }
+
+        public override void OnAcceptKeyPressed()
+        {
+            if (RootMenu is not SearchableFloatMenu { Search.filter.Active: true })
+            {
+                base.OnAcceptKeyPressed();
+                return;
+            }
+
+            // Closing would lose the player's place in the search.
+            Event.current.Use();
+            SearchableFloatMenu.Choose(OnlyMatch, this, RootMenu);
         }
 
         public override void PreOptionChosen(FloatMenuOption opt)

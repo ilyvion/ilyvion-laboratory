@@ -10,9 +10,13 @@ namespace ilyvion.Laboratory.UI;
 /// <remarks>
 /// When only one option matches, Enter chooses it, or opens it if it is a <see cref="FloatSubMenu"/>.
 /// <para>
-/// A <see cref="FloatSubMenu"/> also stays when an option inside it matches. While there is text in
-/// the field, <see cref="FloatMenu.vanishIfMouseDistant"/> is off, since the menu can shrink away from
-/// the mouse.
+/// A <see cref="FloatSubMenu"/> also stays when an option inside it matches. It then opens with only
+/// the options that match, and Enter chooses among them in the same way. If the text of the submenu
+/// itself matches, it opens with all of its options.
+/// </para>
+/// <para>
+/// While there is text in the field, <see cref="FloatMenu.vanishIfMouseDistant"/> is off, since the
+/// menu can shrink away from the mouse.
 /// </para>
 /// </remarks>
 [SinceVersion(0, 38, 0)]
@@ -68,6 +72,11 @@ public class SearchableFloatMenu : FloatMenu
 
     internal QuickSearchWidget Search { get; } = new();
 
+    /// <summary>The option that is left by the search, if it is the only one.</summary>
+    // The first option is the space for the search field.
+    internal FloatMenuOption? OnlyMatch =>
+        Search.filter.Active && options.Count == 2 ? options[1] : null;
+
     /// <inheritdoc/>
     public override void PostOpen()
     {
@@ -101,12 +110,7 @@ public class SearchableFloatMenu : FloatMenu
     public override void OnAcceptKeyPressed()
     {
         Event.current.Use();
-
-        // The first option is the space for the search field.
-        if (Search.filter.Active && options.Count == 2 && !options[1].Disabled)
-        {
-            Choose(options[1]);
-        }
+        Choose(OnlyMatch, this, rootMenu: this);
     }
 
     /// <summary>Shows only the options that match the search.</summary>
@@ -127,13 +131,22 @@ public class SearchableFloatMenu : FloatMenu
         Override(ref vanishIfMouseDistant, ref ownVanishSetting, isActive, value: false);
     }
 
-    private static bool Matches(FloatMenuOption option, QuickSearchFilter filter) =>
+    /// <summary>Whether the option or, for a submenu, an option inside it matches.</summary>
+    internal static bool Matches(FloatMenuOption option, QuickSearchFilter filter) =>
         filter.Matches(option.Label)
         || (option is FloatSubMenu subMenu && subMenu.Options.Any(o => Matches(o, filter)));
 
-    /// <summary>Does what a click on the option does.</summary>
-    private void Choose(FloatMenuOption option)
+    /// <summary>Does what a click on the option does, if there is one and it isn't disabled.</summary>
+    /// <param name="option">The option to choose.</param>
+    /// <param name="menu">The menu that the option is in.</param>
+    /// <param name="rootMenu">The menu that closes, and with it the submenus opened from it.</param>
+    internal static void Choose(FloatMenuOption? option, FloatMenu menu, FloatMenu rootMenu)
     {
+        if (option is null or { Disabled: true })
+        {
+            return;
+        }
+
         if (option is FloatSubMenu subMenu)
         {
             subMenu.OpenWhenDrawn();
@@ -144,12 +157,12 @@ public class SearchableFloatMenu : FloatMenu
         {
             return;
         }
-        option.Chosen(givesColonistOrders, this);
+        option.Chosen(menu.givesColonistOrders, menu);
         if (option.tutorTag != null)
         {
             TutorSystem.Notify_Event(option.tutorTag);
         }
-        _ = Find.WindowStack.TryRemove(this);
+        _ = Find.WindowStack.TryRemove(rootMenu);
     }
 
     /// <summary>
