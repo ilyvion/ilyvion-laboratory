@@ -12,10 +12,9 @@ namespace ilyvion.LaboratoryMod;
 /// </summary>
 internal sealed class SaveChangesHealthTab : HealthTab
 {
-    // By package ID. Finding a mod goes through all installed ones, which is too slow for each frame.
-    private readonly Dictionary<string, List<ModPageLink>> _links = new(
-        StringComparer.OrdinalIgnoreCase
-    );
+    // Finding a mod goes through all installed ones, which is too slow for each frame. The pages of a
+    // removed mod can differ between saves, so its package ID isn't enough as a key.
+    private readonly Dictionary<ModSnapshot, List<ModPageLink>> _links = [];
 
     public override string Title => LanguageData.Health.Tab.SaveChanges;
 
@@ -77,7 +76,7 @@ internal sealed class SaveChangesHealthTab : HealthTab
     private void DrawChange(ref Rect rect, ModChange change)
     {
         var text = Describe(change);
-        var links = LinksOf(change.Mod.PackageId);
+        var links = LinksOf(change.Mod);
         if (links.Count == 0)
         {
             HealthDisplay.DrawText(ref rect, text);
@@ -99,12 +98,12 @@ internal sealed class SaveChangesHealthTab : HealthTab
         rect.yMin += textRect.height + HealthDisplay.Gap;
     }
 
-    private List<ModPageLink> LinksOf(string packageId)
+    private List<ModPageLink> LinksOf(ModSnapshot mod)
     {
-        if (!_links.TryGetValue(packageId, out var links))
+        if (!_links.TryGetValue(mod, out var links))
         {
-            links = ModPages.ChangeLinksOfInstalled(packageId);
-            _links.Add(packageId, links);
+            links = ModPages.ChangeLinksOf(mod);
+            _links.Add(mod, links);
         }
         return links;
     }

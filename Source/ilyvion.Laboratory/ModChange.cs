@@ -18,12 +18,20 @@ namespace ilyvion.Laboratory;
 /// <param name="IsOfficial">
 /// Whether it is the game or an expansion, which change together with the game's version.
 /// </param>
+/// <param name="WorkshopId">
+/// The mod's ID on the Workshop, or <see langword="null"/> if it isn't known.
+/// </param>
+/// <param name="Website">
+/// The website as the mod gives it, or <see langword="null"/> if it has none. It can be any text.
+/// </param>
 internal sealed record ModSnapshot(
     string Name,
     string PackageId,
     string? Version,
     long? WriteTime,
-    bool IsOfficial = false
+    bool IsOfficial = false,
+    long? WorkshopId = null,
+    string? Website = null
 )
 {
     internal string? Version { get; } = string.IsNullOrWhiteSpace(Version) ? null : Version;
@@ -154,13 +162,14 @@ internal sealed record ChangesSinceSave(
     private string GameReportText => $"RimWorld: {OldGameVersion} -> {GameVersion}";
 
     /// <summary>
-    /// The changes in English, without the mods that have nothing to compare.
+    /// The updates of the game and of mods in English. Added and removed mods are left out, as are
+    /// those that have nothing to compare.
     /// </summary>
-    internal IReadOnlyList<string> KnownChanges =>
+    internal IReadOnlyList<string> Updates =>
         [
             .. GameChanged ? [GameReportText] : Array.Empty<string>(),
             .. (Mods ?? [])
-                .Where(change => change.Kind != ModChangeKind.Unknown)
+                .Where(change => change.Kind is ModChangeKind.Version or ModChangeKind.Files)
                 .Select(change => change.ReportText),
         ];
 

@@ -64,19 +64,30 @@ internal sealed record ModPages(string ModName, List<ModPageLink> Links)
     }
 
     /// <summary>
-    /// The pages that tell what changed in the mod with <paramref name="packageId"/>, which are its
-    /// changelog on the Workshop and its website. It has none if it isn't installed, or if it is the
-    /// game or an expansion. An active copy of the mod goes before an inactive one.
+    /// The pages for a mod that changed. An installed mod has its changelog on the Workshop and its
+    /// website, and an active copy of it goes before an inactive one. A mod that isn't installed has
+    /// the Workshop page and website in <paramref name="changed"/>, to get it from. The game and its
+    /// expansions have none.
     /// </summary>
-    internal static List<ModPageLink> ChangeLinksOfInstalled(string packageId)
+    internal static List<ModPageLink> ChangeLinksOf(ModSnapshot changed)
     {
         var mod =
-            Utils.FindActiveMod(packageId)
+            Utils.FindActiveMod(changed.PackageId)
             ?? ModLister.AllInstalledMods.FirstOrDefault(mod =>
-                string.Equals(mod.PackageIdNonUnique, packageId, StringComparison.OrdinalIgnoreCase)
+                string.Equals(
+                    mod.PackageIdNonUnique,
+                    changed.PackageId,
+                    StringComparison.OrdinalIgnoreCase
+                )
             );
-        return mod == null || mod.Official
-            ? []
+        return mod == null
+                ? LinksOf(
+                    changed.WorkshopId is { } id
+                        ? new PublishedFileId_t((ulong)id)
+                        : PublishedFileId_t.Invalid,
+                    changed.Website
+                )
+            : mod.Official ? []
             : LinksOf(mod.GetPublishedFileId(), mod.Url, ChangelogLink);
     }
 

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory;
+using Steamworks;
 
 namespace ilyvion.LaboratoryMod;
 
@@ -39,12 +40,32 @@ internal sealed class SavedModVersions : IExposable
     private static ModSnapshot Snapshot(ModContentPack mod)
     {
         var described = RunningHealthReport.Describe(mod);
+        var (workshopId, website) = mod.IsOfficialMod ? default : PagesOf(mod.ModMetaData);
         return new(
             described.Name,
             described.PackageId,
             described.Version,
             mod.IsOfficialMod ? null : ModWriteTime.Of(mod.RootDir),
-            mod.IsOfficialMod
+            mod.IsOfficialMod,
+            workshopId,
+            website
+        );
+    }
+
+    /// <summary>
+    /// What <see cref="ModSnapshot.WorkshopId"/> and <see cref="ModSnapshot.Website"/> are for
+    /// <paramref name="mod"/>.
+    /// </summary>
+    internal static (long? WorkshopId, string? Website) PagesOf(ModMetaData? mod)
+    {
+        if (mod == null)
+        {
+            return default;
+        }
+        var workshopId = mod.GetPublishedFileId();
+        return (
+            workshopId == PublishedFileId_t.Invalid ? null : (long)workshopId.m_PublishedFileId,
+            string.IsNullOrWhiteSpace(mod.Url) ? null : mod.Url
         );
     }
 
@@ -109,13 +130,24 @@ internal sealed class SavedModVersions : IExposable
             var packageId = Snapshot.PackageId;
             var version = Snapshot.Version;
             var writeTime = Snapshot.WriteTime ?? 0L;
+            var workshopId = Snapshot.WorkshopId ?? 0L;
+            var website = Snapshot.Website;
             Scribe_Values.Look(ref name, "name", "");
             Scribe_Values.Look(ref packageId, "packageId", "");
             Scribe_Values.Look(ref version, "version");
             Scribe_Values.Look(ref writeTime, "writeTime");
+            Scribe_Values.Look(ref workshopId, "workshopId");
+            Scribe_Values.Look(ref website, "website");
             if (Scribe.mode == LoadSaveMode.LoadingVars)
             {
-                Snapshot = new(name, packageId, version, writeTime == 0L ? null : writeTime);
+                Snapshot = new(
+                    name,
+                    packageId,
+                    version,
+                    writeTime == 0L ? null : writeTime,
+                    WorkshopId: workshopId == 0L ? null : workshopId,
+                    Website: website
+                );
             }
         }
     }

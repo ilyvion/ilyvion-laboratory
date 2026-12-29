@@ -109,24 +109,40 @@ public sealed class ModChangeTests
             Report("1.6", [Mod("a", "1")], Mod("a", "2"))
         );
 
-    private static IReadOnlyList<string> KnownChanges(
+    private static IReadOnlyList<string> Updates(
         string? oldGameVersion,
         ModSnapshot[]? saved,
         params ModSnapshot[] current
-    ) => ChangesSinceSave.Find(oldGameVersion, saved, "1.7", current).KnownChanges;
+    ) => ChangesSinceSave.Find(oldGameVersion, saved, "1.7", current).Updates;
 
     [Fact]
-    public void KnownChangesLeaveOutModsWithNothingToCompare() =>
+    public void UpdatesLeaveOutModsWithNothingToCompare() =>
         Assert.Equal(
-            ["RimWorld: 1.6 -> 1.7", "Mod a [author.a]: 1 -> 2"],
-            KnownChanges("1.6", [Mod("a", "1"), Mod("b")], Mod("a", "2"), Mod("b"))
+            [
+                "RimWorld: 1.6 -> 1.7",
+                "Mod a [author.a]: 1 -> 2",
+                "Mod files [author.files]: files changed",
+            ],
+            Updates(
+                "1.6",
+                [Mod("a", "1"), Mod("b"), Mod("files", null, 1)],
+                Mod("a", "2"),
+                Mod("b"),
+                Mod("files", null, 2)
+            )
         );
 
     [Fact]
-    public void ThereAreNoKnownChangesWhenNothingChangedOrNothingWasSaved()
+    public void AddedAndRemovedModsAreNoUpdates() =>
+        Assert.Empty(
+            Updates("1.7", [Mod("gone", "1"), Mod("same", "1")], Mod("new", "1"), Mod("same", "1"))
+        );
+
+    [Fact]
+    public void ThereAreNoUpdatesWhenNothingChangedOrNothingWasSaved()
     {
-        Assert.Empty(KnownChanges("1.7", [Mod("a", "1")], Mod("a", "1")));
-        Assert.Empty(KnownChanges(null, null, Mod("a", "1")));
+        Assert.Empty(Updates("1.7", [Mod("a", "1")], Mod("a", "1")));
+        Assert.Empty(Updates(null, null, Mod("a", "1")));
     }
 }
 

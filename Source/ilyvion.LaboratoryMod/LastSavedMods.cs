@@ -7,8 +7,10 @@ namespace ilyvion.LaboratoryMod;
 
 /// <summary>
 /// Keeps the versions of the active mods from when a game was last saved in a file of its own, and
-/// logs what has changed since then when the game starts. Unlike <see cref="SavedModVersions.Changes"/>,
-/// this also helps when the game doesn't get as far as loading a save.
+/// logs what has been updated since then when the game starts. Unlike
+/// <see cref="SavedModVersions.Changes"/>, this also helps when the game doesn't get as far as loading
+/// a save. Added and removed mods aren't logged, since a player who switches between mod lists would
+/// get all of those each time.
 /// </summary>
 /// <param name="path">The file that the versions are kept in.</param>
 internal sealed class LastSavedMods(string path)
@@ -24,7 +26,7 @@ internal sealed class LastSavedMods(string path)
     internal static LastSavedMods? Current { get; set; }
 
     /// <summary>
-    /// Logs the changes since a game was last saved, and starts keeping the versions. Does nothing
+    /// Logs the updates since a game was last saved, and starts keeping the versions. Does nothing
     /// if that has been done since the game was started.
     /// </summary>
     internal static void Start()
@@ -36,21 +38,21 @@ internal sealed class LastSavedMods(string path)
         Current = new LastSavedMods(
             Path.Combine(GenFilePaths.SaveDataFolderPath, "ilyvion.Laboratory", "LastSavedMods.xml")
         );
-        Current.LogChanges();
+        Current.LogUpdates();
     }
 
-    /// <summary>Logs what has changed since the versions were saved, if anything has.</summary>
-    internal void LogChanges()
+    /// <summary>Logs what has been updated since the versions were saved, if anything has.</summary>
+    internal void LogUpdates()
     {
         try
         {
-            var changes = Read()?.ChangesUntilNow().KnownChanges ?? [];
-            if (changes.Count > 0)
+            var updates = Read()?.ChangesUntilNow().Updates ?? [];
+            if (updates.Count > 0)
             {
                 IlyvionsLaboratoryMod._mod.LogMessage(
-                    "Changes since a game was last saved. They aren't a problem by themselves, but if "
+                    "Updates since a game was last saved. They aren't a problem by themselves, but if "
                         + "something stopped working since then, one of them may be the cause:\n- "
-                        + string.Join("\n- ", changes)
+                        + string.Join("\n- ", updates)
                 );
             }
         }

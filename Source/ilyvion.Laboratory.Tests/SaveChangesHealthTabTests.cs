@@ -46,8 +46,19 @@ internal sealed class SaveChangesHealthTabTests
         restorer.Set(() => mod.meta.url, v => mod.meta.url = v, url);
     }
 
-    private static string UrlsOf(string packageId) =>
-        string.Join(",", ModPages.ChangeLinksOfInstalled(packageId).Select(link => link.Url));
+    private static string UrlsOf(
+        string packageId,
+        long? workshopId = null,
+        string? website = null
+    ) =>
+        string.Join(
+            ",",
+            ModPages
+                .ChangeLinksOf(
+                    new("Mod", packageId, null, null, WorkshopId: workshopId, Website: website)
+                )
+                .Select(link => link.Url)
+        );
 
     private sealed class FakeGame : IExposable
     {
@@ -146,7 +157,7 @@ internal sealed class SaveChangesHealthTabTests
 
         yield return Draw(new HealthWindow());
 
-        // The mod that isn't installed anymore has no buttons.
+        // The save has no pages for the mod that isn't installed anymore.
         Expect.AreEqual(1, _labels.Count(label => label == Changelog), "Changelog buttons");
         Expect.AreEqual(0, _labels.Count(label => label == WorkshopPage), "Workshop buttons");
         Expect.AreEqual(1, _labels.Count(label => label == Website), "Website buttons");
@@ -154,6 +165,91 @@ internal sealed class SaveChangesHealthTabTests
             Translated(TabKeys + "Version", Laboratory.Name, "1.0", "1.1"),
             Translated(TabKeys + "Removed", _other.Name),
             TabTitle
+        );
+    }
+
+    [Test]
+    public static IEnumerator AModThatIsNotInstalledAnymoreHasButtonsForItsSavedPages()
+    {
+        using var restorer = PinStateAndMods(
+            _other with
+            {
+                WorkshopId = 3529443295,
+                Website = "https://example.com/other",
+            }
+        );
+        SaveAndLoadWith();
+
+        yield return Draw(new HealthWindow());
+
+        Expect.AreEqual(0, _labels.Count(label => label == Changelog), "Changelog buttons");
+        Expect.AreEqual(1, _labels.Count(label => label == WorkshopPage), "Workshop buttons");
+        Expect.AreEqual(1, _labels.Count(label => label == Website), "Website buttons");
+        var saved = SavedModVersions.Changes!.Mods!.Single().Mod;
+        Expect.AreEqual(3529443295, saved.WorkshopId);
+        Expect.AreEqual("https://example.com/other", saved.Website);
+    }
+
+    [Test]
+    public static IEnumerator AnOpenWindowShowsThePagesOfTheSaveThatIsLoaded()
+    {
+        using var restorer = PinStateAndMods(_other);
+        SaveAndLoadWith();
+        var window = new HealthWindow();
+        yield return Draw(window);
+        Expect.AreEqual(0, _labels.Count(label => label == Website), "Without pages");
+
+        SavedModVersions.RunningMods = [_other with { Website = "https://example.com/other" }];
+        SaveAndLoadWith();
+        yield return Draw(window);
+
+        Expect.AreEqual(1, _labels.Count(label => label == Website), "With a website");
+    }
+
+    // Saves from before the pages were saved have mods without them.
+    [Test]
+    public static void ASaveWithoutPagesStillLoads()
+    {
+        using var restorer = PinStateAndMods();
+        ScribeRoundTrip.Load(
+            "<root><ilyvion.Laboratory.SavedModVersions><gameVersion>1</gameVersion><mods><li>"
+                + "<name>Old mod</name><packageId>author.old</packageId><version>1.0</version>"
+                + "</li></mods></ilyvion.Laboratory.SavedModVersions></root>",
+            new FakeGame()
+        );
+        SavedModVersions.FindChanges();
+
+        Expect.AreEqual(
+            new ModSnapshot("Old mod", "author.old", "1.0", null),
+            SavedModVersions.Changes!.Mods!.Single().Mod
+        );
+    }
+
+    [Test]
+    public static void ThePagesOfAModAreReadFromItsMetadata()
+    {
+        using var restorer = new StateRestorer();
+        var mod = Laboratory.ModMetaData;
+        SetPages(restorer, mod, new PublishedFileId_t(42), "https://example.com/mod");
+        Expect.AreEqual((42L, "https://example.com/mod"), SavedModVersions.PagesOf(mod));
+
+        mod.publishedFileIdInt = PublishedFileId_t.Invalid;
+        mod.meta.url = "";
+        Expect.AreEqual((null, null), SavedModVersions.PagesOf(mod));
+        Expect.AreEqual((null, null), SavedModVersions.PagesOf(null));
+    }
+
+    // The save can come from somebody else.
+    [Test]
+    public static void OnlyWebAddressesInASaveBecomeLinks()
+    {
+        const string PackageId = "Ilyvion.SaveChangesTest.Removed";
+        Expect.AreEqual("", UrlsOf(PackageId, website: "file:///etc/passwd"));
+        Expect.AreEqual("", UrlsOf(PackageId, website: "not an address"));
+        Expect.AreEqual(
+            SteamUtility.SteamWorkshopPageUrl(new PublishedFileId_t(42))
+                + ",https://example.com/removed",
+            UrlsOf(PackageId, 42, "https://example.com/removed")
         );
     }
 
@@ -204,10 +300,11 @@ internal sealed class SaveChangesHealthTabTests
     }
 
     [Test]
-    public static void ARemovedModOnlyHasPagesWhileItIsInstalled()
+    public static void ARemovedModThatIsStillInstalledHasItsCurrentPages()
     {
         const string PackageId = "Ilyvion.SaveChangesTest.Removed";
-        Expect.AreEqual("", UrlsOf(PackageId), "Not installed");
+        const string Saved = "https://example.com/saved";
+        Expect.AreEqual(Saved, UrlsOf(PackageId, website: Saved), "Not installed");
 
         using var restorer = new StateRestorer();
         var mod = (ModMetaData)RuntimeHelpers.GetUninitializedObject(typeof(ModMetaData));
@@ -219,7 +316,11 @@ internal sealed class SaveChangesHealthTabTests
         ModLister.mods.Add(mod);
         restorer.OnDispose(() => ModLister.mods.Remove(mod));
 
-        Expect.AreEqual("https://example.com/removed", UrlsOf(PackageId), "Installed");
+        Expect.AreEqual(
+            "https://example.com/removed",
+            UrlsOf(PackageId, website: Saved),
+            "Installed"
+        );
     }
 
     [Test]

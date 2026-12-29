@@ -48,12 +48,12 @@ internal sealed class LastSavedModsTests
         SavedModVersions.RunningMods = running;
         // Log.Messages combines a repeated message with the one before it.
         Log.Clear();
-        new LastSavedMods(path).LogChanges();
+        new LastSavedMods(path).LogUpdates();
         return [.. Log.Messages.Select(message => message.text)];
     }
 
     [Test]
-    public static void ChangesSinceTheLastSaveAreLoggedInOneMessage()
+    public static void UpdatesSinceTheLastSaveAreLoggedInOneMessage()
     {
         using var restorer = PinMods(out var path, _mod, _other);
         LastSavedMods.Current!.Save();
@@ -61,7 +61,10 @@ internal sealed class LastSavedModsTests
         var logged = LoggedAtStart(
             path,
             new ModSnapshot(_mod.Name, _mod.PackageId, "1.1", null),
-            new ModSnapshot("New mod", "author.new", "2.0", null)
+            _other with
+            {
+                WriteTime = 6,
+            }
         );
 
         Expect.AreEqual(1, logged.Count, "Messages");
@@ -69,11 +72,21 @@ internal sealed class LastSavedModsTests
             logged[0]
                 .EndsWith(
                     ":\n- Some mod [author.some]: 1.0 -> 1.1\n"
-                        + "- New mod [author.new]: added, 2.0\n"
-                        + "- Other mod [author.other]: removed, unknown version",
+                        + "- Other mod [author.other]: files changed",
                     StringComparison.Ordinal
                 ),
             logged[0]
+        );
+    }
+
+    [Test]
+    public static void NothingIsLoggedAfterSwitchingToAnotherModList()
+    {
+        using var restorer = PinMods(out var path, _mod, _other);
+        LastSavedMods.Current!.Save();
+
+        Expect.IsEmpty(
+            LoggedAtStart(path, _mod, new ModSnapshot("New mod", "author.new", "2.0", null))
         );
     }
 
