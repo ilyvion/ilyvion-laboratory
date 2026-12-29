@@ -411,7 +411,8 @@ internal sealed class PatchesHealthTab : ModListHealthTab
 }
 
 /// <summary>
-/// The features that have failed or are turned off by their <see cref="FailureGuard"/>.
+/// The features, callbacks and queued actions that have failed, and the features that are turned off
+/// by their <see cref="FailureGuard"/>.
 /// </summary>
 internal sealed class FeaturesHealthTab : ModListHealthTab
 {

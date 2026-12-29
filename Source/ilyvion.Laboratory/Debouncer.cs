@@ -15,9 +15,9 @@ namespace ilyvion.Laboratory;
 /// time, so it also passes while the game is paused and in the main menu.
 /// <para>
 /// The action runs on the main thread, outside of GUI events. It doesn't run during loading screens,
-/// but waits until the loading is done. If it throws, that is logged as an error. A waiting action
-/// is lost when the game is closed; use <see cref="RunNow"/> where that matters, such as when a
-/// window closes.
+/// but waits until the loading is done. If it throws, that is logged as an error and shown in the mod
+/// health window. A waiting action is lost when the game is closed; use <see cref="RunNow"/> where
+/// that matters, such as when a window closes.
 /// </para>
 /// <para>
 /// All members except <see cref="RunNow"/> can be used from any thread. For a declared setting, use
@@ -82,7 +82,8 @@ public sealed class Debouncer
 
     /// <summary>
     /// Runs the action immediately if it is waiting, and does nothing otherwise. An exception that
-    /// it throws isn't logged, but reaches the caller. Only call this on the main thread.
+    /// it throws isn't logged or shown in the mod health window, but reaches the caller. Only call
+    /// this on the main thread.
     /// </summary>
     [SinceVersion(0, 38, 0)]
     public void RunNow()

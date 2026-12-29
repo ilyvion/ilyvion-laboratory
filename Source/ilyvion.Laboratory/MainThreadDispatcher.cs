@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using ilyvion.Laboratory.Coroutines;
 
 namespace ilyvion.Laboratory;
 
@@ -10,8 +11,8 @@ namespace ilyvion.Laboratory;
 /// Actions run once per frame, in the order they were queued, in the main menu as well as in a game
 /// and also while the game is paused. None run during loading screens, since the game may then be
 /// changing its state on another thread; they wait until the loading is done. An action that throws
-/// is logged as an error and doesn't stop the others. One that is queued by another action runs in a
-/// later frame.
+/// is logged as an error, shown in the mod health window, and doesn't stop the others. One that is
+/// queued by another action runs in a later frame.
 /// <para>
 /// All methods can be called from any thread. In a coroutine, use
 /// <see cref="Coroutines.ResumeWhenTaskCompleted"/> to wait for work on another thread.
@@ -177,7 +178,10 @@ internal sealed class MainThreadQueue
         }
     }
 
-    /// <summary>Runs an action of a mod, and logs an error if it throws.</summary>
+    /// <summary>
+    /// Runs an action of a mod. If it throws, that is logged as an error and shown in the mod health
+    /// window.
+    /// </summary>
     /// <param name="action">The action to run.</param>
     /// <param name="origin">What the error says about why the action was run.</param>
     internal static void RunAndLogFailure(Action action, string origin)
@@ -190,10 +194,16 @@ internal sealed class MainThreadQueue
         catch (Exception e)
 #pragma warning restore CA1031
         {
-            var method = action.Method;
-            Logger.LogError(
-                $"The action {method.DeclaringType?.FullName}.{method.Name}, {origin}, failed:\n{e}"
+            var name = CoroutineScheduler.GetSourceName(action.Method);
+            DiagnosticsRegistry.Current.Record(
+                new FeatureFailedEvent(
+                    $"{name} ({origin})",
+                    e,
+                    isTurnedOff: false,
+                    DiagnosticEvent.SourcesOf(action)
+                )
             );
+            Logger.LogError($"The action {name}, {origin}, failed:\n{e}");
         }
     }
 }

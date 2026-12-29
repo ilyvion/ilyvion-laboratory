@@ -106,8 +106,9 @@ internal sealed class CoroutineFailedEvent(
 
 /// <summary>
 /// A feature of a mod that failed, or was turned off by its <see cref="FailureGuard"/> because it
-/// did so too often. Also a callback for <see cref="GameLifecycle"/> that failed, or the merging of
-/// <see cref="IMergeableDefEntry"/>s of a class.
+/// did so too often. Also a callback for <see cref="GameLifecycle"/>, an action of a
+/// <see cref="Debouncer"/> or the <see cref="MainThreadDispatcher"/>, or the merging of
+/// <see cref="IMergeableDefEntry"/>s of a class that failed.
 /// </summary>
 /// <param name="name">
 /// The guard's <see cref="FailureGuard.Name"/>, or the name of what failed.
@@ -115,11 +116,15 @@ internal sealed class CoroutineFailedEvent(
 /// <param name="exception">What was thrown.</param>
 /// <param name="isTurnedOff">Whether the feature is off after this failure.</param>
 /// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+/// <param name="hasGuard">
+/// Whether a <see cref="FailureGuard"/> turns the feature off if it fails too often.
+/// </param>
 internal sealed class FeatureFailedEvent(
     string name,
     Exception exception,
     bool isTurnedOff,
-    IEnumerable<Assembly> sources
+    IEnumerable<Assembly> sources,
+    bool hasGuard = false
 ) : RepeatedFailureEvent(name, exception, sources)
 {
     private bool _isTurnedOff = isTurnedOff;
@@ -134,9 +139,9 @@ internal sealed class FeatureFailedEvent(
             : $"{Subject} failed";
 
     protected override string DisplayDescription =>
-        _isTurnedOff
-            ? LanguageData.Diagnostics.Feature.TurnedOff(Subject, Count, Messages)
-            : LanguageData.Diagnostics.Feature.Failed(Subject, Count, Messages);
+        _isTurnedOff ? LanguageData.Diagnostics.Feature.TurnedOff(Subject, Count, Messages)
+        : hasGuard ? LanguageData.Diagnostics.Feature.Failed(Subject, Count, Messages)
+        : LanguageData.Diagnostics.Feature.FailedWithoutGuard(Subject, Count, Messages);
 
     // Another guard with the same name can still be on.
     internal override void Continue(DiagnosticEvent earlier)

@@ -10,10 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Mods can measure how long parts of their code take with IlyvionMod.Profile, such as patches, code that runs every tick or parts of a window. The new 'Timings' tab of the mod health window and the copied health report show the average time per frame and per run of each part, and the time of all of them together. Only code on the game's main thread is measured, and only while the mod health window is open. On RimWorld 1.7, the game's own 'Frame profiler' debug action shows these parts too, with the mod's name.
+- The mod health window and the copied health report show errors in code that mods run with Debouncer or MainThreadDispatcher. A mod with such an error is red.
 
 ### Fixed
 
 - On RimWorld 1.5 and 1.6, the mod health window and the copied health report list a cache that is first used in a constructor under that constructor and its mod, not under whatever called the constructor, which could be in another mod. This only affected caches that the mod has not given a name and that don't know the method that works out their values.
+- For errors in code that mods run for the events in GameLifecycle or to merge the entries of a def, the mod health window no longer says that this code is turned off if it happens too often. That only applies to features that use FailureGuard.
 
 ## [0.38.0] - 2026-12-29
 

@@ -51,6 +51,36 @@ internal sealed class FeaturesHealthTabTests
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Throws() => throw new InvalidOperationException("expected");
 
+    // Only a FailureGuard turns anything off, and the text used to say it for these too.
+    [Test]
+    [ErrorsAllowed("GameLoaded", "queued to run on the main thread")]
+    public static IEnumerator AFailedCallbackOrActionIsNotSaidToBeTurnedOff()
+    {
+        using var restorer = PinState();
+        LifecycleCallbacks.Run<Action>("GameLoaded", [Throws], callback => callback());
+        MainThreadDispatcher.EnqueueAlways(Throws);
+        MainThreadDispatcher.Drain();
+
+        yield return Draw(new HealthWindow());
+
+        ExpectDetails(
+            Laboratory.Name,
+            Translated(
+                EventKeys + "Feature.FailedWithoutGuard",
+                $"{typeof(FeaturesHealthTabTests).FullName}.Throws (GameLoaded)",
+                1,
+                "expected"
+            ),
+            Translated(
+                EventKeys + "Feature.FailedWithoutGuard",
+                "FeaturesHealthTabTests.Throws (queued to run on the main thread)",
+                1,
+                "expected"
+            ),
+            TabTitle
+        );
+    }
+
     private static void EmptyPrefix() { }
 
     // The method and its patch are the Laboratory's, so the failure belongs to no known mod here.
@@ -100,7 +130,7 @@ internal sealed class FeaturesHealthTabTests
         var problem = FailInAPatchedMethod();
 
         Expect.AreEqual(
-            Translated(EventKeys + "Feature.Failed", "Radar", 1, "expected")
+            Translated(EventKeys + "Feature.FailedWithoutGuard", "Radar", 1, "expected")
                 + "\n"
                 + Translated(EventKeys + "ThrowingMods", Laboratory.Name)
                 + "\n"

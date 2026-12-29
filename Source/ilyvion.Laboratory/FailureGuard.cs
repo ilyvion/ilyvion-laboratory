@@ -101,7 +101,13 @@ public sealed class FailureGuard
 
         var count = Interlocked.Increment(ref _failureCount);
         DiagnosticsRegistry.Current.Record(
-            new FeatureFailedEvent(Name, exception, isTurnedOff: count >= MaxFailures, _sources)
+            new FeatureFailedEvent(
+                Name,
+                exception,
+                isTurnedOff: count >= MaxFailures,
+                _sources,
+                hasGuard: true
+            )
         );
         if (count == 1)
         {

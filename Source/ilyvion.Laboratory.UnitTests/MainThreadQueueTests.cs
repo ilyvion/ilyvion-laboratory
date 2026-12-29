@@ -7,10 +7,23 @@ public sealed class MainThreadQueueTests : CoroutineTestBase
 {
     private const string ActionFailedLog = "queued to run on the main thread, failed:\n.*expected";
 
+    private readonly DiagnosticsRegistry _original = DiagnosticsRegistry.Current;
+    private readonly DiagnosticsRegistry _registry = new();
     private readonly MainThreadQueue _queue = new();
     private readonly List<string> _ran = [];
     private object? _currentGame = new();
     private bool _isLoading;
+
+    public MainThreadQueueTests()
+    {
+        DiagnosticsRegistry.Current = _registry;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        DiagnosticsRegistry.Current = _original;
+        base.Dispose(disposing);
+    }
 
     private void Drain() => _queue.Drain(() => _isLoading, () => _currentGame);
 
@@ -41,6 +54,45 @@ public sealed class MainThreadQueueTests : CoroutineTestBase
         Drain();
 
         Assert.Equal(["later"], _ran);
+    }
+
+    private static void Throws() => throw new InvalidOperationException("expected");
+
+    [Fact]
+    [ErrorsExpected(ActionFailedLog)]
+    public void AnActionThatThrowsIsRecordedForItsModEachTime()
+    {
+        _queue.EnqueueAlways(Throws);
+        _queue.EnqueueAlways(Throws);
+
+        Drain();
+
+        var failure = Assert.IsType<FeatureFailedEvent>(Assert.Single(_registry.GetEvents()));
+        Assert.Equal(
+            "MainThreadQueueTests.Throws (queued to run on the main thread)",
+            failure.Subject
+        );
+        Assert.Equal(2, failure.Count);
+        Assert.Equal(HealthStatus.Broken, failure.Status);
+        Assert.Equal(typeof(MainThreadQueueTests).Assembly, Assert.Single(failure.Sources));
+    }
+
+    [Fact]
+    [ErrorsExpected(
+        $"The action MainThreadQueueTests.{nameof(ALambdaThatThrowsIsNamedAfterTheMethodItIsIn)}, "
+            + ActionFailedLog
+    )]
+    public void ALambdaThatThrowsIsNamedAfterTheMethodItIsIn()
+    {
+        _queue.EnqueueAlways(() => throw new InvalidOperationException("expected"));
+
+        Drain();
+
+        Assert.StartsWith(
+            $"MainThreadQueueTests.{nameof(ALambdaThatThrowsIsNamedAfterTheMethodItIsIn)} (",
+            Assert.Single(_registry.GetEvents()).Subject,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]

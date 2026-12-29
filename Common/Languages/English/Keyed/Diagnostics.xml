@@ -50,6 +50,9 @@
     <!-- A feature of a mod, which is turned off if it has too many errors. {0}: the name of the feature, in English, {1}: how many times it has failed, {2}: the error messages, in English -->
     <!-- params: {0}: name, {1}: count, {2}: detail -->
     <ilyvion.Laboratory.Diagnostics.Feature.Failed>There was an error in {0}. Times this has happened since the game was started: {1}. If it happens too often, {0} is turned off.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.Feature.Failed>
+    <!-- Code of a mod that isn't turned off if it has too many errors. {0}: the name of the code, and when it runs, in English, such as 'StockWindow.UpdateFilter (run by a Debouncer)' -->
+    <!-- params: {0}: name, {1}: count, {2}: detail -->
+    <ilyvion.Laboratory.Diagnostics.Feature.FailedWithoutGuard>There was an error in {0}. Times this has happened since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.Feature.FailedWithoutGuard>
     <!-- params: {0}: name, {1}: count, {2}: detail -->
     <ilyvion.Laboratory.Diagnostics.Feature.TurnedOff>{0} is turned off until you restart the game, because of errors in it. The rest of the mod isn't affected. Errors since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.Feature.TurnedOff>
 

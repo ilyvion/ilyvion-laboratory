@@ -7,6 +7,8 @@ namespace ilyvion.Laboratory.UnitTests;
 
 public sealed class DebouncerTests : CoroutineTestBase
 {
+    private readonly DiagnosticsRegistry _original = DiagnosticsRegistry.Current;
+    private readonly DiagnosticsRegistry _registry = new();
     private readonly DebounceQueue _queue;
     private readonly List<string> _ran = [];
 
@@ -17,7 +19,14 @@ public sealed class DebouncerTests : CoroutineTestBase
 
     public DebouncerTests()
     {
+        DiagnosticsRegistry.Current = _registry;
         _queue = new(() => _now * Stopwatch.Frequency, () => _currentGame, () => _isLoading);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        DiagnosticsRegistry.Current = _original;
+        base.Dispose(disposing);
     }
 
     private Debouncer Create(Action action, float delay = 10f, bool runsInAnyGame = false) =>
@@ -100,14 +109,34 @@ public sealed class DebouncerTests : CoroutineTestBase
         Assert.Equal(["action"], _ran);
     }
 
+    private static void Throws() => throw new InvalidOperationException("expected");
+
     [Fact]
-    public void AnExceptionReachesTheCallerOfRunNow()
+    public void AnExceptionReachesTheCallerOfRunNowAndIsNotRecorded()
     {
-        var debouncer = Create(() => throw new InvalidOperationException("expected"));
+        var debouncer = Create(Throws);
         debouncer.Request();
 
         _ = Assert.Throws<InvalidOperationException>(debouncer.RunNow);
         Assert.False(debouncer.IsWaiting);
+        Assert.Empty(_registry.GetEvents());
+    }
+
+    [Fact]
+    [ErrorsExpected("run by a Debouncer, failed:\n.*expected")]
+    public void AnActionThatThrowsIsRecordedForItsModEachTime()
+    {
+        var debouncer = Create(Throws);
+        debouncer.Request();
+        UpdateAt(10);
+        debouncer.Request();
+        UpdateAt(20);
+
+        var failure = Assert.IsType<FeatureFailedEvent>(Assert.Single(_registry.GetEvents()));
+        Assert.Equal("DebouncerTests.Throws (run by a Debouncer)", failure.Subject);
+        Assert.Equal(2, failure.Count);
+        Assert.Equal(HealthStatus.Broken, failure.Status);
+        Assert.Equal(typeof(DebouncerTests).Assembly, Assert.Single(failure.Sources));
     }
 
     [Fact]
