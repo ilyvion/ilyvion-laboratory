@@ -36,8 +36,26 @@ internal static class RunningModHealth
     /// </summary>
     internal static List<ModHealth<ModContentPack>> GetAll()
     {
-        // A mod without code can have version checks and migrations too.
-        HashSet<ModContentPack> mods =
+        var mods = FindMods();
+        return ModHealth.ForMods(
+            mods,
+            FakePatchProblems.Shown ?? DiagnosticsRegistry.Current.GetEvents(),
+            ModOf,
+            mod => mod.Name,
+            FakePatchProblems.Shown == null ? StartupEventsOf(mods) : null
+        );
+    }
+
+    /// <summary>
+    /// The problems that are there as soon as the game has loaded, and again in each session until
+    /// the mods or the game change: the version mismatches, the mods that load too early and the
+    /// failed XML patches. They aren't in the <see cref="DiagnosticsRegistry"/>.
+    /// </summary>
+    internal static List<DiagnosticEvent> GetStartupProblems() =>
+        [.. StartupEventsOf(FindMods()).Select(problem => problem.Event)];
+
+    // A mod without code can have version checks and migrations too.
+    private static HashSet<ModContentPack> FindMods() =>
         [
             .. LaboratoryMods,
             .. RunningVersionChecks
@@ -47,19 +65,14 @@ internal static class RunningModHealth
                 .AllDefs.Select(def => def.modContentPack)
                 .OfType<ModContentPack>(),
         ];
-        return ModHealth.ForMods(
-            mods,
-            FakePatchProblems.Shown ?? DiagnosticsRegistry.Current.GetEvents(),
-            ModOf,
-            mod => mod.Name,
-            FakePatchProblems.Shown == null
-                ? RunningVersionChecks
-                    .GetEvents()
-                    .Concat(RunningLoadOrder.GetEvents())
-                    .Concat(XmlPatchEventsOf(mods))
-                : null
-        );
-    }
+
+    private static IEnumerable<(ModContentPack? Mod, DiagnosticEvent Event)> StartupEventsOf(
+        HashSet<ModContentPack> mods
+    ) =>
+        RunningVersionChecks
+            .GetEvents()
+            .Concat(RunningLoadOrder.GetEvents())
+            .Concat(XmlPatchEventsOf(mods));
 
     /// <summary>
     /// The failed XML patches of <paramref name="mods"/> and of the mods that only name the

@@ -7,14 +7,15 @@ namespace ilyvion.LaboratoryMod;
 
 /// <summary>
 /// Saves the health report while the game runs, whenever a mod has a new problem, so that there is
-/// still one after the game has crashed or was restarted. Sessions without a recorded problem have
-/// no report.
+/// still one after the game has crashed or was restarted. Sessions have no report if they have no
+/// problems, or only ones that were there from the start and are in the latest earlier report.
 /// </summary>
 /// <param name="archive">Where the reports are kept.</param>
 /// <param name="guard">Turns the saving off if it keeps failing.</param>
 internal sealed class SavedHealthReports(HealthReportArchive archive, FailureGuard guard)
 {
     private readonly HealthReportSchedule _schedule = new();
+    private bool _checkedStartupProblems;
 
     /// <summary>
     /// The reports of the running game. Tests substitute their own, or <see langword="null"/> for
@@ -39,27 +40,26 @@ internal sealed class SavedHealthReports(HealthReportArchive archive, FailureGua
         );
 
     /// <summary>
-    /// Saves the report if it is time to. Must be called on the main thread, while the game isn't
-    /// loading.
+    /// Saves the report if it is time to. Must be called on the main thread, once the game has loaded
+    /// its defs and while it isn't loading anything.
     /// </summary>
     /// <param name="now">The current time in seconds.</param>
     internal void Update(float now)
     {
         // A report made while there are made-up problems would have those.
-        if (
-            !guard.ShouldRun
-            || FakePatchProblems.Shown != null
-            || !_schedule.IsDue(DiagnosticsRegistry.Current.ProblemVersion, now)
-        )
+        if (!guard.ShouldRun || FakePatchProblems.Shown != null)
         {
             return;
         }
 
         try
         {
-            archive.Write(
-                SavedAt(DateTime.UtcNow) + RunningHealthReport.Create(RunningModHealth.GetAll())
-            );
+            if (IsDue(now))
+            {
+                archive.Write(
+                    SavedAt(DateTime.UtcNow) + RunningHealthReport.Create(RunningModHealth.GetAll())
+                );
+            }
         }
 #pragma warning disable CA1031 // Do not catch general exception types - this must not stop the game's update
         catch (Exception e)
@@ -67,6 +67,38 @@ internal sealed class SavedHealthReports(HealthReportArchive archive, FailureGua
         {
             guard.Fail(e);
         }
+    }
+
+    private bool IsDue(float now)
+    {
+        var problemVersion = DiagnosticsRegistry.Current.ProblemVersion;
+        if (_schedule.IsDue(problemVersion, now))
+        {
+            return true;
+        }
+        if (_checkedStartupProblems)
+        {
+            return false;
+        }
+        _checkedStartupProblems = true;
+        // The report that is saved soon for a recorded problem has the others too.
+        return problemVersion == 0 && HasNewStartupProblems();
+    }
+
+    /// <summary>
+    /// Whether there are problems from the start of the game that the latest report of an earlier
+    /// session doesn't have. They come back in every session, so saving them each time would push
+    /// out the reports with other problems.
+    /// </summary>
+    private bool HasNewStartupProblems()
+    {
+        var problems = RunningModHealth.GetStartupProblems();
+        if (problems.Count == 0)
+        {
+            return false;
+        }
+        var earlier = ReadEarlier();
+        return earlier.Count == 0 || !RunningHealthReport.ListsAll(earlier[0].Text, problems);
     }
 
     /// <summary>The text above a saved report, which says when it was saved.</summary>

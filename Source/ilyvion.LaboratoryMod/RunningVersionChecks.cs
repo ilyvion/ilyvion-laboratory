@@ -55,8 +55,7 @@ internal sealed class VersionMismatchEvent(VersionCheckResult check, VersionMism
     internal override HealthStatus Status => HealthStatus.Degraded;
 
     internal override string ReportText =>
-        check.ReportTextOf(mismatch)
-        + (IsTurnedOff ? " (the player turned off the warning about this)" : "");
+        check.ReportTextOf(mismatch) + (IsTurnedOff ? RunningHealthReport.TurnedOffNote : "");
 
     internal override string DisplayText =>
         IsTurnedOff

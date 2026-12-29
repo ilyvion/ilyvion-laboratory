@@ -10,6 +10,27 @@ namespace ilyvion.LaboratoryMod;
 /// </summary>
 internal static class RunningHealthReport
 {
+    /// <summary>Follows a problem whose warning the player has turned off.</summary>
+    internal const string TurnedOffNote = " (the player turned off the warning about this)";
+
+    /// <summary>
+    /// Whether <paramref name="report"/> lists all of <paramref name="problems"/>, no matter which
+    /// warnings were turned off.
+    /// </summary>
+    internal static bool ListsAll(string report, IEnumerable<DiagnosticEvent> problems) =>
+        HealthReport.ListsAll(
+            WithoutTurnedOffNotes(report),
+            problems.Select(problem => WithoutTurnedOffNotes(problem.ReportText)),
+            CreateAnonymizer().Anonymize
+        );
+
+    private static string WithoutTurnedOffNotes(string text) =>
+#if v1_6_OR_GREATER
+        text.Replace(TurnedOffNote, "", StringComparison.Ordinal);
+#else
+        text.Replace(TurnedOffNote, "");
+#endif
+
     internal static string Create(IReadOnlyList<ModHealth<ModContentPack>> mods) =>
         Create(mods, HealthTab.CreateAll());
 

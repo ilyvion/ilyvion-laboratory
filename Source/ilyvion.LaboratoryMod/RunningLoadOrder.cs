@@ -105,7 +105,7 @@ internal sealed class LoadedTooEarlyEvent(LoadedTooEarly problem)
     internal override string ReportText =>
         $"{problem.Mod.Name} loads before {problem.Mismatch.TargetMod.Name}, but should load after it"
         + (problem.HasUnloadedAssemblies ? "; some of its assemblies could not be loaded" : "")
-        + (IsTurnedOff ? " (the player turned off the warning about this)" : "");
+        + (IsTurnedOff ? RunningHealthReport.TurnedOffNote : "");
 
     internal override string DisplayText
     {

@@ -121,6 +121,35 @@ public sealed class HealthReportTests
         Assert.Contains("````text\n``` [author.ticks] 1\n````", report, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true, "first")]
+    [InlineData(true, "List`1", "first")]
+    [InlineData(true, "secret\r\nlines")]
+    [InlineData(false, "first", "other")]
+    // Only the start of a text, or only one of its lines.
+    [InlineData(false, "fir")]
+    [InlineData(false, "lines")]
+    public void AReportListsTheTextsThatItWasMadeWith(bool expected, params string[] details)
+    {
+        static string anonymize(string text)
+        {
+            return Regex.Replace(text, "secret", "hidden");
+        }
+        var report = Format(
+            [Health(_known, Fallback("first"), Fallback("List`1"), Fallback("secret\r\nlines"))],
+            anonymize: anonymize
+        );
+
+        Assert.Equal(
+            expected,
+            HealthReport.ListsAll(
+                report,
+                details.Select(detail => Fallback(detail).ReportText),
+                anonymize
+            )
+        );
+    }
+
     [Fact]
     public void ALineBreakInAModsNameDoesNotStartANewLine()
     {

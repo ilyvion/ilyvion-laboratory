@@ -16,7 +16,7 @@ internal static class Verse_Root_Update
         {
             MainThreadDispatcher.Drain();
             Debouncer.UpdateAll();
-            if (!LongEventHandler.AnyEventNowOrWaiting)
+            if (PlayDataLoader.Loaded && !LongEventHandler.AnyEventNowOrWaiting)
             {
                 SavedHealthReports.Current?.Update(Time.realtimeSinceStartup);
             }

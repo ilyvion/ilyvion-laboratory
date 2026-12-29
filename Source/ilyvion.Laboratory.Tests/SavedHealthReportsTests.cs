@@ -136,6 +136,106 @@ internal sealed class SavedHealthReportsTests
         Expect.AreEqual(1, failure.Count, "Failures");
     }
 
+    private static void SetVersionMismatch(string installed) =>
+        RunningVersionChecks.All = [Check(installed, "1.2")];
+
+    private static string SavedAfterStart(string folder, DateTime start)
+    {
+        Session(folder, start).Update(0f);
+        return string.Join(
+            ",",
+            ReportsIn(folder).Select(report => (report.SessionStart - _start).Days)
+        );
+    }
+
+    [TestCase("version")]
+    [TestCase("load order")]
+    [TestCase("XML patch")]
+    public static void AProblemFromTheStartIsSavedRightAway(string kind)
+    {
+        using var restorer = PinState();
+        var folder = UseTempFolder(restorer);
+        switch (kind)
+        {
+            case "version":
+                SetVersionMismatch("1.1");
+                break;
+            case "load order":
+                RunningLoadOrder.All =
+                [
+                    new LoadedTooEarly(HealthWindowTests.Laboratory, HasUnloadedAssemblies: false),
+                ];
+                break;
+            default:
+                RunningXmlPatches.Failures =
+                [
+                    (
+                        HealthWindowTests.Laboratory,
+                        new FailedXmlPatchEvent("Some.Operation(/Defs)", "/mod/Patches/A.xml", [])
+                    ),
+                ];
+                break;
+        }
+
+        Expect.AreEqual("0", SavedAfterStart(folder, _start), "Saved in the first session");
+        var problem = RunningModHealth.GetStartupProblems().Single();
+        Expect.IsTrue(RunningHealthReport.ListsAll(ReportsIn(folder).Single().Text, [problem]));
+
+        Expect.AreEqual("0", SavedAfterStart(folder, _start.AddDays(1)), "Saved in the next one");
+    }
+
+    [Test]
+    public static void AProblemFromTheStartIsSavedAgainWhenItHasChanged()
+    {
+        using var restorer = PinState();
+        var folder = UseTempFolder(restorer);
+        SetVersionMismatch("1.1");
+        _ = SavedAfterStart(folder, _start);
+        SetVersionMismatch("1.0");
+
+        Expect.AreEqual("1,0", SavedAfterStart(folder, _start.AddDays(1)));
+    }
+
+    [Test]
+    public static void TurningOffTheWarningDoesNotSaveTheProblemAgain()
+    {
+        using var restorer = PinState();
+        var folder = UseTempFolder(restorer);
+        SetVersionMismatch("1.1");
+        var mismatches = RunningVersionChecks.All.Single().Mismatches;
+        _ = SavedAfterStart(folder, _start);
+
+        IlyvionsLaboratoryMod._mod.Settings.Acknowledge(mismatches);
+        Expect.AreEqual("0", SavedAfterStart(folder, _start.AddDays(1)), "Turned off");
+
+        // The other way around: the saved report has the note, and the session doesn't.
+        Directory.Delete(folder, recursive: true);
+        _ = SavedAfterStart(folder, _start);
+        IlyvionsLaboratoryMod._mod.Settings.AcknowledgedVersionMismatches = [];
+        Expect.AreEqual("0", SavedAfterStart(folder, _start.AddDays(1)), "Turned on again");
+    }
+
+    [Test]
+    public static void ARecordedProblemIsStillSavedSoonAfterOneFromTheStart()
+    {
+        using var restorer = PinState();
+        var folder = UseTempFolder(restorer);
+        SetVersionMismatch("1.1");
+        var session = Session(folder, _start);
+        session.Update(0f);
+
+        RecordProblem("Some.Method");
+        session.Update(1f);
+        session.Update(1f + HealthReportSchedule.Delay);
+
+        var saved = ReportsIn(folder).Single().Text;
+        Expect.IsTrue(saved.Contains("patch Some.Method", StringComparison.Ordinal), saved);
+
+        // The report has the problem from the start too, so it isn't saved in the next session.
+        DiagnosticsRegistry.Current = new DiagnosticsRegistry();
+        Expect.AreEqual("0", SavedAfterStart(folder, _start.AddDays(1)));
+    }
+
     // The game itself has to call it, not only these tests.
     [Test]
     public static IEnumerator TheRunningGameSavesItsReport()

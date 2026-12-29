@@ -174,7 +174,7 @@
 
     <!-- The health reports that were saved the last few times the game ran. A session is the time from starting the game to closing it -->
     <ilyvion.Laboratory.Health.Tab.EarlierReports>Earlier reports</ilyvion.Laboratory.Health.Tab.EarlierReports>
-    <ilyvion.Laboratory.Health.EarlierReports.Description>If the game crashed or you have restarted it, you can still copy the health report from before that, to paste it into a bug report. A report is only saved when a mod has a problem while the game runs, and only the latest ones are kept.</ilyvion.Laboratory.Health.EarlierReports.Description>
+    <ilyvion.Laboratory.Health.EarlierReports.Description>If the game crashed or you have restarted it, you can still copy the health report from before that, to paste it into a bug report. A report is saved when a mod has a problem, but not if the problem was already there when the game started and is in the latest report too. Only the latest reports are kept.</ilyvion.Laboratory.Health.EarlierReports.Description>
     <!-- {0}: a date and time, such as '2026-12-28 14:03' -->
     <!-- params: {0}: time -->
     <ilyvion.Laboratory.Health.EarlierReports.SessionStart>Game started {0}</ilyvion.Laboratory.Health.EarlierReports.SessionStart>

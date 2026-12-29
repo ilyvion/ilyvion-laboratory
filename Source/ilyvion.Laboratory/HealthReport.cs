@@ -65,6 +65,29 @@ internal sealed class HealthReport(Func<string, string> anonymize)
         return report._report.ToString();
     }
 
+    /// <summary>
+    /// Whether <paramref name="report"/> lists all of <paramref name="texts"/>, besides anything
+    /// else.
+    /// </summary>
+    /// <param name="report">A report made by <see cref="Format"/>.</param>
+    /// <param name="texts">The texts, as they are before they are formatted.</param>
+    /// <param name="anonymize"><inheritdoc cref="HealthReport" path="/param[@name='anonymize']"/></param>
+    internal static bool ListsAll(
+        string report,
+        IEnumerable<string> texts,
+        Func<string, string> anonymize
+    )
+    {
+        var formatter = new HealthReport(anonymize);
+        return texts.All(text =>
+#if v1_6_OR_GREATER
+            report.Contains($"\n{formatter.Item(text)}\n", StringComparison.Ordinal)
+#else
+            report.IndexOf($"\n{formatter.Item(text)}\n", StringComparison.Ordinal) >= 0
+#endif
+        );
+    }
+
     private void AppendProblems<TMod>(
         IEnumerable<ModHealth<TMod>> mods,
         Func<TMod, ReportedMod> describe
