@@ -475,6 +475,49 @@ internal sealed class CoroutinesHealthTabTests
         });
     }
 
+    private sealed class Ticked
+    {
+        public int Checks { get; private set; }
+
+        public void CheckPower() => Checks++;
+
+        public void CheckFuel() => Checks++;
+    }
+
+    // One coroutine makes the calls of all of a mod's callbacks with the same interval, which its
+    // name doesn't show.
+    [Test]
+    public static IEnumerator PausingAndCancellingNameTheCallbacksThatStopAlong()
+    {
+        using var restorer = PinState();
+        _ = PinScheduler(restorer);
+        CoroutineScheduler.RunEvery(60, new Ticked().CheckPower, null, null);
+        CoroutineScheduler.RunEvery(60, new Ticked().CheckPower, null, null);
+        CoroutineScheduler.RunEvery(60, new Ticked().CheckFuel, null, null);
+        CoroutineScheduler.RunEvery(250, new Ticked().CheckFuel, null, null);
+        const string Names = "Ticked.CheckFuel\nTicked.CheckPower ×2";
+        Prefs.data.devMode = true;
+        CloseWindowsOpenedByTheTest(restorer);
+
+        yield return DrawWithButtons(new HealthWindow(), click: 0);
+
+        Expect.IsTrue(
+            _tooltips.Contains(
+                Translated(CoroutineKeys + "Pause.Tip", 0)
+                    + "\n\n"
+                    + Translated(CoroutineKeys + "Pause.TipCallbacks", Names)
+            ),
+            string.Join("\n---\n", _tooltips)
+        );
+        var dialog = Find.WindowStack.Windows.OfType<Dialog_MessageBox>().Last();
+        Expect.AreEqual(
+            Translated(CoroutineKeys + "Cancel.Confirm", "Every 60 ticks")
+                + "\n\n"
+                + Translated(CoroutineKeys + "Cancel.ConfirmCallbacks", Names),
+            dialog.text.ToString()
+        );
+    }
+
     // Regression guard: the coroutine that waited failed because the player cancelled the other one,
     // which made its mod red.
     [Test]

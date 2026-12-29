@@ -639,6 +639,45 @@ public sealed class TickCallbacksTests : CoroutineTestBase
             Assert.Empty(cancelled.Ticks);
         });
 
+    // The mod health window names them before the player pauses or cancels the coroutine.
+    [Fact]
+    public void ACoroutineTellsWhichCallbacksItCalls() =>
+        WithScheduler(scheduler =>
+        {
+            const string RecorderName = $"{nameof(Recorder)}.{nameof(Recorder.Call)}";
+            const string ThrowName = $"{nameof(TickCallbacksTests)}.{nameof(Throw)}";
+            const string LambdaName =
+                $"{nameof(TickCallbacksTests)}.{nameof(ACoroutineTellsWhichCallbacksItCalls)}";
+            Recorder stopped = new(this);
+            RunEvery(5, Throw);
+            RunEvery(5, new Recorder(this).Call);
+            RunEvery(5, new Recorder(this).Call);
+            RunEvery(5, stopped.Call);
+            RunEvery(5, () => _tick += 0);
+            RunEvery(5, () => _tick -= 0);
+            RunEvery(7, stopped.Call);
+            var delayed = RunAfter(5, Throw);
+            static CoroutineHandle HandleOf(string debugHandle)
+            {
+                return CoroutineScheduler
+                    .GetCoroutineSnapshots()
+                    .Single(snapshot => snapshot.DebugHandle == debugHandle)
+                    .Handle;
+            }
+            var every5 = HandleOf("Every 5 ticks");
+            var every7 = HandleOf("Every 7 ticks");
+
+            Assert.Equal(
+                [(RecorderName, 2), (LambdaName, 2), (ThrowName, 1)],
+                CoroutineScheduler.GetCallbackNames(every5)
+            );
+            Assert.Equal([(RecorderName, 1)], CoroutineScheduler.GetCallbackNames(every7));
+            Assert.Empty(CoroutineScheduler.GetCallbackNames(delayed));
+
+            every7.CancelByPlayer();
+            Assert.Empty(CoroutineScheduler.GetCallbackNames(every7));
+        });
+
     [Fact]
     public void InvalidArgumentsAndAMissingGameAreRefused()
     {

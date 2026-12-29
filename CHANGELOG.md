@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - While the player searches in a SearchableFloatMenu, a submenu opens with only the options that match the search, unless the text of the submenu itself matches. When only one option is left there, pressing Enter again chooses it. Before, Enter closed the submenu.
+- In development mode, the mod health window names the code that no longer runs when you pause or cancel a coroutine that does a mod's regular work, such as 'Every 60 ticks', which runs everything the mod does with TickCallbacks.RunEvery at that interval. Before, nothing said that all of it stops.
 
 ### Fixed
 

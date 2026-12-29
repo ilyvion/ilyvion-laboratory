@@ -172,12 +172,22 @@ public sealed class ReleaseCheckTools
         };
     }
 
-    /// <summary>Starts coroutines in different states.</summary>
+    private sealed class SampleRecurringWork
+    {
+        public int Checks { get; private set; }
+
+        public void CheckOften() => Checks++;
+
+        public void CheckRarely() => Checks++;
+    }
+
+    /// <summary>Starts coroutines in different states, and recurring callbacks.</summary>
     [Tool(
         "laboratory/start_sample_coroutines",
         Description = "Start long waiting coroutines in the current game: waiting for ticks, "
             + "for another coroutine, for all and for any of two others (the latter with a timeout), "
-            + "for a predicate, and a paused one.",
+            + "for a predicate, and a paused one. Also start callbacks that run every 60 and every "
+            + "250 ticks, which each have one coroutine.",
         ResultDescription = "Returns success and the number of unfinished coroutines."
     )]
     public static object StartSampleCoroutines()
@@ -209,6 +219,13 @@ public sealed class ReleaseCheckTools
             StartsAnother(),
             debugHandle: "Starts another"
         );
+        for (var i = 0; i < 3; i++)
+        {
+            SampleRecurringWork work = new();
+            TickCallbacks.RunEvery(60, work.CheckOften);
+            TickCallbacks.RunEvery(250, work.CheckRarely);
+        }
+        TickCallbacks.RunEvery(60, new SampleRecurringWork().CheckRarely);
 
         return new
         {

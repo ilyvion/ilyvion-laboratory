@@ -92,6 +92,9 @@
     <ilyvion.Laboratory.Health.Coroutines.Pause>Pause</ilyvion.Laboratory.Health.Coroutines.Pause>
     <!-- params: {0}: startedCount -->
     <ilyvion.Laboratory.Health.Coroutines.Pause.Tip>Pause this coroutine and the coroutines it started or starts later.\n\nUnfinished coroutines it started: {0}</ilyvion.Laboratory.Health.Coroutines.Pause.Tip>
+    <!-- Shown below the text above. {0}: the names of the pieces of code, one per line, such as Building_Example.CheckPower ×12 -->
+    <!-- params: {0}: callbacks -->
+    <ilyvion.Laboratory.Health.Coroutines.Pause.TipCallbacks>This coroutine regularly runs the mod's code listed below. None of it runs while the coroutine is paused:\n{0}</ilyvion.Laboratory.Health.Coroutines.Pause.TipCallbacks>
     <ilyvion.Laboratory.Health.Coroutines.Unpause>Unpause</ilyvion.Laboratory.Health.Coroutines.Unpause>
     <!-- params: {0}: startedCount -->
     <ilyvion.Laboratory.Health.Coroutines.Unpause.Tip>Let this coroutine and the coroutines it started continue. Those that were paused on their own stay paused.\n\nUnfinished coroutines it started: {0}</ilyvion.Laboratory.Health.Coroutines.Unpause.Tip>
@@ -104,6 +107,9 @@
     <!-- The question asked before cancelling. {0}: the name of the coroutine -->
     <!-- params: {0}: coroutine -->
     <ilyvion.Laboratory.Health.Coroutines.Cancel.Confirm>Cancel the coroutine {0}?\n\nIt can't be continued afterwards. The mod that started it isn't told that it has ended, so the mod may stop working properly until you load the game again.</ilyvion.Laboratory.Health.Coroutines.Cancel.Confirm>
+    <!-- Shown below the question. {0}: the names of the pieces of code, one per line, such as Building_Example.CheckPower ×12 -->
+    <!-- params: {0}: callbacks -->
+    <ilyvion.Laboratory.Health.Coroutines.Cancel.ConfirmCallbacks>This coroutine regularly runs the mod's code listed below. None of it runs anymore unless the mod starts it again:\n{0}</ilyvion.Laboratory.Health.Coroutines.Cancel.ConfirmCallbacks>
     <!-- Shown below the question. {0}: the names of the coroutines, one per line -->
     <!-- params: {0}: started -->
     <ilyvion.Laboratory.Health.Coroutines.Cancel.ConfirmStarted>These coroutines that it started are cancelled too:\n{0}</ilyvion.Laboratory.Health.Coroutines.Cancel.ConfirmStarted>

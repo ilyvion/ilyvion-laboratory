@@ -73,6 +73,22 @@ internal sealed class RecurringCallbacks
         return false;
     }
 
+    /// <summary>
+    /// Gets the readable names of the callbacks that <paramref name="coroutine"/> calls, sorted, with
+    /// how many callbacks have each name. Empty for a coroutine that has ended or calls none.
+    /// </summary>
+    internal List<(string Name, int Count)> GetNamesCalledBy(CoroutineHandle coroutine)
+    {
+        foreach (var group in _groups.Values)
+        {
+            if (group.IsRunBy(coroutine))
+            {
+                return group.GetNames();
+            }
+        }
+        return [];
+    }
+
     private sealed class Entry(
         Action callback,
         Func<bool>? isOwnerGone,
@@ -109,6 +125,22 @@ internal sealed class RecurringCallbacks
                 $"Every {interval} ticks",
                 owner
             );
+
+        internal bool IsRunBy(CoroutineHandle coroutine) => !HasEnded && _handle == coroutine;
+
+        // Many callbacks can share a method, such as one for each thing of a kind, and several
+        // methods can share a name, such as the lambdas in a method.
+        internal List<(string Name, int Count)> GetNames() =>
+            [
+                .. _entries
+                    .Keys.GroupBy(callback => callback.Method)
+                    .GroupBy(
+                        callbacks => CoroutineScheduler.GetSourceName(callbacks.Key),
+                        callbacks => callbacks.Count()
+                    )
+                    .Select(counts => (counts.Key, counts.Sum()))
+                    .OrderBy(name => name.Key, StringComparer.Ordinal),
+            ];
 
         internal bool TryGetRunning(Action callback, [NotNullWhen(true)] out Entry? entry)
         {

@@ -27,6 +27,9 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
         .Empty<double>()
         .ToLookup(_ => (ModContentPack?)null);
 
+    // The names of the callbacks that each coroutine calls, one per line, for those that call any.
+    private readonly Dictionary<CoroutineHandle, string> _callbackNames = [];
+
     public override string Title => LanguageData.Health.Tab.Coroutines;
 
     protected override object? Source => CoroutineScheduler.GetCurrentScheduler();
@@ -52,9 +55,16 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
 
     protected override void Refresh()
     {
-        _coroutines = CoroutineScheduler
-            .GetCoroutineSnapshots()
-            .ToLookup(snapshot => ModOf(snapshot.OwnerAssembly));
+        var snapshots = CoroutineScheduler.GetCoroutineSnapshots();
+        _coroutines = snapshots.ToLookup(snapshot => ModOf(snapshot.OwnerAssembly));
+        _callbackNames.Clear();
+        foreach (var handle in snapshots.Select(snapshot => snapshot.Handle))
+        {
+            if (JoinCallbackNames(handle) is { } names)
+            {
+                _callbackNames.Add(handle, names);
+            }
+        }
         var meter = CoroutineScheduler.GetCurrentScheduler()?.CostMeter;
         _costs = (meter?.Owners ?? []).ToLookup(
             ModOf,
@@ -139,7 +149,7 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
                 DrawButton(
                     ref nameRect,
                     LanguageData.Health.Coroutines.Pause.Self,
-                    LanguageData.Health.Coroutines.Pause.Tip(startedCount)
+                    DescribePausing(handle, startedCount)
                 )
             )
             {
@@ -162,6 +172,16 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
 
         HealthDisplay.DrawText(ref nameRect, coroutine.DebugHandle);
         rect.yMin = Mathf.Max(nameRect.yMin, rect.yMin + ButtonHeight + HealthDisplay.Gap);
+    }
+
+    private string DescribePausing(CoroutineHandle handle, int startedCount)
+    {
+        string text = LanguageData.Health.Coroutines.Pause.Tip(startedCount);
+        if (_callbackNames.TryGetValue(handle, out var names))
+        {
+            text += "\n\n" + LanguageData.Health.Coroutines.Pause.TipCallbacks(names);
+        }
+        return text;
     }
 
     private static string DescribeUnpausing(CoroutineSnapshot coroutine, int startedCount)
@@ -194,6 +214,10 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
     private void ConfirmCancelling(CoroutineHandle handle)
     {
         string text = LanguageData.Health.Coroutines.Cancel.Confirm(handle.DebugHandle);
+        if (JoinCallbackNames(handle) is { } callbacks)
+        {
+            text += "\n\n" + LanguageData.Health.Coroutines.Cancel.ConfirmCallbacks(callbacks);
+        }
         List<CoroutineHandle> started = [.. handle.UnfinishedDescendants];
         if (started.Count > 0)
         {
@@ -221,6 +245,21 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
 
     private static string JoinNames(IEnumerable<CoroutineHandle> coroutines) =>
         string.Join("\n", coroutines.Select(coroutine => coroutine.DebugHandle));
+
+    /// <summary>
+    /// Names the callbacks that a coroutine calls, one per line, or returns <see langword="null"/>
+    /// if it doesn't call any.
+    /// </summary>
+    private static string? JoinCallbackNames(CoroutineHandle coroutine)
+    {
+        var names = CoroutineScheduler.GetCallbackNames(coroutine);
+        return names.Count == 0
+            ? null
+            : string.Join(
+                "\n",
+                names.Select(name => name.Count == 1 ? name.Name : $"{name.Name} ×{name.Count}")
+            );
+    }
 
     private string ReportItem(ModHealth<ModContentPack> health)
     {

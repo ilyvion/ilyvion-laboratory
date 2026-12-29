@@ -619,6 +619,10 @@ internal sealed class CoroutineScheduler
         return GetCurrentScheduler()?._recurringCallbacks.Remove(callback) == true;
     }
 
+    /// <inheritdoc cref="RecurringCallbacks.GetNamesCalledBy"/>
+    internal static List<(string Name, int Count)> GetCallbackNames(CoroutineHandle coroutine) =>
+        GetCurrentScheduler()?._recurringCallbacks.GetNamesCalledBy(coroutine) ?? [];
+
     private static CoroutineScheduler GetSchedulerForCallbacks() =>
         GetCurrentScheduler()
         ?? throw new InvalidOperationException(
