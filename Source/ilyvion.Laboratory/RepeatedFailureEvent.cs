@@ -104,6 +104,67 @@ internal sealed class CoroutineFailedEvent(
         LanguageData.Diagnostics.CoroutineFailed(part, name, Count, Messages);
 }
 
+/// <summary>What happened to a callback that is called again and again.</summary>
+internal enum RecurringCallbackFailure
+{
+    /// <summary>It threw an exception, and is still called.</summary>
+    Failed,
+
+    /// <summary>It threw an exception, and is no longer called because of that.</summary>
+    Stopped,
+
+    /// <summary>The callback that decides whether to go on after a failure threw an exception.</summary>
+    FailedCallback,
+}
+
+/// <summary>
+/// A callback for <see cref="Coroutines.TickCallbacks.RunEvery"/> that failed, or whose failed
+/// callback did. Callbacks with the same name, such as one for each thing of a kind, share an event,
+/// which says that calls were stopped once that is so for any.
+/// </summary>
+/// <param name="name">The readable name of the callback.</param>
+/// <param name="failure">What happened.</param>
+/// <param name="exception">What was thrown.</param>
+/// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+internal sealed class RecurringCallbackFailedEvent(
+    string name,
+    RecurringCallbackFailure failure,
+    Exception exception,
+    IEnumerable<Assembly> sources
+)
+    : RepeatedFailureEvent(
+        failure == RecurringCallbackFailure.FailedCallback ? $"failed callback of {name}" : name,
+        exception,
+        sources
+    )
+{
+    private RecurringCallbackFailure _failure = failure;
+
+    internal override HealthStatus Status => HealthStatus.Broken;
+
+    protected override string ReportIntroduction =>
+        _failure switch
+        {
+            RecurringCallbackFailure.Failed => $"A regular call of {name} failed",
+            RecurringCallbackFailure.Stopped =>
+                $"The regular calls of {name} were stopped, because it failed",
+            RecurringCallbackFailure.FailedCallback => $"The failed callback of {name} failed",
+            _ => throw new InvalidOperationException($"Unknown failure {_failure}"),
+        };
+
+    protected override string DisplayDescription =>
+        LanguageData.Diagnostics.RecurringCallbackFailed(_failure, name, Count, Messages);
+
+    internal override void Continue(DiagnosticEvent earlier)
+    {
+        base.Continue(earlier);
+        if (((RecurringCallbackFailedEvent)earlier)._failure == RecurringCallbackFailure.Stopped)
+        {
+            _failure = RecurringCallbackFailure.Stopped;
+        }
+    }
+}
+
 /// <summary>
 /// A feature of a mod that failed, or was turned off by its <see cref="FailureGuard"/> because it
 /// did so too often. Also a callback for <see cref="GameLifecycle"/>, an action of a

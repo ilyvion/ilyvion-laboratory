@@ -41,6 +41,15 @@
     <!-- params: {0}: name, {1}: count, {2}: detail -->
     <ilyvion.Laboratory.Diagnostics.CoroutineFailed.Cleanup>There was an error while the coroutine {0} cleaned up after itself. Times this has happened since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.CoroutineFailed.Cleanup>
 
+    <!-- An error in code that a mod runs at a regular interval. {0}: the name of the code, such as 'StockCounter.CountItems', {1}: how many times it has happened, {2}: the error messages, in English -->
+    <!-- group: ilyvion.Laboratory.Diagnostics.RecurringCallbackFailed.{failure: Laboratory.RecurringCallbackFailure} -->
+    <!-- params: {0}: name, {1}: count, {2}: detail -->
+    <ilyvion.Laboratory.Diagnostics.RecurringCallbackFailed.Failed>There was an error in {0}, which the mod runs regularly. Times this has happened since the game was started: {1}. If it keeps happening, the mod may stop running it.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.RecurringCallbackFailed.Failed>
+    <!-- The mod can run the same code for several things, such as one for each building of a kind. It is only stopped for those with errors -->
+    <ilyvion.Laboratory.Diagnostics.RecurringCallbackFailed.Stopped>{0}, which the mod runs regularly, was stopped because of errors in it. If the mod runs it for several things, it may still run for others. Errors since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.RecurringCallbackFailed.Stopped>
+    <!-- The error was in the code that decides whether to continue after an error -->
+    <ilyvion.Laboratory.Diagnostics.RecurringCallbackFailed.FailedCallback>There was an error in what the mod does after an error in {0}, which it runs regularly. Times this has happened since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.RecurringCallbackFailed.FailedCallback>
+
     <!-- A value, such as a number of items, that a mod updates now and then. {0}: the name of the code that updates it, such as 'StockCounter.CountItems', {1}: how many times the update has failed, {2}: the error messages, in English -->
     <!-- params: {0}: name, {1}: count, {2}: detail -->
     <ilyvion.Laboratory.Diagnostics.CacheUpdate.Failing>The value from {0} can't be updated because of an error, so the mod still uses an old one. Failed updates since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.CacheUpdate.Failing>

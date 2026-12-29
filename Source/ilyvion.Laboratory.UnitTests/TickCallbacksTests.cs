@@ -15,11 +15,14 @@ public sealed class TickCallbacksTests : CoroutineTestBase
     {
         DiagnosticsRegistry.Current = _registry;
         CacheClock.CurrentTick = () => _tick;
+        // The default needs the game.
+        InvolvedPatches.NameOfMod = _ => null;
     }
 
     protected override void Dispose(bool disposing)
     {
         DiagnosticsRegistry.Current = _original;
+        InvolvedPatches.ResetNameOfMod();
         base.Dispose(disposing);
     }
 
@@ -452,7 +455,78 @@ public sealed class TickCallbacksTests : CoroutineTestBase
             Assert.Equal([typeof(TickCallbacksTests).Assembly], failure.Sources);
             Assert.Equal(
                 RecurringCallbacks.MaxFailuresInARow,
-                Assert.IsType<CoroutineFailedEvent>(failure).Count
+                Assert.IsType<RecurringCallbackFailedEvent>(failure).Count
+            );
+            Assert.Equal(HealthStatus.Broken, failure.Status);
+        });
+
+    private string[] ReportIntroductions() =>
+        [.. _registry.GetEvents().Select(e => e.ReportText.Split('\n')[0])];
+
+    // Regression guard: every error was reported as that of a coroutine that had stopped, although
+    // the callback was still called.
+    [Fact]
+    [ErrorsExpected("threw an exception", "no longer called")]
+    public void ACallbackIsOnlyReportedAsStoppedOnceItIs() =>
+        WithScheduler(scheduler =>
+        {
+            const string Name = $"{nameof(TickCallbacksTests)}.{nameof(Throw)}";
+            RunEvery(1, Throw);
+
+            Tick(scheduler);
+            Assert.Equal([$"A regular call of {Name} failed:"], ReportIntroductions());
+
+            Tick(scheduler, 10);
+            Assert.Equal(
+                [
+                    $"The regular calls of {Name} were stopped, because it failed "
+                        + "(3 times, this is the latest):",
+                ],
+                ReportIntroductions()
+            );
+        });
+
+    [Fact]
+    [ErrorsExpected("threw an exception")]
+    public void ACallbackThatItsFailedCallbackKeepsIsNotReportedAsStopped() =>
+        WithScheduler(scheduler =>
+        {
+            RunEvery(1, Throw, failedCallback: _ => FailureResponse.Continue);
+
+            Tick(scheduler, 10);
+
+            Assert.Equal(
+                [
+                    $"A regular call of {nameof(TickCallbacksTests)}.{nameof(Throw)} failed "
+                        + "(10 times, this is the latest):",
+                ],
+                ReportIntroductions()
+            );
+        });
+
+    /// <summary>Fails, like the callbacks of several things of the same kind.</summary>
+    private sealed class Failing
+    {
+        public void Call() => Throw();
+    }
+
+    // The callbacks of several things share a name, and so what is reported.
+    [Fact]
+    [ErrorsExpected("no longer called, as its failed callback decided", "threw an exception")]
+    public void AStoppedCallbackStaysReportedWhenAnotherWithItsNameFails() =>
+        WithScheduler(scheduler =>
+        {
+            RunEvery(1, new Failing().Call, failedCallback: _ => FailureResponse.Stop);
+            RunEvery(1, new Failing().Call, failedCallback: _ => FailureResponse.Continue);
+
+            Tick(scheduler, 2);
+
+            Assert.Equal(
+                [
+                    "The regular calls of Failing.Call were stopped, because it failed "
+                        + "(3 times, this is the latest):",
+                ],
+                ReportIntroductions()
             );
         });
 
@@ -549,7 +623,15 @@ public sealed class TickCallbacksTests : CoroutineTestBase
             Tick(scheduler, 10);
 
             Assert.Equal(10, recorder.Ticks.Count);
-            Assert.Equal(2, _registry.GetEvents().Count);
+            const string Name = $"{nameof(TickCallbacksTests)}.{nameof(Throw)}";
+            Assert.Equal(
+                [
+                    $"The failed callback of {Name} failed (3 times, this is the latest):",
+                    $"The regular calls of {Name} were stopped, because it failed "
+                        + "(3 times, this is the latest):",
+                ],
+                ReportIntroductions()
+            );
             Assert.False(CoroutineScheduler.StopRunning(Throw));
         });
 

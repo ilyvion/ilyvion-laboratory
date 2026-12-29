@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On RimWorld 1.5 and 1.6, the mod health window and the copied health report list a cache that is first used in a constructor under that constructor and its mod, not under whatever called the constructor, which could be in another mod. This only affected caches that the mod has not given a name and that don't know the method that works out their values.
 - For errors in code that mods run for the events in GameLifecycle or to merge the entries of a def, the mod health window no longer says that this code is turned off if it happens too often. That only applies to features that use FailureGuard.
 - The mod health report is also saved when an XML patch failed in a mod and the latest report only has the same failed patch in another mod. Before, no report was saved if the file of the patch wasn't known.
+- For errors in code that mods run regularly with TickCallbacks.RunEvery, the mod health window and the copied health report no longer say from the first error on that a coroutine stopped or failed. They say that there was an error in the code, and only say that it was stopped once that has happened.
 
 ## [0.38.0] - 2026-12-29
 

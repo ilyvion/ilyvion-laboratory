@@ -170,6 +170,53 @@ internal sealed class CoroutinesHealthTabTests
         ]);
     }
 
+    // Regression guard: the window said that a coroutine had stopped, also while the callback was
+    // still called.
+    [Test]
+    public static IEnumerator FailedRecurringCallbacksAreShownWithWhetherTheyWereStopped()
+    {
+        using var restorer = PinState();
+        _ = PinScheduler(restorer);
+        foreach (var failure in Enum.GetValues<RecurringCallbackFailure>())
+        {
+            DiagnosticsRegistry.Current.Record(
+                new RecurringCallbackFailedEvent(
+                    $"Some.{failure}",
+                    failure,
+                    new InvalidOperationException("expected"),
+                    [typeof(IlyvionsLaboratoryMod).Assembly]
+                )
+            );
+        }
+
+        yield return Draw(new HealthWindow());
+
+        Expect.AreEqual(Translated(HealthKeys + "Tab.Coroutines"), string.Join(",", _tabs));
+        ExpectDetails(
+            Laboratory.Name,
+            Translated(
+                DiagnosticsKeys + "RecurringCallbackFailed.Failed",
+                "Some.Failed",
+                1,
+                "expected"
+            ),
+            Translated(
+                DiagnosticsKeys + "RecurringCallbackFailed.Stopped",
+                "Some.Stopped",
+                1,
+                "expected"
+            ),
+            Translated(
+                DiagnosticsKeys + "RecurringCallbackFailed.FailedCallback",
+                "Some.FailedCallback",
+                1,
+                "expected"
+            ),
+            // The tab's title is drawn after its contents.
+            Translated(HealthKeys + "Tab.Coroutines")
+        );
+    }
+
     // The report lists the events of a mod by itself.
     [Test]
     public static void TheReportListsAFailedCoroutineOnlyAsAProblem()

@@ -8,8 +8,8 @@ using ilyvion.Laboratory.UI;
 namespace ilyvion.LaboratoryMod;
 
 /// <summary>
-/// The coroutines that have failed since the game was started, the unfinished ones of the current
-/// save, and how long the coroutines of each mod take while the <see cref="HealthWindow"/> is open. A mod whose coroutines have ended since then stays listed
+/// The coroutines and recurring callbacks that have failed since the game was started, the unfinished
+/// coroutines of the current save, and how long the coroutines of each mod take while the <see cref="HealthWindow"/> is open. A mod whose coroutines have ended since then stays listed
 /// with its cost, so that short coroutines don't make the tab come and go. In dev mode, unfinished
 /// coroutines can be paused and cancelled.
 /// </summary>
@@ -43,8 +43,9 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
         }
     }
 
-    private static IEnumerable<CoroutineFailedEvent> FailuresOf(ModHealth<ModContentPack> health) =>
-        health.Events.OfType<CoroutineFailedEvent>();
+    // Recurring callbacks are called by coroutines, which are listed in this tab.
+    private static IEnumerable<DiagnosticEvent> FailuresOf(ModHealth<ModContentPack> health) =>
+        health.Events.Where(e => e is CoroutineFailedEvent or RecurringCallbackFailedEvent);
 
     protected override bool HasContents(ModHealth<ModContentPack> health) =>
         FailuresOf(health).Any() || HasRunCoroutines(health);

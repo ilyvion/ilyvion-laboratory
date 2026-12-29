@@ -245,12 +245,18 @@ internal sealed class RecurringCallbacks
         private void Fail(Entry entry, Exception exception)
         {
             var name = CoroutineScheduler.GetSourceName(entry.Callback.Method);
-            DiagnosticsRegistry.Current.Record(
-                new CoroutineFailedEvent(name, CoroutinePart.Body, exception, [owner])
-            );
-
             entry.FailuresInARow++;
             var response = GetResponse(entry, name, exception, out var reason);
+            DiagnosticsRegistry.Current.Record(
+                new RecurringCallbackFailedEvent(
+                    name,
+                    response == FailureResponse.Stop
+                        ? RecurringCallbackFailure.Stopped
+                        : RecurringCallbackFailure.Failed,
+                    exception,
+                    [owner]
+                )
+            );
             // Either callback can have stopped the calls already.
             var isStopping = response == FailureResponse.Stop && !entry.IsStopped;
             if (isStopping)
@@ -291,9 +297,9 @@ internal sealed class RecurringCallbacks
                 catch (Exception e)
                 {
                     DiagnosticsRegistry.Current.Record(
-                        new CoroutineFailedEvent(
+                        new RecurringCallbackFailedEvent(
                             name,
-                            CoroutinePart.FailedCallback,
+                            RecurringCallbackFailure.FailedCallback,
                             e,
                             DiagnosticEvent.SourcesOf(failedCallback).Append(owner)
                         )
