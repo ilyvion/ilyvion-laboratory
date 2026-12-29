@@ -51,6 +51,7 @@ internal sealed class HealthWindowTabsTests
                 [assembly]
             )
         );
+        ProfilingHealthTabTests.RunMeasuredCode(restorer);
         RunningInjectedFields.Current = new RunningInjectedFields(
             [new InjectedField(assembly, "Some.Field")],
             BindingIsKnown: true

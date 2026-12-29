@@ -358,6 +358,41 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     [SinceVersion(0, 37, 0)]
     protected internal virtual void OnMapRemoved(Map map) { }
 
+    /// <summary>
+    /// Measures how long a piece of code takes, such as a patch, something that runs every tick, or
+    /// a part of a window. The mod health window and the copied health report show the average times
+    /// for each label.
+    /// </summary>
+    /// <remarks>
+    /// It only measures while the mod health window is open, and costs next to nothing otherwise.
+    /// Only code on the main thread is measured. The time includes that of scopes inside this one,
+    /// but the total of the mod counts it only once.
+    /// </remarks>
+    /// <example>
+    /// <code>
+    /// private static void Postfix()
+    /// {
+    ///     using var _ = MyMod.Instance.Profile("CanReserve patch");
+    ///     …
+    /// }
+    /// </code>
+    /// </example>
+    /// <param name="label">
+    /// The name to show for the code. Code with the same label is counted together. Use a constant
+    /// text, since a text that is put together for each call costs time even when nothing is
+    /// measured.
+    /// </param>
+    /// <returns>The scope, which measures until it is disposed.</returns>
+    [SinceVersion(0, 39, 0)]
+    public ProfilerScope Profile(string label)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+
+        return ProfilerMeter.Current is { } meter
+            ? meter.Begin(GetType().Assembly, label)
+            : default;
+    }
+
     [SinceVersion(0, 2, 0)]
     public virtual void LogMessage(string msg) => Log.Message($"[{Content.Name}] {msg}");
 

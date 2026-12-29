@@ -120,7 +120,16 @@
     <!-- params: {0}: counts -->
     <ilyvion.Laboratory.Health.Caches.Total>All cached values of this mod together, since this window was opened: {0}</ilyvion.Laboratory.Health.Caches.Total>
 
-    <!-- Fields that a mod adds to classes of the game or of other mods. A field is bound once the mod's code can use it -->
+    <!-- How long parts of a mod's code take. Mods choose which parts are measured -->
+    <ilyvion.Laboratory.Health.Tab.Profiling>Timings</ilyvion.Laboratory.Health.Tab.Profiling>
+    <!-- Shown below the name of a part of the code. {0} and {1}: times in milliseconds, such as 0.125, {2}: how many times the code has run -->
+    <!-- params: {0}: millisecondsPerFrame, {1}: millisecondsPerCall, {2}: calls -->
+    <ilyvion.Laboratory.Health.Profiling.Details>Average time per frame: {0} ms. Average time per run: {1} ms. Runs: {2}.</ilyvion.Laboratory.Health.Profiling.Details>
+    <!-- {0}: a time in milliseconds, such as 0.125 -->
+    <!-- params: {0}: millisecondsPerFrame -->
+    <ilyvion.Laboratory.Health.Profiling.Total>All measured code of this mod together, on average since this window was opened: {0} ms per frame</ilyvion.Laboratory.Health.Profiling.Total>
+
+    <!-- Fields that a mod adds to classes of the game or of other mods.A field is bound once the mod's code can use it -->
     <ilyvion.Laboratory.Health.Tab.InjectedFields>Injected fields</ilyvion.Laboratory.Health.Tab.InjectedFields>
     <!-- params: {0}: count -->
     <ilyvion.Laboratory.Health.InjectedFields.Bound>Injected fields that work: {0}</ilyvion.Laboratory.Health.InjectedFields.Bound>

@@ -1,0 +1,159 @@
+// ProfilerMeterTests.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+using System.Diagnostics;
+
+namespace ilyvion.Laboratory.UnitTests;
+
+// In the collection of the other tests that use static state, through the base class.
+public sealed class ProfilerMeterTests : CoroutineTestBase
+{
+    private static readonly Assembly Own = typeof(ProfilerMeterTests).Assembly;
+    private static readonly Assembly Other = typeof(ProfilerMeter).Assembly;
+
+    private double _milliseconds;
+    private readonly ProfilerMeter _meter;
+
+    public ProfilerMeterTests()
+    {
+        _meter = new ProfilerMeter(() =>
+            (long)Math.Round(_milliseconds * Stopwatch.Frequency / 1000d)
+        );
+        _meter.AddFrame();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        _meter.Stop();
+        base.Dispose(disposing);
+    }
+
+    private void Run(
+        string label,
+        double milliseconds,
+        Action? inside = null,
+        Assembly? owner = null
+    )
+    {
+        using var _ = _meter.Begin(owner ?? Own, label);
+        _milliseconds += milliseconds;
+        inside?.Invoke();
+    }
+
+    private void AssertTimes(string label, int calls, double perCall, double perFrame)
+    {
+        var code = Assert.Single(_meter.GetTimes(), code => code.Label == label);
+        Assert.Equal(calls, code.Calls);
+        Assert.Equal(perCall, code.MillisecondsPerCall, precision: 3);
+        Assert.Equal(perFrame, code.MillisecondsPerFrame, precision: 3);
+    }
+
+    [Fact]
+    public void ScopesWithTheSameLabelAreAveragedTogether()
+    {
+        Run("a", 1);
+        Run("a", 3);
+        Run("b", 5);
+        _meter.AddFrame();
+
+        AssertTimes("a", calls: 2, perCall: 2, perFrame: 2);
+        AssertTimes("b", calls: 1, perCall: 5, perFrame: 2.5);
+        Assert.Equal(4.5, _meter.GetMillisecondsPerFrame(Own), precision: 3);
+    }
+
+    [Fact]
+    public void TimeInNestedScopesCountsForBothLabelsButOnceForTheMod()
+    {
+        Run("outer", 1, () => Run("inner", 2));
+
+        AssertTimes("outer", calls: 1, perCall: 3, perFrame: 3);
+        AssertTimes("inner", calls: 1, perCall: 2, perFrame: 2);
+        Assert.Equal(3, _meter.GetMillisecondsPerFrame(Own), precision: 3);
+    }
+
+    [Fact]
+    public void ALabelInsideItselfCountsItsTimeOnce()
+    {
+        Run("recursive", 1, () => Run("between", 1, () => Run("recursive", 2)));
+
+        AssertTimes("recursive", calls: 2, perCall: 2, perFrame: 4);
+    }
+
+    [Fact]
+    public void TheSameLabelInTwoModsIsMeasuredSeparately()
+    {
+        Run("same", 1, () => Run("same", 2, owner: Other));
+
+        Assert.Equal(
+            [(Own, 3d), (Other, 2d)],
+            _meter.GetTimes().Select(code => (code.Owner, Math.Round(code.MillisecondsPerCall, 3)))
+        );
+        Assert.Equal(3, _meter.GetMillisecondsPerFrame(Own), precision: 3);
+        Assert.Equal(2, _meter.GetMillisecondsPerFrame(Other), precision: 3);
+    }
+
+    [Fact]
+    public void AScopeThatEndsWithAnExceptionIsMeasured()
+    {
+        _ = Assert.Throws<InvalidOperationException>(() =>
+            Run("throws", 1, () => throw new InvalidOperationException("expected"))
+        );
+        Run("throws", 3);
+
+        AssertTimes("throws", calls: 2, perCall: 2, perFrame: 4);
+    }
+
+    [Fact]
+    public void AScopeThatIsStillOpenIsNotListed() =>
+        Run("open", 1, () => Assert.Empty(_meter.GetTimes()));
+
+    [Fact]
+    public void ScopesOnOtherThreadsAreIgnored()
+    {
+        Run(
+            "main",
+            1,
+            () =>
+            {
+                var thread = new Thread(() => Run("other", 2));
+                thread.Start();
+                thread.Join();
+            }
+        );
+
+        Assert.Equal(["main"], _meter.GetTimes().Select(code => code.Label));
+        Assert.Same(_meter, ProfilerMeter.Current);
+    }
+
+    // The game can throw the window away without closing it.
+    [Fact]
+    public void TheMeasuringEndsWhenNoMoreFramesAreAdded()
+    {
+        _milliseconds = ProfilerMeter.Timeout * 1000d;
+        Run("in time", 1);
+        Assert.Same(_meter, ProfilerMeter.Current);
+
+        Run("too late", 1);
+        Assert.Null(ProfilerMeter.Current);
+        Assert.Equal(["in time"], _meter.GetTimes().Select(code => code.Label));
+    }
+
+    [Fact]
+    public void StoppingAMeterLeavesTheOneThatTookOverRunning()
+    {
+        new ProfilerMeter(() => 0).Stop();
+        Assert.Same(_meter, ProfilerMeter.Current);
+
+        _meter.Stop();
+        Assert.Null(ProfilerMeter.Current);
+    }
+
+    [Fact]
+    public void AScopeWithoutAMeterMeasuresNothing()
+    {
+        ProfilerScope scope = default;
+        scope.Dispose();
+
+        Assert.Empty(_meter.GetTimes());
+    }
+}

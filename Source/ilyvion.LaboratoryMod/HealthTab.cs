@@ -52,6 +52,7 @@ internal abstract class HealthTab : Tab
             new LoadOrderHealthTab(),
             new CoroutinesHealthTab(),
             new CachesHealthTab(),
+            new ProfilingHealthTab(),
             new InjectedFieldsHealthTab(),
             new BackCompatHealthTab(),
             new SaveChangesHealthTab(),

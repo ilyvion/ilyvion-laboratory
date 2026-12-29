@@ -200,5 +200,40 @@ public sealed class SampleModderTools
         };
     }
 
+    /// <summary>Runs code that is measured in every frame, as a mod's patches or windows would.</summary>
+    [Tool(
+        "laboratory/run_sample_profiled_code",
+        Description = "For a number of frames, have Laboratory's mod run code that it measures with "
+            + "Profile: 'Sample outer code' once per frame, which runs 'Sample inner code' 10 times. "
+            + "Code is only measured while the mod health window is open, so open it first.",
+        ResultDescription = "Returns success and whether the code was measured."
+    )]
+    public static async Task<object> RunSampleProfiledCode(
+        IRimBridgeContext ctx,
+        [ToolParameter(Description = "How many frames to run the code in.")] int frames = 120,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var mod = LoadedModManager
+            .ModHandles.OfType<IlyvionMod>()
+            .First(m => m.Content.PackageId == "ilyvion.laboratory");
+        for (var i = 0; i < frames; i++)
+        {
+            RunProfiled(mod);
+            await ctx.Game.FramesAsync(1, cancellationToken: cancellationToken);
+        }
+        return new { success = true, measured = ProfilerMeter.Current != null };
+    }
+
+    private static void RunProfiled(IlyvionMod mod)
+    {
+        using var outer = mod.Profile("Sample outer code");
+        for (var i = 0; i < 10; i++)
+        {
+            using var inner = mod.Profile("Sample inner code");
+            Thread.SpinWait(1000);
+        }
+    }
+
     private static bool Skip() => false;
 }
