@@ -65,6 +65,9 @@
         <Publicize Include="Assembly-CSharp:Verse.ModContentPack.nameInt" />
         <Publicize Include="Assembly-CSharp:Verse.ModContentPack.packageIdPlayerFacingInt" />
         <Publicize Include="Assembly-CSharp:Verse.DefDatabase`1.Remove" />
+        <Publicize Include="Assembly-CSharp:Verse.DefDatabase`1.defsByShortHash" />
+        <Publicize Include="Assembly-CSharp:Verse.ShortHashGiver.takenHashesPerDeftype" />
+        <Publicize Include="Assembly-CSharp:Verse.PlayDataLoader.loadedInt" />
         <Publicize Include="Assembly-CSharp:Verse.TickManager.curTimeSpeed" />
         <Publicize Include="Assembly-CSharp:Verse.Game.maps" />
         <Publicize Include="Assembly-CSharp:Verse.FloatMenu.options" />

@@ -22,6 +22,9 @@
         <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.cachedRequiredWidth" />
         <Publicize Include="Assembly-CSharp:RimWorld.QuickSearchWidget.controlName" />
         <Publicize Include="Assembly-CSharp:Verse.Mod.modSettings" />
+        <Publicize Include="Assembly-CSharp:Verse.DefDatabase`1.defsByShortHash" />
+        <Publicize Include="Assembly-CSharp:Verse.ShortHashGiver.GiveShortHash" />
+        <Publicize Include="Assembly-CSharp:Verse.ShortHashGiver.takenHashesPerDeftype" />
     </ItemGroup>
     <ItemGroup Condition="'$(RimWorldVersion)' == '1.3'">
         <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.ColorBGActive" />

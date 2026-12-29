@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can use a Debouncer to run code once something has stopped changing for a while, such as to filter a long list when the player stops typing. It also works while the game is paused and in the main menu. Mods choose whether waiting code is dropped or still runs when the player leaves the game.
 - For errors in features, coroutines, cached values and save conversions, the mod health window also names the other mods whose own code was running when the error happened, since one of them may be involved. The copied health report lists the method of each one.
 - When the game starts, the log lists the mods that were updated, added or removed since you last saved a game, and whether RimWorld itself was updated. This helps to find out why the game no longer starts, or why a save no longer loads, after an update. It covers all active mods, and nothing is logged when nothing has changed. It works once you have saved a game with this version.
+- Mods that create defs in code after the game has loaded can use GiveShortHash to give them the short hash that saves use for terrain, roofs, rocks and deep resources, among others. DefDatabase.GetByShortHash then finds the def too. A def that was made as a copy of another one gets a short hash of its own.
 
 ### Changed
 
