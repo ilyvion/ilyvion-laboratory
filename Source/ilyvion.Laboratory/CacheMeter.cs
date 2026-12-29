@@ -156,10 +156,11 @@ internal sealed class CacheMeter(Func<int> getMilliseconds)
         var trace = new StackTrace(fNeedFileInfo: false);
         for (var i = 0; i < trace.FrameCount; i++)
         {
-            // A method that is patched runs as a generated one, which has no type.
+            // A method that is patched runs as a generated one, which has no type. On
+            // 1.5 and 1.6, Harmony doesn't find a constructor that isn't patched.
             if (
                 trace.GetFrame(i) is { } frame
-                && Harmony.GetOriginalMethodFromStackframe(frame)
+                && (Harmony.GetOriginalMethodFromStackframe(frame) ?? frame.GetMethod())
                     is { DeclaringType: { } type } method
                 && !CacheTypes.All.Contains(
                     type.IsGenericType ? type.GetGenericTypeDefinition() : type

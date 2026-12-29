@@ -103,6 +103,45 @@ public sealed class CacheMeterTests : CoroutineTestBase
         AssertCounted("CacheMeterTests.Reads", hits: 1, updates: 0);
     }
 
+    private sealed class ReadsInConstructor
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal ReadsInConstructor(CachedValue<int> cached)
+        {
+            _ = cached.Value;
+        }
+    }
+
+    // On 1.5 and 1.6, Harmony doesn't find a constructor that isn't patched, so the value used to
+    // be named after what called the constructor.
+    [Fact]
+    public void AValueFirstUsedInAConstructorIsNamedAfterTheConstructor()
+    {
+        var cached = new CachedValue<int>(0, updated: true);
+
+        Measure(() => _ = new ReadsInConstructor(cached));
+
+        AssertCounted("ReadsInConstructor..ctor", hits: 1, updates: 0);
+    }
+
+    private static class ReadsInStaticConstructor
+    {
+        static ReadsInStaticConstructor()
+        {
+            _ = new CachedValue<int>(0, updated: true).Value;
+        }
+    }
+
+    [Fact]
+    public void AValueFirstUsedInAStaticConstructorIsNamedAfterTheConstructor()
+    {
+        Measure(() =>
+            RuntimeHelpers.RunClassConstructor(typeof(ReadsInStaticConstructor).TypeHandle)
+        );
+
+        AssertCounted("ReadsInStaticConstructor..cctor", hits: 1, updates: 1);
+    }
+
     // The value had to be worked out to create it, so replacing a stale one is an update too.
     [Fact]
     public void CreatingAValueThatIsFreshIsAnUpdate()
