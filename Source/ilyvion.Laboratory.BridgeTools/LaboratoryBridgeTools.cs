@@ -81,6 +81,45 @@ public sealed class LaboratoryBridgeTools
         };
     }
 
+    /// <summary>Types text or presses a key, as on the keyboard.</summary>
+    [Tool(
+        "laboratory/type_text",
+        Description = "Type text into whatever has the keyboard focus, one character at a time, or "
+            + "press a key such as Return, Backspace or Escape. It goes through the engine's own "
+            + "input handling. It doesn't hold keys down, so it doesn't move the camera.",
+        ResultDescription = "Returns success."
+    )]
+    public static async Task<object> TypeText(
+        IRimBridgeContext ctx,
+        [ToolParameter(Description = "The text to type.")] string text = "",
+        [ToolParameter(Description = "A UnityEngine.KeyCode to press after the text.")]
+            string key = "",
+        [ToolParameter(Description = "How many times the key is pressed.")] int times = 1,
+        CancellationToken cancellationToken = default
+    )
+    {
+        foreach (var character in text)
+        {
+            MouseInput.SendKey(KeyCode.None, character);
+        }
+        if (key.Length > 0)
+        {
+            if (!Enum.TryParse(key, ignoreCase: true, out KeyCode keyCode))
+            {
+                return new { success = false, message = $"Unknown key '{key}'." };
+            }
+            for (var i = 0; i < times; i++)
+            {
+                MouseInput.SendKey(keyCode, '\0');
+            }
+        }
+        await ctx.Game.FramesAsync(
+            text.Length + times + FramesPerEvent,
+            cancellationToken: cancellationToken
+        );
+        return new { success = true };
+    }
+
     /// <summary>Shows one update with the given text in the main menu's update popup.</summary>
     [Tool(
         "laboratory/show_update_notification",

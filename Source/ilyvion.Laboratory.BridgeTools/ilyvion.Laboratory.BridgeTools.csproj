@@ -28,6 +28,11 @@
             Include="Assembly-CSharp:Verse.DefDatabase`1.Remove"
             Condition="'$(RimWorldVersion)' == '1.6' Or '$(RimWorldVersion)' == '1.7'"
         />
+        <Publicize
+            Include="RimWorld:RimWorldWaylith.Imgui.ImguiDispatch.RunKeyPass"
+            Condition="'$(RimWorldVersion)' == '1.7'"
+        />
+        <Publicize Include="0ilyvion.Laboratory:ilyvion.Laboratory.IlyvionMod.BindIntegration" />
         <Publicize Include="0ilyvion.Laboratory:ilyvion.Laboratory.UpdateNotifications.AllEntriesCached" />
         <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary" />
         <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RimWorld_VersionUpdateDialogMaker_CreateVersionUpdateDialogIfNecessary._checkedThisLaunch" />

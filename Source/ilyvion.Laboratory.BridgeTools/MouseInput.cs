@@ -11,9 +11,9 @@ using UnityEngine.PlayerLoop;
 namespace ilyvion.Laboratory.BridgeTools;
 
 /// <summary>
-/// Sends mouse button events through the engine's own input handling, so they reach windows, nested
-/// groups and everything outside windows the way a physical click does. The game sees the pointer at
-/// the last event's position until the physical mouse moves.
+/// Sends mouse button and key events through the engine's own input handling, so they reach windows,
+/// nested groups and everything outside windows the way physical input does. The game sees the
+/// pointer at the last mouse event's position until the physical mouse moves.
 /// </summary>
 internal static class MouseInput
 {
@@ -22,6 +22,17 @@ internal static class MouseInput
         public EventType Type => type;
         public int Button => button;
         public Vector2 Position => position;
+    }
+
+    private static readonly Queue<(KeyCode Key, char Character)> PendingKeys = new();
+
+    /// <summary>Sends a key press, which the engine handles in the next frame.</summary>
+    /// <param name="key">The key, or <see cref="KeyCode.None"/> to type a character.</param>
+    /// <param name="character">The typed character, or '\0' for a key.</param>
+    public static void SendKey(KeyCode key, char character)
+    {
+        Hook();
+        PendingKeys.Enqueue((key, character));
     }
 
     private static readonly Queue<PendingEvent> Pending = new();
@@ -148,8 +159,14 @@ internal static class MouseInput
         );
     }
 
-    private static void DispatchPending(ImguiDispatch __instance)
+    private static void DispatchPending(ImguiDispatch __instance, Vector2 physMouse)
     {
+        // One key in each phase, as when typing, so that the UI is drawn in between.
+        if (PendingKeys.Count > 0)
+        {
+            var (key, character) = PendingKeys.Dequeue();
+            __instance.RunKeyPass(key, character, physMouse, EventModifiers.None);
+        }
         while (Pending.Count > 0)
         {
             var pending = TakePending();
@@ -194,6 +211,18 @@ internal static class MouseInput
 
     private static void QueuePending()
     {
+        if (PendingKeys.Count > 0)
+        {
+            var (key, character) = PendingKeys.Dequeue();
+            Event.QueueEvent(
+                new Event
+                {
+                    type = EventType.KeyDown,
+                    keyCode = key,
+                    character = character,
+                }
+            );
+        }
         if (Pending.Count == 0)
         {
             return;

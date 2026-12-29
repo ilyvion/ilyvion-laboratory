@@ -523,8 +523,10 @@ public sealed class ReleaseCheckTools
     public static object ReadCopiedReport()
     {
         var text = GUIUtility.systemCopyBuffer;
-        return text?.StartsWith("## Mod health report", StringComparison.Ordinal) == true
-            ? new { success = true, report = text }
+        // A saved report has a line about when it was saved above the heading.
+        var heading = text?.IndexOf("## Mod health report", StringComparison.Ordinal) ?? -1;
+        return heading is >= 0 and < 200
+            ? new { success = true, report = text! }
             : new { success = false, report = "The clipboard doesn't hold a health report." };
     }
 
