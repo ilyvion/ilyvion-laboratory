@@ -49,7 +49,9 @@ internal static class RunningHealthReport
             VersionControl.CurrentVersionStringWithRev,
             mods,
             Describe,
-            tabs.Select(tab => tab.ReportSection).OfType<HealthReportSection>(),
+            tabs.Select(tab => tab.ReportSection)
+                .OfType<HealthReportSection>()
+                .Append(RunningHarmonyReferences.Section),
             [.. LoadedModManager.RunningMods.Select(Describe)],
             CreateAnonymizer().Anonymize
         );

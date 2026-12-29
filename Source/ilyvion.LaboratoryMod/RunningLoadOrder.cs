@@ -55,14 +55,16 @@ internal static class RunningLoadOrder
 
     // The game leaves out an assembly with a type that it can't load, such as one that derives from
     // a class of the Laboratory while that isn't loaded.
-    private static bool HasUnloadedAssemblies(ModContentPack mod) =>
-        ModContentPack
-            .GetAllFilesForModPreserveOrder(
-                mod,
-                "Assemblies/",
-                extension => extension.Equals(".dll", StringComparison.OrdinalIgnoreCase)
-            )
-            .Count > mod.assemblies.loadedAssemblies.Count;
+    internal static bool HasUnloadedAssemblies(ModContentPack mod) =>
+        AssemblyFilesOf(mod).Count > mod.assemblies.loadedAssemblies.Count;
+
+    /// <summary>The files that the game loads the assemblies of <paramref name="mod"/> from.</summary>
+    internal static List<Tuple<string, FileInfo>> AssemblyFilesOf(ModContentPack mod) =>
+        ModContentPack.GetAllFilesForModPreserveOrder(
+            mod,
+            "Assemblies/",
+            extension => extension.Equals(".dll", StringComparison.OrdinalIgnoreCase)
+        );
 }
 
 /// <summary>

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can prepare a method for a patch that they apply later in the game with HarmonyTargetUtility.PreventInlining. On RimWorld 1.3 to 1.6, code that ran before such a patch was applied could ignore it if the method is small. The mod has to call PreventInlining before the code that uses the method runs for the first time. On RimWorld 1.7, it does nothing, since such patches already work there.
 - On RimWorld 1.6 and earlier, mods depending on ilyvion's Laboratory can use Harmony 3's infix patches: prefixes, postfixes and finalizers for a single method call, property or field access, object creation or constant inside a method. The same [HarmonyInfix] and [HarmonyOuter] declarations compile and work on every RimWorld version. On 1.7 Harmony applies them itself. On earlier versions, __resultRef and delegate parameters are not supported, neither is adding infix patches with harmony.Patch, and InfixOuterBody.Auto only works in classes that name their target in [HarmonyPatch].
 - On RimWorld 1.6 and earlier, the mod health window lists infix patches as inner prefixes, postfixes and finalizers.
+- The copied mod health report lists the active mods that were built against a newer version of Harmony than the one that is running, with that version. Such a mod can fail if it uses something that the running version doesn't have yet. It is only a hint, and doesn't change a mod's status. Nothing is listed if there are no such mods.
 
 ### Changed
 
