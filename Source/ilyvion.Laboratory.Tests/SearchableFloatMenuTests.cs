@@ -151,11 +151,12 @@ internal sealed class SearchableFloatMenuTests
         yield return WaitForRepaint();
         Expect.IsTrue(subMenu.IsSubMenuOpen);
 
-        _mouse = new Vector2(5000f, 5000f);
+        // The mouse stays near, since an open submenu closes all of the menus when it is far away.
         yield return Type("Plain");
         Expect.IsFalse(subMenu.IsSubMenuOpen);
         Expect.IsTrue(menu.IsOpen);
 
+        _mouse = new Vector2(5000f, 5000f);
         yield return Type("");
         Expect.IsTrue(menu.vanishIfMouseDistant);
     }
