@@ -14,13 +14,21 @@ internal static class RunningHealthReport
     internal const string TurnedOffNote = " (the player turned off the warning about this)";
 
     /// <summary>
-    /// Whether <paramref name="report"/> lists all of <paramref name="problems"/>, no matter which
-    /// warnings were turned off.
+    /// Whether <paramref name="report"/> lists all of <paramref name="problems"/> under their mods,
+    /// no matter which warnings were turned off and which versions the mods had.
     /// </summary>
-    internal static bool ListsAll(string report, IEnumerable<DiagnosticEvent> problems) =>
+    internal static bool ListsAll(
+        string report,
+        IEnumerable<(ModContentPack? Mod, DiagnosticEvent Event)> problems
+    ) =>
         HealthReport.ListsAll(
             WithoutTurnedOffNotes(report),
-            problems.Select(problem => WithoutTurnedOffNotes(problem.ReportText)),
+            problems.Select(problem =>
+                (
+                    problem.Mod == null ? null : Describe(problem.Mod),
+                    WithoutTurnedOffNotes(problem.Event.ReportText)
+                )
+            ),
             CreateAnonymizer().Anonymize
         );
 

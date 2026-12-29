@@ -144,7 +144,88 @@ public sealed class HealthReportTests
             expected,
             HealthReport.ListsAll(
                 report,
-                details.Select(detail => Fallback(detail).ReportText),
+                details.Select(detail => ((ReportedMod?)_known, Fallback(detail).ReportText)),
+                anonymize
+            )
+        );
+    }
+
+    [Theory]
+    [InlineData(true, "author.known", "first")]
+    [InlineData(true, "author.old", "second")]
+    [InlineData(true, "author.ticks", "third")]
+    [InlineData(true, null, "fourth")]
+    // Under another mod, before or after it.
+    [InlineData(false, "author.known", "second")]
+    [InlineData(false, "author.old", "first")]
+    [InlineData(false, null, "first")]
+    [InlineData(false, "author.known", "fourth")]
+    // Mods without problems in the report, whose IDs are only parts of others or patterns for them.
+    [InlineData(false, "author.kno", "first")]
+    [InlineData(false, "known", "first")]
+    [InlineData(false, "author.k.own", "first")]
+    [InlineData(false, "author.healthy", "first")]
+    public void AReportListsATextOnlyUnderItsMod(bool expected, string? packageId, string detail)
+    {
+        var healthy = new ReportedMod("Healthy mod", "author.healthy", "1");
+        var report = Format(
+            [
+                Health(_known, Fallback("first")),
+                Health(_unversioned, Fallback("second")),
+                Health(new ReportedMod("List`1", "author.ticks", "`1`"), Fallback("third")),
+                Health(null, Fallback("fourth")),
+                Health(healthy),
+            ],
+            [new HealthReportSection("Section", ["item"])],
+            [_known, _unversioned, healthy]
+        );
+        // The mod can have been updated or renamed since.
+        var mod = packageId == null ? null : new ReportedMod("Other name", packageId, "9.9");
+
+        Assert.Equal(
+            expected,
+            HealthReport.ListsAll(report, [(mod, Fallback(detail).ReportText)], text => text)
+        );
+    }
+
+    [Fact]
+    public void AReportHasToListTheTextsOfAllMods()
+    {
+        var report = Format([
+            Health(_known, Fallback("one\n\n#### two")),
+            Health(_unversioned, Fallback("same")),
+        ]);
+        var listed = (_known, Fallback("one\n\n#### two").ReportText);
+
+        Assert.True(
+            HealthReport.ListsAll(
+                report,
+                [listed, (_unversioned, Fallback("same").ReportText)],
+                text => text
+            )
+        );
+        Assert.False(
+            HealthReport.ListsAll(
+                report,
+                [listed, (_known, Fallback("same").ReportText)],
+                text => text
+            )
+        );
+    }
+
+    [Fact]
+    public void AModIsFoundByItsAnonymizedPackageId()
+    {
+        static string anonymize(string text)
+        {
+            return Regex.Replace(text, "secret", "hidden");
+        }
+        var mod = new ReportedMod("Mod", "secret.id", "1");
+
+        Assert.True(
+            HealthReport.ListsAll(
+                Format([Health(mod, Fallback("detail"))], anonymize: anonymize),
+                [(mod, Fallback("detail").ReportText)],
                 anonymize
             )
         );

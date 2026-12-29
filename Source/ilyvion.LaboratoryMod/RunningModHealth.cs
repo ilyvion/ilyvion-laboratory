@@ -49,10 +49,11 @@ internal static class RunningModHealth
     /// <summary>
     /// The problems that are there as soon as the game has loaded, and again in each session until
     /// the mods or the game change: the version mismatches, the mods that load too early and the
-    /// failed XML patches. They aren't in the <see cref="DiagnosticsRegistry"/>.
+    /// failed XML patches. Each is with the mod it belongs to. They aren't in the
+    /// <see cref="DiagnosticsRegistry"/>.
     /// </summary>
-    internal static List<DiagnosticEvent> GetStartupProblems() =>
-        [.. StartupEventsOf(FindMods()).Select(problem => problem.Event)];
+    internal static List<(ModContentPack? Mod, DiagnosticEvent Event)> GetStartupProblems() =>
+        [.. StartupEventsOf(FindMods())];
 
     // A mod without code can have version checks and migrations too.
     private static HashSet<ModContentPack> FindMods() =>

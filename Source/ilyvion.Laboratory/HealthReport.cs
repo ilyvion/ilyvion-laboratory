@@ -31,6 +31,8 @@ internal sealed record HealthReportSection(string Title, IReadOnlyList<string> I
 /// <param name="anonymize">Removes what is personal from a text that comes from a mod.</param>
 internal sealed class HealthReport(Func<string, string> anonymize)
 {
+    private const string UnknownMod = "Unknown mod";
+
     private static readonly Regex BacktickPattern = new("`+", RegexOptions.Compiled);
     private static readonly Regex LineBreakPattern = new(@"\s*[\r\n]\s*", RegexOptions.Compiled);
 
@@ -66,26 +68,57 @@ internal sealed class HealthReport(Func<string, string> anonymize)
     }
 
     /// <summary>
-    /// Whether <paramref name="report"/> lists all of <paramref name="texts"/>, besides anything
-    /// else.
+    /// Whether <paramref name="report"/> lists all of <paramref name="problems"/> under their mods,
+    /// besides anything else. The version that a mod had doesn't matter.
     /// </summary>
     /// <param name="report">A report made by <see cref="Format"/>.</param>
-    /// <param name="texts">The texts, as they are before they are formatted.</param>
+    /// <param name="problems">
+    /// The texts, as they are before they are formatted, each with its mod, or
+    /// <see langword="null"/> if that isn't known.
+    /// </param>
     /// <param name="anonymize"><inheritdoc cref="HealthReport" path="/param[@name='anonymize']"/></param>
     internal static bool ListsAll(
         string report,
-        IEnumerable<string> texts,
+        IEnumerable<(ReportedMod? Mod, string Text)> problems,
         Func<string, string> anonymize
     )
     {
         var formatter = new HealthReport(anonymize);
-        return texts.All(text =>
+        return problems
+            .GroupBy(problem => problem.Mod?.PackageId, problem => problem.Text)
+            .All(texts =>
+            {
+                var items = formatter.ItemsOf(report, texts.Key);
+                return texts.All(text =>
 #if v1_6_OR_GREATER
-            report.Contains($"\n{formatter.Item(text)}\n", StringComparison.Ordinal)
+                    items.Contains($"\n{formatter.Item(text)}\n", StringComparison.Ordinal)
 #else
-            report.IndexOf($"\n{formatter.Item(text)}\n", StringComparison.Ordinal) >= 0
+                    items.IndexOf($"\n{formatter.Item(text)}\n", StringComparison.Ordinal) >= 0
 #endif
-        );
+                );
+            });
+    }
+
+    /// <summary>
+    /// The part of <paramref name="report"/> below the heading of the mod with
+    /// <paramref name="packageId"/>, or of the unknown mod if that is <see langword="null"/>. Empty
+    /// if the report has no such heading.
+    /// </summary>
+    private string ItemsOf(string report, string? packageId)
+    {
+        var mod =
+            packageId == null
+                ? UnknownMod
+                : $@"`.*` \(`+ ?{Regex.Escape(SingleLine(packageId))} .*`\)";
+        // No line of an item starts with #, since those after its first are indented.
+        return Regex
+            .Match(
+                report,
+                $@"^#### {mod}: .*(?<items>\n(?:(?!#).*\n)*)",
+                RegexOptions.Multiline | RegexOptions.CultureInvariant
+            )
+            .Groups["items"]
+            .Value;
     }
 
     private void AppendProblems<TMod>(
@@ -99,7 +132,7 @@ internal sealed class HealthReport(Func<string, string> anonymize)
         foreach (var health in mods.Where(health => health.Events.Count > 0))
         {
             found = true;
-            var name = health.Mod == null ? "Unknown mod" : Heading(describe(health.Mod));
+            var name = health.Mod == null ? UnknownMod : Heading(describe(health.Mod));
             AppendBlock($"#### {name}: {NameOf(health.Status)}");
             AppendItems(health.Events.OrderByDescending(e => e.Status).Select(e => e.ReportText));
         }

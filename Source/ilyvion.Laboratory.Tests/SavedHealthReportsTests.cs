@@ -196,6 +196,27 @@ internal sealed class SavedHealthReportsTests
         Expect.AreEqual("1,0", SavedAfterStart(folder, _start.AddDays(1)));
     }
 
+    // Without a file, the texts of the two problems are the same.
+    [Test]
+    public static void TheSameFailedXmlPatchInAnotherModIsSavedToo()
+    {
+        using var restorer = PinState();
+        var folder = UseTempFolder(restorer);
+        var harmony = RunningLoadOrderTests.HarmonyMod;
+        RunningLoadOrderTests.NameInHarmony(restorer, "ilyvion.laboratory", asDependency: true);
+        RunningXmlPatches.Failures = [(HealthWindowTests.Laboratory, FailureWithoutFile())];
+        _ = SavedAfterStart(folder, _start);
+
+        RunningXmlPatches.Failures = [(harmony, FailureWithoutFile())];
+        Expect.AreEqual("1,0", SavedAfterStart(folder, _start.AddDays(1)), "In the other mod");
+        Expect.AreEqual("1,0", SavedAfterStart(folder, _start.AddDays(2)), "Still in that mod");
+
+        static FailedXmlPatchEvent FailureWithoutFile()
+        {
+            return new("Some.Operation(/Defs)", null, []);
+        }
+    }
+
     [Test]
     public static void TurningOffTheWarningDoesNotSaveTheProblemAgain()
     {

@@ -15,13 +15,13 @@ internal sealed class RunningLoadOrderTests
 
     private static ModContentPack Laboratory => HealthWindowTests.Laboratory;
 
-    private static ModContentPack HarmonyMod =>
+    internal static ModContentPack HarmonyMod =>
         LoadedModManager.RunningMods.Single(mod =>
             mod.ModMetaData.PackageIdNonUnique == "brrainz.harmony"
         );
 
     /// <summary>Has the About.xml of Harmony name <paramref name="packageId"/>.</summary>
-    private static void NameInHarmony(StateRestorer restorer, string packageId, bool asDependency)
+    internal static void NameInHarmony(StateRestorer restorer, string packageId, bool asDependency)
     {
         var meta = HarmonyMod.ModMetaData.meta;
         restorer.Set(
