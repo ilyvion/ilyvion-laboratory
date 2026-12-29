@@ -5,6 +5,9 @@ using System.Diagnostics;
 using DevTools.Testing;
 using ilyvion.LaboratoryMod;
 using static ilyvion.Laboratory.Tests.HealthWindowTests;
+#if v1_7_OR_GREATER
+using Waylith.Profiling;
+#endif
 
 namespace ilyvion.Laboratory.Tests;
 
@@ -110,6 +113,68 @@ internal sealed class ProfilingHealthTabTests
     {
         using var _ = IlyvionsLaboratoryMod._mod.Profile("measured");
     }
+
+#if v1_7_OR_GREATER
+    /// <summary>
+    /// The label of each piece of code in the frames that the game's frame profiler has recorded,
+    /// after the label of the code around it.
+    /// </summary>
+    private static HashSet<string> RecordedPaths()
+    {
+        HashSet<string> paths = [];
+        using var reading = FrameProfiler.BeginRead();
+        for (var i = 0; i < FrameProfiler.HistoryCount; i++)
+        {
+            if (!FrameProfiler.TryGetHistorySnapshot(i, out var frame))
+            {
+                continue;
+            }
+            Expect.AreEqual(0, frame.unbalancedEnds, "Scopes ended without having begun");
+            foreach (var entry in frame.pathEntries.Take(frame.pathEntryCount))
+            {
+                var parent = ProfilerPathTable.Entries[entry.pathId].parentPathId;
+                _ = paths.Add(
+                    FrameProfiler.GetLabel(FrameProfiler.PathLabel(parent))
+                        + " > "
+                        + FrameProfiler.GetLabel(FrameProfiler.PathLabel(entry.pathId))
+                );
+            }
+        }
+        return paths;
+    }
+
+    private static void RunNestedCode()
+    {
+        using var outer = IlyvionsLaboratoryMod._mod.Profile("outer");
+        using var inner = IlyvionsLaboratoryMod._mod.Profile("inner");
+    }
+
+    // The mod health window isn't open, so this also shows that neither needs the other.
+    [Test]
+    public static IEnumerator TheGamesFrameProfilerShowsTheCodeWithTheModsName()
+    {
+        using var restorer = PinState();
+        var wasEnabled = FrameProfiler.Enabled;
+        restorer.OnDispose(() => FrameProfiler.SetEnabled(wasEnabled));
+        FrameProfiler.SetEnabled(false);
+        RunNestedCode();
+        FrameProfiler.SetEnabled(true);
+        yield return null;
+
+        var name = HealthWindowTests.Laboratory.Name;
+        var expected = $"{name}: outer > {name}: inner";
+        HashSet<string> paths = [];
+        for (var frame = 0; frame < 300 && !paths.Contains(expected); frame++)
+        {
+            RunNestedCode();
+            yield return null;
+            paths = RecordedPaths();
+        }
+
+        Expect.IsTrue(paths.Contains(expected), string.Join("\n", paths));
+        Expect.IsTrue(ProfilerMeter.Current == null, "Not measured for the health window");
+    }
+#endif
 
     [Test]
     public static IEnumerator CodeIsOnlyMeasuredWhileTheWindowIsOpen()

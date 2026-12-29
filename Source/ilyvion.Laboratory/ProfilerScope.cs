@@ -1,6 +1,10 @@
 // ProfilerScope.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
+#if v1_7_OR_GREATER
+using Waylith.Profiling;
+#endif
+
 namespace ilyvion.Laboratory;
 
 /// <summary>
@@ -22,6 +26,20 @@ public readonly ref struct ProfilerScope
         _startTimestamp = startTimestamp;
     }
 
+#if v1_7_OR_GREATER
+    private readonly bool _isInFrameProfiler;
+
+    /// <summary>
+    /// Makes <paramref name="scope"/> also end the scope that was begun in the game's frame profiler
+    /// before it, if there is one.
+    /// </summary>
+    internal ProfilerScope(ProfilerScope scope, bool isInFrameProfiler)
+    {
+        this = scope;
+        _isInFrameProfiler = isInFrameProfiler;
+    }
+#endif
+
     /// <summary>Ends the measuring. Call it only once, on the thread that the scope is from.</summary>
     [SinceVersion(0, 39, 0)]
     public void Dispose()
@@ -30,5 +48,11 @@ public readonly ref struct ProfilerScope
         {
             _meter?.End(_total, _startTimestamp);
         }
+#if v1_7_OR_GREATER
+        if (_isInFrameProfiler)
+        {
+            FrameProfiler.LeaveScope();
+        }
+#endif
     }
 }

@@ -367,6 +367,10 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     /// It only measures while the mod health window is open, and costs next to nothing otherwise.
     /// Only code on the main thread is measured. The time includes that of scopes inside this one,
     /// but the total of the mod counts it only once.
+    /// <para>
+    /// On RimWorld 1.7 and later, the code is also shown in the game's own frame profiler while that
+    /// is recording, as the mod's name followed by the label. That one can also show other threads.
+    /// </para>
     /// </remarks>
     /// <example>
     /// <code>
@@ -388,10 +392,22 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     {
         ArgumentNullException.ThrowIfNull(label);
 
-        return ProfilerMeter.Current is { } meter
-            ? meter.Begin(GetType().Assembly, label)
-            : default;
+#if v1_7_OR_GREATER
+        // First, so that the meter doesn't measure what the frame profiler does.
+        var isInFrameProfiler = FrameProfilerLabels.TryEnter(label);
+        return new ProfilerScope(BeginMetered(label), isInFrameProfiler);
+#else
+        return BeginMetered(label);
+#endif
     }
+
+    private ProfilerScope BeginMetered(string label) =>
+        ProfilerMeter.Current is { } meter ? meter.Begin(GetType().Assembly, label) : default;
+
+#if v1_7_OR_GREATER
+    private FrameProfilerLabels FrameProfilerLabels =>
+        field ??= new FrameProfilerLabels(Content.Name);
+#endif
 
     [SinceVersion(0, 2, 0)]
     public virtual void LogMessage(string msg) => Log.Message($"[{Content.Name}] {msg}");
