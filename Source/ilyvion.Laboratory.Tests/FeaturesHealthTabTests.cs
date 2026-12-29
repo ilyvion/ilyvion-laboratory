@@ -53,7 +53,7 @@ internal sealed class FeaturesHealthTabTests
 
     private static void EmptyPrefix() { }
 
-    // The patch is the Laboratory's, so the failure belongs to no known mod here.
+    // The method and its patch are the Laboratory's, so the failure belongs to no known mod here.
     private static DiagnosticEvent FailInAPatchedMethod()
     {
         using var hook = new ScopedMethodHook(
@@ -93,7 +93,7 @@ internal sealed class FeaturesHealthTabTests
     }
 
     [Test]
-    public static void ModsWithPatchesInTheStackTraceAreNamed()
+    public static void ModsWithMethodsOrPatchesInTheStackTraceAreNamed()
     {
         using var restorer = PinState();
 
@@ -102,12 +102,18 @@ internal sealed class FeaturesHealthTabTests
         Expect.AreEqual(
             Translated(EventKeys + "Feature.Failed", "Radar", 1, "expected")
                 + "\n"
+                + Translated(EventKeys + "ThrowingMods", Laboratory.Name)
+                + "\n"
                 + Translated(EventKeys + "InvolvedMods", Laboratory.Name),
             problem.DisplayText
         );
         var report = RunningHealthReport.Create(RunningModHealth.GetAll());
         Expect.IsTrue(
-            report.Contains($"  {Laboratory.Name} [", StringComparison.Ordinal)
+            report.Contains(
+                $"  {Laboratory.Name}: {typeof(FeaturesHealthTabTests).FullName}.Throws()",
+                StringComparison.Ordinal
+            )
+                && report.Contains($"  {Laboratory.Name} [", StringComparison.Ordinal)
                 && report.Contains(
                     $"{typeof(FeaturesHealthTabTests).FullName}.Throws(): prefix",
                     StringComparison.Ordinal

@@ -249,8 +249,10 @@ internal static class AppliedPatches
         return kinds.SelectMany(kind => kind.Patches.Select(patch => (kind.Kind, patch)));
     }
 
-    // The parameters tell overloads apart.
-    private static string NameOf(MethodBase method) =>
+    /// <summary>
+    /// The full name of <paramref name="method"/>, with its parameters to tell overloads apart.
+    /// </summary>
+    internal static string NameOf(MethodBase method) =>
         $"{method.DeclaringType?.FullDescription()}.{method.Name}"
         + $"({string.Join(", ", method.GetParameters().Select(p => p.ParameterType.Name))})";
 }

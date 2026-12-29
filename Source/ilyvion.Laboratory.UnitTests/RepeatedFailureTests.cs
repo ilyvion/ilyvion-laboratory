@@ -19,11 +19,14 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
     public RepeatedFailureTests()
     {
         DiagnosticsRegistry.Current = _registry;
+        // The default needs the game.
+        InvolvedPatches.NameOfMod = _ => null;
     }
 
     protected override void Dispose(bool disposing)
     {
         DiagnosticsRegistry.Current = _original;
+        InvolvedPatches.ResetNameOfMod();
         base.Dispose(disposing);
     }
 

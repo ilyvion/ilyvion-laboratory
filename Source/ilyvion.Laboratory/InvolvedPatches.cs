@@ -6,17 +6,29 @@ using System.Diagnostics;
 namespace ilyvion.Laboratory;
 
 /// <summary>
-/// The patches of other mods on the methods in the stack trace of an exception, any of which may
-/// have caused it. Only keeps the methods, so that nothing else the exception refers to stays alive.
+/// The other mods with a method in the stack trace of an exception, and the patches of other mods on
+/// the methods in it, any of which may have caused it. Only keeps the methods, so that nothing else
+/// the exception refers to stays alive.
 /// </summary>
 /// <param name="exception">What was thrown.</param>
 internal sealed class InvolvedPatches(Exception exception)
 {
     private sealed record InvolvedPatch(string? ModName, string HarmonyId, string PatchedMethod);
 
+    private sealed record InvolvedMod(string Name, string Method);
+
+    private sealed record Involved(List<InvolvedMod> Mods, List<InvolvedPatch> Patches);
+
+    // Other mods call these all the time, so that they are in a stack trace says nothing.
+    private static readonly Assembly[] _libraries =
+    [
+        typeof(InvolvedPatches).Assembly,
+        typeof(Harmony).Assembly,
+    ];
+
     private readonly List<StackTrace> _stackTraces = StackTracesOf(exception);
 
-    private List<InvolvedPatch>? _patches;
+    private Involved? _involved;
 
     /// <summary>
     /// Gives the name of the mod that has an assembly, if any. Tests substitute their own, since the
@@ -41,25 +53,34 @@ internal sealed class InvolvedPatches(Exception exception)
     }
 
     /// <summary>
-    /// Adds the patches to <paramref name="reportText"/>, the untranslated description of an event.
+    /// Adds the mods and patches to <paramref name="reportText"/>, the untranslated description of
+    /// an event.
     /// </summary>
     /// <param name="reportText">The text to add to.</param>
     /// <param name="sources">
-    /// The event's <see cref="DiagnosticEvent.Sources"/>. The patches of the mod it belongs to are
-    /// left out.
+    /// The event's <see cref="DiagnosticEvent.Sources"/>. The mod it belongs to is left out.
     /// </param>
     internal string AddToReportText(string reportText, IReadOnlyList<Assembly> sources)
     {
-        var patches = GetPatches(sources);
-        return patches.Count == 0
-            ? reportText
-            : $"{reportText}\nPatches of other mods on the methods above, which may be involved:\n"
+        var (mods, patches) = GetInvolved(sources);
+        if (mods.Count > 0)
+        {
+            reportText +=
+                "\nOther mods with methods above, which may be involved:\n"
+                + string.Join("\n", mods.Select(mod => $"  {mod.Name}: {mod.Method}"));
+        }
+        if (patches.Count > 0)
+        {
+            reportText +=
+                "\nPatches of other mods on the methods above, which may be involved:\n"
                 + string.Join(
                     "\n",
                     patches.Select(patch =>
                         $"  {patch.ModName ?? "Unknown mod"} [{patch.HarmonyId}]: {patch.PatchedMethod}"
                     )
                 );
+        }
+        return reportText;
     }
 
     /// <summary>
@@ -72,38 +93,79 @@ internal sealed class InvolvedPatches(Exception exception)
     /// </param>
     internal string AddToDisplayText(string displayText, IReadOnlyList<Assembly> sources)
     {
-        var patches = GetPatches(sources);
-        return patches.Count == 0
-            ? displayText
-            : $"{displayText}\n"
+        var (mods, patches) = GetInvolved(sources);
+        if (mods.Count > 0)
+        {
+            displayText +=
+                "\n"
+                + LanguageData.Diagnostics.ThrowingMods(
+                    string.Join(", ", mods.Select(mod => mod.Name))
+                );
+        }
+        if (patches.Count > 0)
+        {
+            displayText +=
+                "\n"
                 + LanguageData.Diagnostics.InvolvedMods(
                     string.Join(
                         ", ",
                         patches.Select(patch => patch.ModName ?? patch.HarmonyId).Distinct()
                     )
                 );
+        }
+        return displayText;
     }
 
     // Only looked up once somebody reads about the event, since a failure can happen every tick.
-    private List<InvolvedPatch> GetPatches(IReadOnlyList<Assembly> sources) =>
-        _patches ??= FindPatches(sources);
+    private Involved GetInvolved(IReadOnlyList<Assembly> sources) => _involved ??= Find(sources);
 
-    private List<InvolvedPatch> FindPatches(IReadOnlyList<Assembly> sources)
+    private Involved Find(IReadOnlyList<Assembly> sources)
     {
-        var patches = _stackTraces
-            .SelectMany(PatchedMethodsIn)
-            .Distinct()
-            .SelectMany(AppliedPatches.DescribePatchesOf)
-            .ToList();
-        if (patches.Count == 0)
-        {
-            return [];
-        }
-
+        // From where the exception was thrown outwards.
+        var methods = Enumerable.Reverse(_stackTraces).SelectMany(MethodsIn).Distinct().ToList();
         var ownName = sources.Select(NameOfMod).FirstOrDefault(name => name != null);
-        return
+        return new Involved(
+            FindMods(methods, sources, ownName),
+            FindPatches(methods, sources, ownName)
+        );
+    }
+
+    private static List<InvolvedMod> FindMods(
+        List<MethodBase> methods,
+        IReadOnlyList<Assembly> sources,
+        string? ownName
+    )
+    {
+        List<InvolvedMod> mods = [];
+        foreach (var method in methods)
+        {
+            var assembly = method.Module.Assembly;
+            var name = NameOfMod(assembly);
+            // What comes after the mod's own method only called it.
+            if (sources.Contains(assembly) || (name != null && name == ownName))
+            {
+                break;
+            }
+            if (
+                name != null
+                && !_libraries.Contains(assembly)
+                && !mods.Exists(mod => mod.Name == name)
+            )
+            {
+                mods.Add(new InvolvedMod(name, AppliedPatches.NameOf(method)));
+            }
+        }
+        return mods;
+    }
+
+    private static List<InvolvedPatch> FindPatches(
+        List<MethodBase> methods,
+        IReadOnlyList<Assembly> sources,
+        string? ownName
+    ) =>
         [
-            .. patches
+            .. methods
+                .SelectMany(AppliedPatches.DescribePatchesOf)
                 .Where(patch => patch.Assembly == null || !sources.Contains(patch.Assembly))
                 .Select(patch => new InvolvedPatch(
                     patch.Assembly == null ? null : NameOfMod(patch.Assembly),
@@ -113,7 +175,6 @@ internal sealed class InvolvedPatches(Exception exception)
                 .Where(patch => patch.ModName == null || patch.ModName != ownName)
                 .Distinct(),
         ];
-    }
 
     private static List<StackTrace> StackTracesOf(Exception exception)
     {
@@ -125,14 +186,15 @@ internal sealed class InvolvedPatches(Exception exception)
         return stackTraces;
     }
 
-    private static IEnumerable<MethodBase> PatchedMethodsIn(StackTrace stackTrace)
+    private static IEnumerable<MethodBase> MethodsIn(StackTrace stackTrace)
     {
         for (var i = 0; i < stackTrace.FrameCount; i++)
         {
-            // A method that is patched runs as a generated one, which has no type.
+            // A method that is patched runs as a generated one, which has no type. On
+            // 1.5 and 1.6, Harmony doesn't find a constructor that isn't patched.
             if (
                 stackTrace.GetFrame(i) is { } frame
-                && Harmony.GetOriginalMethodFromStackframe(frame)
+                && (Harmony.GetOriginalMethodFromStackframe(frame) ?? frame.GetMethod())
                     is { DeclaringType: not null } method
             )
             {

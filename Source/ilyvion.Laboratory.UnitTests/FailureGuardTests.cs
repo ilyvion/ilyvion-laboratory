@@ -12,9 +12,15 @@ public sealed class FailureGuardTests : IDisposable
     public FailureGuardTests()
     {
         DiagnosticsRegistry.Current = _registry;
+        // The default needs the game.
+        InvolvedPatches.NameOfMod = _ => null;
     }
 
-    public void Dispose() => DiagnosticsRegistry.Current = _original;
+    public void Dispose()
+    {
+        DiagnosticsRegistry.Current = _original;
+        InvolvedPatches.ResetNameOfMod();
+    }
 
     // Stands in for a mod's, whose assembly the failures belong to.
     private void LogError(string error) => _errors.Add(error);

@@ -12,6 +12,9 @@ public sealed class InvolvedPatchesTests : IDisposable
     private const string HarmonyId = "ilyvion.laboratory.unittests.involved";
     private const string Heading =
         "\nPatches of other mods on the methods above, which may be involved:\n";
+    private const string ModsHeading = "\nOther mods with methods above, which may be involved:\n";
+    private const string ThrowingMethod =
+        "ilyvion.Laboratory.UnitTests.InvolvedPatchesTests.Throws()";
     private const string PatchedMethod =
         "ilyvion.Laboratory.UnitTests.InvolvedPatchesTests.Throws(): prefix, postfix";
 
@@ -52,6 +55,13 @@ public sealed class InvolvedPatchesTests : IDisposable
     private static void Throws() => throw new InvalidOperationException("expected");
 
     [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void CallsThrows()
+    {
+        Throws();
+        NotCalled();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static void NotCalled() { }
 
     private static Exception Catch(Action action) =>
@@ -61,9 +71,10 @@ public sealed class InvolvedPatchesTests : IDisposable
         new InvolvedPatches(exception).AddToReportText("text", sources);
 
     [Fact]
-    public void ThePatchesOfOtherModsOnTheStackAreListed() =>
+    public void TheMethodsAndPatchesOfOtherModsOnTheStackAreListed() =>
         Assert.Equal(
-            $"text{Heading}  Patching mod [{HarmonyId}]: {PatchedMethod}",
+            $"text{ModsHeading}  Patching mod: {ThrowingMethod}"
+                + $"{Heading}  Patching mod [{HarmonyId}]: {PatchedMethod}",
             AddTo(Catch(Throws), _failingAssembly)
         );
 
@@ -98,17 +109,60 @@ public sealed class InvolvedPatchesTests : IDisposable
     }
 
     [Fact]
-    public void AnExceptionThatPassedNoPatchedMethodAddsNothing()
+    public void AnExceptionThatPassedNoMethodOfAModAddsNothing()
     {
         Assert.Equal("text", AddTo(new InvalidOperationException("not thrown"), _failingAssembly));
+        // Thrown and caught by methods that belong to no mod, like those of the game.
         Assert.Equal(
             "text",
             AddTo(
-                Catch(() => throw new InvalidOperationException("not in Throws")),
+                Catch(new CancellationToken(canceled: true).ThrowIfCancellationRequested),
                 _failingAssembly
             )
         );
     }
+
+    [Fact]
+    public void AModIsListedOnceWithTheMethodClosestToTheThrow()
+    {
+        var text = AddTo(Catch(CallsThrows), _failingAssembly);
+
+        Assert.Contains(
+            $"{ModsHeading}  Patching mod: {ThrowingMethod}\n",
+            text,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain(nameof(CallsThrows), text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AModWhoseMethodThrewAnInnerExceptionIsListed() =>
+        Assert.Contains(
+            $"{ModsHeading}  Patching mod: {ThrowingMethod}",
+            AddTo(new InvalidOperationException("outer", Catch(Throws)), _failingAssembly),
+            StringComparison.Ordinal
+        );
+
+    // Harmony makes the call that throws, so its method is the closest one that can be named.
+    private static void ThrowInHarmony() => _ = new Harmony(null!);
+
+    [Fact]
+    public void ALibraryIsNotListedButTheModThatCalledItIs()
+    {
+        var exception = Catch(ThrowInHarmony);
+        Assert.Contains("HarmonyLib.Harmony..ctor", exception.ToString(), StringComparison.Ordinal);
+
+        Assert.Equal(
+            $"text{ModsHeading}  Patching mod: "
+                + "ilyvion.Laboratory.UnitTests.InvolvedPatchesTests.ThrowInHarmony()",
+            AddTo(exception)
+        );
+    }
+
+    [Fact]
+    public void AModThatOnlyCalledTheMethodThatThrewIsNotListed() =>
+        // Harmony's method threw, and is the failing mod's here.
+        Assert.Equal("text", AddTo(Catch(ThrowInHarmony), _failingAssembly));
 
     [Fact]
     public void ARepeatedFailureIsReportedWithTheInvolvedPatches() =>

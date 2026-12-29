@@ -53,7 +53,10 @@
     <!-- params: {0}: name, {1}: count, {2}: detail -->
     <ilyvion.Laboratory.Diagnostics.Feature.TurnedOff>{0} is turned off until you restart the game, because of errors in it. The rest of the mod isn't affected. Errors since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.Feature.TurnedOff>
 
-    <!-- Shown below an error. {0}: the names of the mods -->
+    <!-- Shown below an error, when methods of other mods are in its stack trace. {0}: the names of the mods -->
+    <!-- params: {0}: mods -->
+    <ilyvion.Laboratory.Diagnostics.ThrowingMods>Code of other mods ({0}) was running when this happened, and may be involved.</ilyvion.Laboratory.Diagnostics.ThrowingMods>
+    <!-- Shown below an error, when other mods patch methods in its stack trace. {0}: the names of the mods -->
     <!-- params: {0}: mods -->
     <ilyvion.Laboratory.Diagnostics.InvolvedMods>Other mods ({0}) change the code in which this happened, and may be involved.</ilyvion.Laboratory.Diagnostics.InvolvedMods>
 
