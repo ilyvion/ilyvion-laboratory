@@ -195,6 +195,16 @@
     <ilyvion.Laboratory.Health.EarlierReports.SessionStart>Game started {0}</ilyvion.Laboratory.Health.EarlierReports.SessionStart>
     <!-- A button beside each report -->
     <ilyvion.Laboratory.Health.EarlierReports.Copy>Copy</ilyvion.Laboratory.Health.EarlierReports.Copy>
+    <!-- A button beside each report. Only shown if a mod that can upload the game's log is active -->
+    <ilyvion.Laboratory.Health.EarlierReports.Share>Upload with log</ilyvion.Laboratory.Health.EarlierReports.Share>
+    <!-- params: {0}: modName -->
+    <ilyvion.Laboratory.Health.EarlierReports.Share.Tip>Write this health report to the game's log and open the window of {0} that uploads the log, to get a link that you can paste into a bug report. Nothing is uploaded until you confirm it there.\n\nThe rest of the log is from now, not from when the report was saved. The log says so above the report.\n\nThe report is at the end of the log. If the log is very long, its end is left out, unless you allow an unlimited log size in the options of that window.</ilyvion.Laboratory.Health.EarlierReports.Share.Tip>
+    <!-- Added to the end of the button's tooltip if the other mod has an option to upload the log of the session before. {0}: the name of that option, such as 'Use previous log file' -->
+    <!-- params: {0}: optionName -->
+    <ilyvion.Laboratory.Health.EarlierReports.Share.TipPreviousLog>Leave the option '{0}' in that window off. With it, the log from before the game was restarted is uploaded, which doesn't have this health report.</ilyvion.Laboratory.Health.EarlierReports.Share.TipPreviousLog>
+    <!-- In place of the button's tooltip, while the button can't be used -->
+    <!-- params: {0}: modName -->
+    <ilyvion.Laboratory.Health.EarlierReports.Share.NoLogFile>The game isn't writing its log to a file, so {0} would upload an old log without this health report.\n\nThis is usually because the game was started with -NoFileLog. To upload the log, remove that from the game's launch options and restart the game.\n\nYou can still copy the health report with the button beside this one.</ilyvion.Laboratory.Health.EarlierReports.Share.NoLogFile>
 
     <!-- Only shown in development mode. Switches for extra messages in the game's log, by category. The names of the categories are always in English -->
     <ilyvion.Laboratory.Health.Tab.DebugLog>Debug log</ilyvion.Laboratory.Health.Tab.DebugLog>

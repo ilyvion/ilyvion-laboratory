@@ -358,6 +358,159 @@ internal sealed class SavedHealthReportsTests
             EarlierReportsHealthTab.Format(start)
         );
 
+    private const string ShareKey = HealthKeys + "EarlierReports.Share";
+
+    private static readonly HashSet<string> _tooltips = [];
+
+    private static void RecordTooltip(TipSignal tip)
+    {
+        if (_drawing && tip.text != null)
+        {
+            _ = _tooltips.Add(tip.text);
+        }
+    }
+
+    private static readonly List<bool> _shareButtonStates = [];
+    private static int _shareButtonToClick = -1;
+
+    private static void ClickShareButton(string label, bool enabled, ref bool __result)
+    {
+        if (!_drawing || label != Translated(ShareKey))
+        {
+            return;
+        }
+        if (_shareButtonStates.Count == _shareButtonToClick)
+        {
+            _shareButtonToClick = -1;
+            __result = true;
+        }
+        _shareButtonStates.Add(enabled);
+    }
+
+    /// <summary>
+    /// Records whether the buttons to share a report are active until it is disposed, and clicks the
+    /// one numbered <paramref name="click"/>.
+    /// </summary>
+    private static ScopedMethodHook HookShareButtons(int click = -1)
+    {
+        _shareButtonStates.Clear();
+        _shareButtonToClick = click;
+        return new ScopedMethodHook(
+            AccessTools.Method(
+                typeof(UI.IlyvionWidgets),
+                nameof(UI.IlyvionWidgets.DisableableButtonText)
+            ),
+            postfix: new HarmonyMethod(typeof(SavedHealthReportsTests), nameof(ClickShareButton))
+        );
+    }
+
+    private static ScopedMethodHook RecordTooltips()
+    {
+        _tooltips.Clear();
+        return new ScopedMethodHook(
+            AccessTools.Method(
+                typeof(TooltipHandler),
+                nameof(TooltipHandler.TipRegion),
+                [typeof(Rect), typeof(TipSignal)]
+            ),
+            prefix: new HarmonyMethod(typeof(SavedHealthReportsTests), nameof(RecordTooltip))
+        );
+    }
+
+    [Test]
+    public static IEnumerator AnEarlierReportIsInTheLogAsSuchWhenTheLogPublisherOpens()
+    {
+        using var restorer = PinState();
+        var folder = UseTempFolder(restorer);
+        new HealthReportArchive(folder, _start).Write("the oldest");
+        new HealthReportArchive(folder, _start.AddDays(1)).Write("the one before");
+        SavedHealthReports.Current = Session(folder, _start.AddDays(2));
+        List<string> loggedBefore = [];
+        LogPublisher.Current = new(
+            "Some Publisher",
+            () => loggedBefore = LogAssertions.LoggedTexts("\n\nthe oldest")
+        );
+        Log.Clear();
+        using var tooltips = RecordTooltips();
+
+        using var buttons = HookShareButtons(click: 1);
+
+        yield return DrawAndClick(new HealthWindow(), button: -1);
+
+        Expect.AreEqual(-1, _shareButtonToClick, "Button left to click");
+        Expect.AreEqual(1, loggedBefore.Count, "Reports logged before the window opens");
+        var intro = loggedBefore.FirstOrDefault() ?? "";
+        Expect.IsTrue(
+            intro.Contains("EARLIER session", StringComparison.Ordinal)
+                && intro.Contains("started at 2026-01-02 03:04 UTC", StringComparison.Ordinal),
+            intro
+        );
+        Expect.IsTrue(
+            _tooltips.Contains(Translated(ShareKey + ".Tip", "Some Publisher")),
+            "The tooltip names the mod"
+        );
+        Expect.AreEqual(0, Messages.liveMessages.Count, "Messages shown");
+    }
+
+    [Test]
+    public static IEnumerator EarlierReportsCannotBeSharedWhileTheGameWritesNoLogFile()
+    {
+        using var restorer = PinState();
+        var folder = UseTempFolder(restorer);
+        new HealthReportArchive(folder, _start).Write("earlier");
+        SavedHealthReports.Current = Session(folder, _start.AddDays(1));
+        LogPublisher.Current = new("Some Publisher", () => { });
+        LogPublisher.IsLogFileWritten = () => false;
+        using var tooltips = RecordTooltips();
+        using var buttons = HookShareButtons();
+
+        yield return DrawAndClick(new HealthWindow(), button: -1);
+
+        Expect.AreEqual(
+            "False",
+            string.Join(",", _shareButtonStates.Distinct()),
+            "Whether the button is active"
+        );
+        ExpectDetails(
+            StartedAt(_start),
+            Translated(HealthKeys + "EarlierReports.Copy"),
+            Translated(ShareKey),
+            Translated(TabKey)
+        );
+        Expect.IsTrue(
+            _tooltips.Contains(Translated(ShareKey + ".NoLogFile", "Some Publisher")),
+            "The tooltip says why"
+        );
+        Expect.IsFalse(
+            _tooltips.Contains(Translated(ShareKey + ".Tip", "Some Publisher")),
+            "The usual tooltip is shown too"
+        );
+    }
+
+    // With that option, the other mod uploads a log without the report.
+    [Test]
+    public static IEnumerator TheTooltipWarnsAboutTheOptionToUploadThePreviousLog()
+    {
+        using var restorer = PinState();
+        var folder = UseTempFolder(restorer);
+        new HealthReportArchive(folder, _start).Write("earlier");
+        SavedHealthReports.Current = Session(folder, _start.AddDays(1));
+        // Any translated text can stand in for the option's name.
+        LogPublisher.Current = new("Some Publisher", () => { }) { PreviousLogOptionKey = TabKey };
+        using var tooltips = RecordTooltips();
+
+        yield return DrawAndClick(new HealthWindow(), button: -1);
+
+        Expect.IsTrue(
+            _tooltips.Contains(
+                Translated(ShareKey + ".Tip", "Some Publisher")
+                    + "\n\n"
+                    + Translated(ShareKey + ".TipPreviousLog", Translated(TabKey))
+            ),
+            string.Join("\n---\n", _tooltips)
+        );
+    }
+
     // The reports are about all mods together.
     [Test]
     public static IEnumerator EarlierReportsAreHiddenWhenASingleModIsSelected()

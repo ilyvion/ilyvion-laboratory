@@ -22,6 +22,12 @@ internal static class HealthState
             new DiagnosticsRegistry()
         );
         restorer.Set(() => SavedHealthReports.Current, v => SavedHealthReports.Current = v, null);
+        restorer.Set(() => LogPublisher.Current, v => LogPublisher.Current = v, null);
+        restorer.Set(
+            () => LogPublisher.IsLogFileWritten,
+            v => LogPublisher.IsLogFileWritten = v,
+            () => true
+        );
         restorer.Set(() => FakePatchProblems.Shown, v => FakePatchProblems.Shown = v, null);
         restorer.Set(() => RunningVersionChecks.All, v => RunningVersionChecks.All = v, []);
         restorer.Set(() => RunningLoadOrder.All, v => RunningLoadOrder.All = v, []);

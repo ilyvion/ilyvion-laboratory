@@ -29,6 +29,12 @@ internal sealed record LogPublisher(string ModName, Action ShowPrompt)
     ];
 
     /// <summary>
+    /// The translation key of the name of the other mod's option to upload the log of the session
+    /// before, which doesn't have the report, or <see langword="null"/> if it has no such option.
+    /// </summary>
+    internal string? PreviousLogOptionKey { get; init; }
+
+    /// <summary>
     /// The one to use, or <see langword="null"/> if no supported mod is active.
     /// </summary>
     internal static LogPublisher? Current { get; set; }
@@ -68,7 +74,11 @@ internal sealed record LogPublisher(string ModName, Action ShowPrompt)
             var integration = integrate(packageId, members => showPrompt = findPrompt(members));
             if (integration.Status == ModIntegrationStatus.Active && showPrompt != null)
             {
-                return new(integration.ModName, showPrompt);
+                return new(integration.ModName, showPrompt)
+                {
+                    PreviousLogOptionKey =
+                        packageId == StandalonePackageId ? "HugsLogPublisher.usePreviousLog" : null,
+                };
             }
         }
         return null;
@@ -104,13 +114,32 @@ internal sealed record LogPublisher(string ModName, Action ShowPrompt)
     /// Writes a health report to the game's log, which is all that the other mod uploads, and opens
     /// the other mod's window.
     /// </summary>
-    internal void Share(string report)
+    internal void Share(string report) =>
+        Share("The player shares this mod health report:", report);
+
+    /// <summary>
+    /// Like <see cref="Share(string)"/>, and says in the log that the report is from an earlier
+    /// session, since the log is the current one's.
+    /// </summary>
+    internal void Share(EarlierHealthReport report)
+    {
+        var start = report
+            .SessionStart.ToUniversalTime()
+            .ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        Share(
+            "The player shares this mod health report from an EARLIER session of the game, which "
+                + $"started at {start} UTC. The rest of this log is from the current session:",
+            report.Text
+        );
+    }
+
+    private void Share(string intro, string report)
     {
         var mod = IlyvionsLaboratoryMod._mod;
 
         // The game stops logging after too many messages, until the count is reset.
         Log.ResetMessageCount();
-        mod.LogMessage($"The player shares this mod health report:\n\n{report}");
+        mod.LogMessage($"{intro}\n\n{report}");
         try
         {
             ShowPrompt();
