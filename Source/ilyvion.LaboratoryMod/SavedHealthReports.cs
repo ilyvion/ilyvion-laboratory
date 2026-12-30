@@ -6,8 +6,8 @@ using ilyvion.Laboratory;
 namespace ilyvion.LaboratoryMod;
 
 /// <summary>
-/// Saves the health report while the game runs, whenever a mod has a new problem, so that there is
-/// still one after the game has crashed or was restarted. Sessions have no report if they have no
+/// Saves the health report while the game runs and when it closes, whenever a mod has a new problem,
+/// so that there is still one after the game has crashed or was restarted. Sessions have no report if they have no
 /// problems, or only ones that were there from the start and are in the latest earlier report.
 /// </summary>
 /// <param name="archive">Where the reports are kept.</param>
@@ -40,11 +40,26 @@ internal sealed class SavedHealthReports(HealthReportArchive archive, FailureGua
         );
 
     /// <summary>
-    /// Saves the report if it is time to. Must be called on the main thread, once the game has loaded
-    /// its defs and while it isn't loading anything.
+    /// Whether the game has loaded its defs and isn't loading anything, so that a report can be made.
+    /// </summary>
+    internal static bool CanSave => PlayDataLoader.Loaded && !LongEventHandler.AnyEventNowOrWaiting;
+
+    /// <summary>
+    /// Saves the report if it is time to. Must be called on the main thread, and only if
+    /// <see cref="CanSave"/>.
     /// </summary>
     /// <param name="now">The current time in seconds.</param>
-    internal void Update(float now)
+    internal void Update(float now) => SaveIf(() => IsDue(now));
+
+    /// <summary>
+    /// Saves the report if there is a problem that isn't saved yet, without waiting for more. Must be
+    /// called on the main thread when the game is closing, and only if <see cref="CanSave"/>. Doesn't
+    /// throw.
+    /// </summary>
+    internal void SaveWhenQuitting() =>
+        SaveIf(() => _schedule.IsDueWhenQuitting(DiagnosticsRegistry.Current.ProblemVersion));
+
+    private void SaveIf(Func<bool> isDue)
     {
         // A report made while there are made-up problems would have those.
         if (!guard.ShouldRun || FakePatchProblems.Shown != null)
@@ -54,14 +69,14 @@ internal sealed class SavedHealthReports(HealthReportArchive archive, FailureGua
 
         try
         {
-            if (IsDue(now))
+            if (isDue())
             {
                 archive.Write(
                     SavedAt(DateTime.UtcNow) + RunningHealthReport.Create(RunningModHealth.GetAll())
                 );
             }
         }
-#pragma warning disable CA1031 // Do not catch general exception types - this must not stop the game's update
+#pragma warning disable CA1031 // Do not catch general exception types - this must not stop the game's update or keep it from closing
         catch (Exception e)
 #pragma warning restore CA1031
         {

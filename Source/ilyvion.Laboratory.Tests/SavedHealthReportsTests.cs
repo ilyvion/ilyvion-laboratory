@@ -11,10 +11,10 @@ namespace ilyvion.Laboratory.Tests;
 [TestFixture(TestType.MainMenu)]
 internal sealed class SavedHealthReportsTests
 {
-    private const string GuardName = "Test saving health reports";
+    internal const string GuardName = "Test saving health reports";
     private const string TabKey = HealthKeys + "Tab.EarlierReports";
 
-    private static readonly DateTime _start = new(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+    internal static readonly DateTime _start = new(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
 
     /// <summary>
     /// The path of a folder that doesn't exist yet and is deleted when <paramref name="restorer"/>
@@ -39,10 +39,10 @@ internal sealed class SavedHealthReportsTests
             new FailureGuard(GuardName, IlyvionsLaboratoryMod._mod.LogError, maxFailures: 1)
         );
 
-    private static void RecordProblem(string method) =>
+    internal static void RecordProblem(string method) =>
         DiagnosticsRegistry.Current.Record(new SkippedPatchEvent($"patch {method}", [], []));
 
-    private static List<EarlierHealthReport> ReportsIn(string folder) =>
+    internal static List<EarlierHealthReport> ReportsIn(string folder) =>
         [.. Session(folder, _start.AddYears(1)).ReadEarlier()];
 
     [Test]

@@ -8,7 +8,9 @@ using Waylith.UnityCompat;
 
 namespace ilyvion.LaboratoryMod;
 
-/// <summary>Tells <see cref="GameLifecycle"/> when RimWorld is closing.</summary>
+/// <summary>
+/// Tells <see cref="GameLifecycle"/> when RimWorld is closing, and saves the health report then.
+/// </summary>
 internal static class QuitDetection
 {
     /// <summary>
@@ -25,12 +27,22 @@ internal static class QuitDetection
             logError("Could not find out when the game closes: there is no UnityRuntime.");
             return;
         }
-        app.ShuttingDown -= GameLifecycle.Notify_Quitting;
-        app.ShuttingDown += GameLifecycle.Notify_Quitting;
+        app.ShuttingDown -= OnQuitting;
+        app.ShuttingDown += OnQuitting;
 #else
         _ = logError;
-        Application.quitting -= GameLifecycle.Notify_Quitting;
-        Application.quitting += GameLifecycle.Notify_Quitting;
+        Application.quitting -= OnQuitting;
+        Application.quitting += OnQuitting;
 #endif
+    }
+
+    private static void OnQuitting()
+    {
+        GameLifecycle.Notify_Quitting();
+        // After the callbacks, so that the report has those that failed.
+        if (SavedHealthReports.CanSave)
+        {
+            SavedHealthReports.Current?.SaveWhenQuitting();
+        }
     }
 }

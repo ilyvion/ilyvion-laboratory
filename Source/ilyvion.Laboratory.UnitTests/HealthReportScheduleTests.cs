@@ -62,4 +62,33 @@ public sealed class HealthReportScheduleTests
         Assert.False(_schedule.IsDue(2, Delay + MinInterval - 1f));
         Assert.True(_schedule.IsDue(2, Delay + MinInterval));
     }
+
+    [Fact]
+    public void QuittingSavesAProblemWithoutWaitingForTheDelay()
+    {
+        Assert.False(_schedule.IsDue(1, 100f));
+
+        Assert.True(_schedule.IsDueWhenQuitting(1));
+        Assert.False(_schedule.IsDueWhenQuitting(1));
+        Assert.False(_schedule.IsDue(1, 1000f));
+    }
+
+    [Fact]
+    public void QuittingSavesAProblemWithoutWaitingForTheInterval()
+    {
+        Assert.False(_schedule.IsDue(1, 0f));
+        Assert.True(_schedule.IsDue(1, Delay));
+
+        Assert.True(_schedule.IsDueWhenQuitting(2));
+    }
+
+    [Fact]
+    public void QuittingSavesNothingIfAllProblemsAreSaved()
+    {
+        Assert.False(_schedule.IsDueWhenQuitting(0));
+
+        Assert.False(_schedule.IsDue(1, 0f));
+        Assert.True(_schedule.IsDue(1, Delay));
+        Assert.False(_schedule.IsDueWhenQuitting(1));
+    }
 }

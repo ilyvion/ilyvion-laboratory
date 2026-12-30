@@ -43,4 +43,23 @@ internal sealed class HealthReportSchedule
         _lastSaved = now;
         return true;
     }
+
+    /// <summary>
+    /// Whether to save the report now that the game is closing: if there is a problem that isn't
+    /// saved yet, however recent it or the last report is. The caller is expected to do so when this
+    /// returns <see langword="true"/>.
+    /// </summary>
+    /// <param name="problemVersion">
+    /// The current <see cref="DiagnosticsRegistry.ProblemVersion"/>.
+    /// </param>
+    internal bool IsDueWhenQuitting(int problemVersion)
+    {
+        if (problemVersion == _savedVersion)
+        {
+            return false;
+        }
+        _savedVersion = problemVersion;
+        _outdatedSince = null;
+        return true;
+    }
 }

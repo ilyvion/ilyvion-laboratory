@@ -154,14 +154,17 @@ internal sealed class GameLifecycleQuittingTests
     [Test]
     public static void TheGameReportsQuittingOnceEvenIfTheModClassIsMadeAgain()
     {
-        Expect.AreEqual(1, CountListeners());
+        Expect.AreEqual(1, OwnListeners().Count);
 
         QuitDetection.Start(message => Test.Fail(message));
 
-        Expect.AreEqual(1, CountListeners());
+        Expect.AreEqual(1, OwnListeners().Count);
     }
 
-    private static int CountListeners()
+    /// <summary>Runs what the game runs of this mod when it closes.</summary>
+    internal static void SimulateQuitting() => OwnListeners().Single()();
+
+    private static List<Action> OwnListeners()
     {
 #if v1_7_OR_GREATER
         var handlers = (Action)
@@ -171,9 +174,14 @@ internal sealed class GameLifecycleQuittingTests
 #else
         var handlers = (Action)AccessTools.Field(typeof(Application), "quitting")!.GetValue(null)!;
 #endif
-        return handlers
-            .GetInvocationList()
-            .Count(h => h.Method == ((Action)GameLifecycle.Notify_Quitting).Method);
+        Assembly[] own = [typeof(GameLifecycle).Assembly, typeof(QuitDetection).Assembly];
+        return
+        [
+            .. handlers
+                .GetInvocationList()
+                .Cast<Action>()
+                .Where(handler => own.Contains(handler.Method.DeclaringType!.Assembly)),
+        ];
     }
 }
 
