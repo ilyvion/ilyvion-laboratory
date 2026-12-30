@@ -46,6 +46,11 @@
             Include="..\ilyvion.Laboratory.UnitTests\InliningSample.cs"
             Link="InliningSample.cs"
         />
+        <!-- The test run doesn't load the BridgeTools assembly. -->
+        <Compile
+            Include="..\ilyvion.Laboratory.BridgeTools\KeyModifiers.cs"
+            Link="KeyModifiers.cs"
+        />
         <Publicize Include="Assembly-CSharp:Verse.BackCompatibility.CheckSaveIdenticalToCurrentEnvironment" />
         <Publicize Include="Assembly-CSharp:Verse.CameraDriver.panner" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.packageIdLowerCase" />

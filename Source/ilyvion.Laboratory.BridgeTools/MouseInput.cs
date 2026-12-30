@@ -220,6 +220,7 @@ internal static class MouseInput
                     type = EventType.KeyDown,
                     keyCode = key,
                     character = character,
+                    modifiers = KeyModifiers.Of(key),
                 }
             );
         }
