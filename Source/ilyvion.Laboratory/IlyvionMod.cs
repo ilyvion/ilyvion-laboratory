@@ -505,8 +505,21 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     [SinceVersion(0, 2, 0)]
     public virtual void LogError(string msg) => Log.Error($"[{Content.Name}] {msg}");
 
+    /// <summary>
+    /// Logs an exception as an error, with the names of the other mods that may be involved: those
+    /// with a method in its stack trace that this mod called, and those with a patch on a method in
+    /// it.
+    /// </summary>
+    /// <remarks>
+    /// The names are looked up each time. For code that can fail every tick, use
+    /// <see cref="LogExceptionThrottled"/> or <see cref="LogExceptionOnce"/>, which only do so when
+    /// they log something.
+    /// </remarks>
+    /// <param name="msg">The message to put before the exception.</param>
+    /// <param name="e">The exception.</param>
     [SinceVersion(0, 2, 0)]
-    public virtual void LogException(string msg, Exception e) => LogError($"{msg}\n{e}");
+    public virtual void LogException(string msg, Exception e) =>
+        LogError(InvolvedPatches.AddToLogText($"{msg}\n{e}", e, GetType().Assembly));
 
     [SinceVersion(0, 18, 0)]
     public virtual void LogMessageOnce(string msg, ref bool hasLogged)

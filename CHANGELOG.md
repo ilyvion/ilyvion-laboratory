@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In development mode, the mod health window names the code that no longer runs when you pause or cancel a coroutine that does a mod's regular work, such as 'Every 60 ticks', which runs everything the mod does with TickCallbacks.RunEvery at that interval. Before, nothing said that all of it stops.
 - In the mod health window, the 'Changes since save' tab also has buttons for a removed mod that is no longer installed, which open its Workshop page and website, so that you can find the mod again. This works for saves written with this version or later.
 - The message in the log about what changed since you last saved a game only lists mods that were updated and updates of RimWorld itself. It no longer lists added and removed mods, which filled it for players who switch between mod lists. The 'Changes since save' tab of the mod health window still shows those.
+- Errors that mods log with IlyvionMod's LogException, LogExceptionOnce or LogExceptionThrottled name the other mods that may be involved, below the stack trace: mods whose code the error came from, and mods with patches on the methods in the stack trace. This helps when a player only shares the log.
 
 ### Fixed
 

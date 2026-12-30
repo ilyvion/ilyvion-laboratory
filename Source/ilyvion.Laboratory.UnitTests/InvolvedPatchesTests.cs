@@ -164,6 +164,54 @@ public sealed class InvolvedPatchesTests : IDisposable
         // Harmony's method threw, and is the failing mod's here.
         Assert.Equal("text", AddTo(Catch(ThrowInHarmony), _failingAssembly));
 
+    private const string LogModsHeading =
+        "\nOther mods with methods above, which may be involved: ";
+    private const string LogPatchesHeading =
+        "\nOther mods with patches on the methods above, which may be involved: ";
+
+    [Fact]
+    public void TheLogNamesEachOtherModOnceWithoutItsMethodsAndPatches() =>
+        Assert.Equal(
+            $"text{LogModsHeading}Patching mod{LogPatchesHeading}Patching mod",
+            InvolvedPatches.AddToLogText("text", Catch(CallsThrows), _failingAssembly)
+        );
+
+    [Fact]
+    public void TheLogNamesAPatchOfNoKnownModByItsHarmonyId()
+    {
+        InvolvedPatches.NameOfMod = _ => null;
+
+        Assert.Equal(
+            $"text{LogPatchesHeading}{HarmonyId}",
+            InvolvedPatches.AddToLogText("text", Catch(Throws), _failingAssembly)
+        );
+    }
+
+    [Fact]
+    public void TheLogDoesNotNameTheModThatLogsTheException()
+    {
+        Assert.Equal(
+            "text",
+            InvolvedPatches.AddToLogText("text", Catch(Throws), _patchingAssembly)
+        );
+        Assert.Equal(
+            "text",
+            InvolvedPatches.AddToLogText(
+                "text",
+                new InvalidOperationException("not thrown"),
+                _failingAssembly
+            )
+        );
+    }
+
+    [Fact]
+    public void AnErrorWhileFindingTheNamesLeavesTheLoggedTextAsItIs()
+    {
+        InvolvedPatches.NameOfMod = _ => throw new InvalidOperationException("no names");
+
+        Assert.Equal("text", InvolvedPatches.AddToLogText("text", Catch(Throws), _failingAssembly));
+    }
+
     [Fact]
     public void ARepeatedFailureIsReportedWithTheInvolvedPatches() =>
         Assert.EndsWith(

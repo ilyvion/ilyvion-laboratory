@@ -105,16 +105,49 @@ internal sealed class InvolvedPatches(Exception exception)
         if (patches.Count > 0)
         {
             displayText +=
-                "\n"
-                + LanguageData.Diagnostics.InvolvedMods(
-                    string.Join(
-                        ", ",
-                        patches.Select(patch => patch.ModName ?? patch.HarmonyId).Distinct()
-                    )
-                );
+                "\n" + LanguageData.Diagnostics.InvolvedMods(NamesOfPatchingMods(patches));
         }
         return displayText;
     }
+
+    /// <summary>
+    /// Adds the names of the mods to <paramref name="logText"/>, which has
+    /// <paramref name="exception"/> in it. Only the names, since the Harmony mod adds the patches to
+    /// the stack trace. If they can't be found, the text stays as it is.
+    /// </summary>
+    /// <param name="logText">The text to add to.</param>
+    /// <param name="exception">What was thrown.</param>
+    /// <param name="source">An assembly of the mod that logs it. That mod is left out.</param>
+    internal static string AddToLogText(string logText, Exception exception, Assembly source)
+    {
+        try
+        {
+            var (mods, patches) = new InvolvedPatches(exception).GetInvolved([source]);
+            var names = "";
+            if (mods.Count > 0)
+            {
+                names +=
+                    "\nOther mods with methods above, which may be involved: "
+                    + string.Join(", ", mods.Select(mod => mod.Name));
+            }
+            if (patches.Count > 0)
+            {
+                names +=
+                    "\nOther mods with patches on the methods above, which may be involved: "
+                    + NamesOfPatchingMods(patches);
+            }
+            return logText + names;
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - a problem with finding the names must not hide the exception
+        catch (Exception)
+        {
+            return logText;
+        }
+#pragma warning restore CA1031
+    }
+
+    private static string NamesOfPatchingMods(List<InvolvedPatch> patches) =>
+        string.Join(", ", patches.Select(patch => patch.ModName ?? patch.HarmonyId).Distinct());
 
     // Only looked up once somebody reads about the event, since a failure can happen every tick.
     private Involved GetInvolved(IReadOnlyList<Assembly> sources) => _involved ??= Find(sources);

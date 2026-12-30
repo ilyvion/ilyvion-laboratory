@@ -873,6 +873,57 @@ internal sealed class IlyvionModTests
     }
 
     [Test]
+    [ErrorsAllowed("^\\[ilyvion's Laboratory\\] named ")]
+    public static void EveryWayToLogAnExceptionNamesTheOtherModThatThrewIt()
+    {
+        var mod = CreateMod();
+        var id = UniqueMessage();
+        // Stands in for the other mod.
+        var throwingAssembly = typeof(CancellationToken).Assembly;
+        using var restorer = new StateRestorer();
+        restorer.Set(
+            () => InvolvedPatches.NameOfMod,
+            v => InvolvedPatches.NameOfMod = v,
+            assembly => assembly == throwingAssembly ? "Throwing mod" : mod.Content.Name
+        );
+        LogThrottle throttle = default;
+        var hasLogged = false;
+
+        var logged = LogCapture
+            .Run(() =>
+            {
+                try
+                {
+                    new CancellationToken(canceled: true).ThrowIfCancellationRequested();
+                }
+                catch (OperationCanceledException e)
+                {
+                    mod.LogException($"named {id}", e);
+                    mod.LogExceptionOnce($"named {id}", e, ref hasLogged);
+                    mod.LogExceptionThrottled($"named {id}", e, ref throttle);
+                }
+            })
+            .Where(m => m.Message.Contains(id, StringComparison.Ordinal))
+            .ToList();
+
+        Expect.AreEqual(3, logged.Count, "Logged messages");
+        foreach (var message in logged.Select(m => m.Message))
+        {
+            Expect.IsTrue(
+                message.StartsWith(
+                    $"[{mod.Content.Name}] named {id}\n{typeof(OperationCanceledException).FullName}: ",
+                    StringComparison.Ordinal
+                )
+                    && message.EndsWith(
+                        "\nOther mods with methods above, which may be involved: Throwing mod",
+                        StringComparison.Ordinal
+                    ),
+                message
+            );
+        }
+    }
+
+    [Test]
     public static void LoggerLogVerboseFollowsVerboseLoggingAndNotDevMode()
     {
         var enabled = UniqueMessage();
