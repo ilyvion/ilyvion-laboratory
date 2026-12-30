@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory;
-using ilyvion.Laboratory.Extensions;
 using ilyvion.Laboratory.UI;
 
 namespace ilyvion.LaboratoryMod;
@@ -49,22 +48,16 @@ internal sealed class EarlierReportsHealthTab : HealthTab
         string shareLabel = LanguageData.Health.EarlierReports.Share.Self;
         var publisher = LogPublisher.Current;
 
-        var labelRect = rect;
-        var shareRect = Rect.zero;
-        if (publisher != null)
-        {
-            shareRect = labelRect.TakeRightPart(ButtonWidth(shareLabel));
-            _ = labelRect.TakeRightPart(HealthDisplay.Gap);
-        }
-        var copyRect = labelRect.TakeRightPart(ButtonWidth(copyLabel));
-        _ = labelRect.TakeRightPart(HealthDisplay.Gap);
-
         string label = LanguageData.Health.EarlierReports.SessionStart(Format(report.SessionStart));
-        // In a narrow window, the text beside the buttons needs more than one line.
-        labelRect.height = Mathf.Max(ButtonHeight, TextCache.Height(label, labelRect.width));
-        copyRect.height = shareRect.height = ButtonHeight;
-        Widgets.DrawHighlightIfMouseover(rect with { height = labelRect.height });
-        rect.yMin += labelRect.height + HealthDisplay.Gap;
+        var (labelRect, copyRect, shareRect) = Arrange(
+            rect,
+            label,
+            copyLabel,
+            publisher == null ? null : shareLabel
+        );
+        var bottom = Mathf.Max(labelRect.yMax, copyRect.yMax, shareRect.yMax);
+        Widgets.DrawHighlightIfMouseover(rect with { yMax = bottom });
+        rect.yMin = bottom + HealthDisplay.Gap;
 
         using (GUIScope.TextAnchor(TextAnchor.MiddleLeft))
         {
@@ -88,6 +81,62 @@ internal sealed class EarlierReportsHealthTab : HealthTab
                 publisher.Share(report);
             }
         }
+    }
+
+    /// <summary>
+    /// Where the parts of a report go at the top of <paramref name="rect"/>: the buttons to the right
+    /// of the label, or below it if a word of the label, such as the date, doesn't fit beside them.
+    /// </summary>
+    /// <param name="rect">The space for the report and what follows it.</param>
+    /// <param name="label">The text of the label.</param>
+    /// <param name="copyLabel">The text of the button to copy the report.</param>
+    /// <param name="shareLabel">
+    /// The text of the button to share the report, or <see langword="null"/> without one, which makes
+    /// its rect empty.
+    /// </param>
+    internal static (Rect Label, Rect Copy, Rect Share) Arrange(
+        Rect rect,
+        string label,
+        string copyLabel,
+        string? shareLabel
+    )
+    {
+        var copyWidth = ButtonWidth(copyLabel);
+        var shareWidth = shareLabel == null ? 0f : ButtonWidth(shareLabel);
+        var buttonsWidth = copyWidth + (shareLabel == null ? 0f : HealthDisplay.Gap + shareWidth);
+        var widestWord = label.Split(' ').Max(word => TextCache.Size(word).x);
+
+        var labelRect = rect;
+        labelRect.width -= buttonsWidth + HealthDisplay.Gap;
+        var isBeside = labelRect.width >= widestWord;
+        if (!isBeside)
+        {
+            labelRect.width = rect.width;
+        }
+        var textHeight = TextCache.Height(label, labelRect.width);
+        labelRect.height = isBeside ? Mathf.Max(ButtonHeight, textHeight) : textHeight;
+
+        var copyRect = new Rect(
+            isBeside ? labelRect.xMax + HealthDisplay.Gap : rect.x,
+            isBeside ? rect.y : labelRect.yMax,
+            Mathf.Min(copyWidth, rect.width),
+            ButtonHeight
+        );
+        if (shareLabel == null)
+        {
+            return (labelRect, copyRect, Rect.zero);
+        }
+
+        var shareRect = copyRect with { width = Mathf.Min(shareWidth, rect.width) };
+        if (buttonsWidth <= rect.width)
+        {
+            shareRect.x = copyRect.xMax + HealthDisplay.Gap;
+        }
+        else
+        {
+            shareRect.y = copyRect.yMax + HealthDisplay.Gap;
+        }
+        return (labelRect, copyRect, shareRect);
     }
 
     private static string DescribeSharing(LogPublisher publisher)

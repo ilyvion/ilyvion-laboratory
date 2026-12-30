@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- In a narrow mod health window, the date of a report in the 'Earlier reports' tab was broken in the middle of the number of the day. The buttons are now below the date if it doesn't fit beside them.
+
 ## [0.39.0] - 2026-12-30
 
 ### Added

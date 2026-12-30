@@ -511,6 +511,134 @@ internal sealed class SavedHealthReportsTests
         );
     }
 
+    private static readonly List<(Rect Rect, string Text)> _drawnLabels = [];
+
+    private static void RecordLabelRect(Rect rect, string label)
+    {
+        if (_drawing && Event.current.type == EventType.Repaint)
+        {
+            _drawnLabels.Add((rect, label));
+        }
+    }
+
+    /// <summary>The words of <paramref name="text"/> that don't fit on one line.</summary>
+    private static string BrokenWords(string text, float width) =>
+        string.Join(
+            ",",
+            text.Split(' ')
+                .Where(word => Text.CalcHeight(word, width) > Text.CalcHeight(word, 9999f))
+        );
+
+    // Regression guard: in a narrow window, the date was continued on the next line in the middle of
+    // the number of the day.
+    [Test]
+    public static IEnumerator TheDateOfAReportIsNotBrokenInANarrowWindow()
+    {
+        using var restorer = PinState();
+        var folder = UseTempFolder(restorer);
+        // Enough reports for a scroll bar, which takes some of the width.
+        for (var day = 0; day < HealthReportArchive.MaxReports; day++)
+        {
+            new HealthReportArchive(folder, _start.AddDays(day)).Write("earlier");
+        }
+        SavedHealthReports.Current = Session(folder, _start.AddYears(1));
+        LogPublisher.Current = new("Some Publisher", () => { });
+        var label = StartedAt(_start);
+        using var labels = new ScopedMethodHook(
+            AccessTools.Method(
+                typeof(Widgets),
+                nameof(Widgets.Label),
+                [typeof(Rect), typeof(string)]
+            ),
+            prefix: new HarmonyMethod(typeof(SavedHealthReportsTests), nameof(RecordLabelRect))
+        );
+
+        // From widths at which the date doesn't fit beside the buttons to widths at which it does.
+        for (var width = 640f; width <= 670f; width += 3f)
+        {
+            _drawnLabels.Clear();
+            _drawing = true;
+            try
+            {
+                yield return Draw(new HealthWindow(), size: new Vector2(width, 500f));
+            }
+            finally
+            {
+                _drawing = false;
+            }
+
+            var drawn = _drawnLabels.Last(drawn => drawn.Text == label).Rect;
+            yield return DrawingWindow.RunOnce(() =>
+            {
+                using var font = UI.GUIScope.Font(GameFont.Small);
+                Expect.AreEqual(
+                    "",
+                    BrokenWords(label, drawn.width),
+                    $"Broken words in a window {width} wide"
+                );
+                Expect.IsTrue(
+                    drawn.height >= Text.CalcHeight(label, drawn.width),
+                    $"The label is as high as its text in a window {width} wide"
+                );
+            });
+        }
+    }
+
+    // The first column is the width beyond that of the buttons and the gaps before them, in widths of
+    // the date.
+    [TestCase(3f, "Copy", "Upload with log", "beside")]
+    [TestCase(1.01f, "Copy", "Upload with log", "beside")]
+    [TestCase(0.99f, "Copy", "Upload with log", "below")]
+    [TestCase(1.01f, "Copy", null, "beside")]
+    [TestCase(0.99f, "Copy", null, "below")]
+    [TestCase(-0.5f, "In die Zwischenablage kopieren", "Mit dem Protokoll hochladen", "stacked")]
+    [TestCase(-3f, "In die Zwischenablage kopieren", "Mit dem Protokoll hochladen", "stacked")]
+    public static IEnumerator TheButtonsOfAReportGoBelowADateThatDoesNotFitBesideThem(
+        float spareDates,
+        string copy,
+        string? share,
+        string expected
+    ) =>
+        DrawingWindow.RunOnce(() =>
+        {
+            const string Label = "Game started 2026-12-30 13:45";
+            using var font = UI.GUIScope.Font(GameFont.Small);
+            var (_, wideCopy, wideShare) = EarlierReportsHealthTab.Arrange(
+                new Rect(0f, 0f, 9999f, 9999f),
+                Label,
+                copy,
+                share
+            );
+            var buttons =
+                wideCopy.width
+                + HealthDisplay.Gap
+                + (share == null ? 0f : wideShare.width + HealthDisplay.Gap);
+            var width = buttons + (spareDates * Text.CalcSize("2026-12-30").x);
+            var rect = new Rect(10f, 20f, width, 9999f);
+
+            var (label, copyRect, shareRect) = EarlierReportsHealthTab.Arrange(
+                rect,
+                Label,
+                copy,
+                share
+            );
+
+            var arrangement =
+                copyRect.x >= label.xMax ? "beside"
+                : copyRect.y < label.yMax ? "overlapping"
+                : share == null || shareRect.x >= copyRect.xMax ? "below"
+                : shareRect.y >= copyRect.yMax ? "stacked"
+                : "overlapping";
+            Expect.AreEqual(expected, arrangement);
+            Expect.AreEqual("", BrokenWords(Label, label.width), "Broken words");
+            Expect.IsTrue(label.height >= Text.CalcHeight(Label, label.width), "Label's height");
+            Rect[] parts = share == null ? [label, copyRect] : [label, copyRect, shareRect];
+            Expect.IsTrue(
+                parts.All(part => part.xMin >= rect.xMin - 0.01f && part.xMax <= rect.xMax + 0.01f),
+                $"Everything is inside {rect}: {string.Join(", ", parts)}"
+            );
+        });
+
     // The reports are about all mods together.
     [Test]
     public static IEnumerator EarlierReportsAreHiddenWhenASingleModIsSelected()
