@@ -506,10 +506,13 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
     [WarningsExpected(UpdateLog)]
     public void AnUpdaterThatThrowsWhenCalledIsRecorded()
     {
-        Update(new MultiTickCachedValue<int>(42, ThrowingUpdater));
+        MultiTickCachedValue<int> cached = new(42, ThrowingUpdater);
+        Update(cached);
 
         var recorded = Assert.IsType<CacheUpdateFailedEvent>(Assert.Single(_registry.GetEvents()));
         Assert.Equal(HealthStatus.Degraded, recorded.Status);
+        // A cache that was garbage collected no longer counts as failing.
+        GC.KeepAlive(cached);
     }
 
     [Fact]
@@ -519,10 +522,13 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
         const string name =
             $"{nameof(RepeatedFailureTests)}.{nameof(CachesWithDifferentUpdatersInTheSameMethodAreDifferentProblems)}";
 
-        Update(new MultiTickCachedValue<int>(1, _ => throw new InvalidOperationException("first")));
-        Update(
-            new MultiTickCachedValue<int>(1, _ => throw new InvalidOperationException("second"))
+        MultiTickCachedValue<int> first = new(1, _ => throw new InvalidOperationException("first"));
+        MultiTickCachedValue<int> second = new(
+            1,
+            _ => throw new InvalidOperationException("second")
         );
+        Update(first);
+        Update(second);
 
         Assert.Equal(
             [
@@ -531,6 +537,9 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
             ],
             FirstLines()
         );
+        // Caches that were garbage collected no longer count as failing.
+        GC.KeepAlive(first);
+        GC.KeepAlive(second);
     }
 
     [Fact]
