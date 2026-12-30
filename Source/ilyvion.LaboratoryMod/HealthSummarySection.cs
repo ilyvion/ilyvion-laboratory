@@ -64,7 +64,9 @@ internal static class HealthSummarySection
                     ref rect,
                     LanguageData.Health.Settings.Share.Self,
                     canShare
-                        ? LanguageData.Health.Settings.Share.Tip(publisher.ModName)
+                        ? publisher.WithPreviousLogWarning(
+                            LanguageData.Health.Settings.Share.Tip(publisher.ModName)
+                        )
                         : LanguageData.Health.Settings.Share.NoLogFile(publisher.ModName),
                     enabled: canShare
                 )

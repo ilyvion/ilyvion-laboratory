@@ -738,6 +738,26 @@ internal sealed class IlyvionsLaboratorySettingsTests
         Expect.AreEqual(0, Messages.liveMessages.Count, "Messages shown");
     }
 
+    // With that option, the other mod uploads a log without the report.
+    [Test]
+    public static IEnumerator TheTooltipWarnsAboutTheOptionToUploadThePreviousLog()
+    {
+        using var restorer = PinState();
+        // Any translated text can stand in for the option's name.
+        LogPublisher.Current = new("Some Publisher", () => { })
+        {
+            PreviousLogOptionKey = ShareReportKey,
+        };
+
+        yield return DrawSettings(new IlyvionsLaboratorySettings(), buttonKey: null);
+
+        string tip = (ShareReportKey + ".Tip").Translate("Some Publisher");
+        string warning = "ilyvion.Laboratory.Health.EarlierReports.Share.TipPreviousLog".Translate(
+            ShareReportKey.Translate()
+        );
+        Expect.IsTrue(_tooltips.Contains($"{tip}\n\n{warning}"), string.Join("\n---\n", _tooltips));
+    }
+
     [Test]
     public static IEnumerator TheHealthReportCanOnlyBeSharedWithALogPublisher()
     {

@@ -115,6 +115,18 @@ internal sealed record LogPublisher(string ModName, Action ShowPrompt)
     }
 
     /// <summary>
+    /// Adds a warning about the option of <see cref="PreviousLogOptionKey"/> to
+    /// <paramref name="tooltip"/>, the tooltip of a button that shares a report, if the other mod has
+    /// that option.
+    /// </summary>
+    internal string WithPreviousLogWarning(string tooltip) =>
+        PreviousLogOptionKey is { } key && key.CanTranslate()
+            ? tooltip
+                + "\n\n"
+                + LanguageData.Health.EarlierReports.Share.TipPreviousLog((string)key.Translate())
+            : tooltip;
+
+    /// <summary>
     /// Writes a health report to the game's log, which is all that the other mod uploads, and opens
     /// the other mod's window.
     /// </summary>

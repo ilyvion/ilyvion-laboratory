@@ -73,7 +73,9 @@ internal sealed class EarlierReportsHealthTab : HealthTab
             TooltipHandler.TipRegion(
                 shareRect,
                 canShare
-                    ? DescribeSharing(publisher)
+                    ? publisher.WithPreviousLogWarning(
+                        LanguageData.Health.EarlierReports.Share.Tip(publisher.ModName)
+                    )
                     : LanguageData.Health.EarlierReports.Share.NoLogFile(publisher.ModName)
             );
             if (IlyvionWidgets.DisableableButtonText(shareRect, shareLabel, enabled: canShare))
@@ -137,18 +139,6 @@ internal sealed class EarlierReportsHealthTab : HealthTab
             shareRect.y = copyRect.yMax + HealthDisplay.Gap;
         }
         return (labelRect, copyRect, shareRect);
-    }
-
-    private static string DescribeSharing(LogPublisher publisher)
-    {
-        string text = LanguageData.Health.EarlierReports.Share.Tip(publisher.ModName);
-        if (publisher.PreviousLogOptionKey is { } key && key.CanTranslate())
-        {
-            text +=
-                "\n\n"
-                + LanguageData.Health.EarlierReports.Share.TipPreviousLog((string)key.Translate());
-        }
-        return text;
     }
 
     private static float ButtonWidth(string label) =>
