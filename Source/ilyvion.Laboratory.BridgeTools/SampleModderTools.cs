@@ -261,6 +261,196 @@ public sealed class SampleModderTools
         return new { success = true };
     }
 
+    /// <summary>Clicks after the tool call has ended, for a click that closes the game.</summary>
+    /// <remarks>A tool call still waiting when the game closes hangs RimWorld 1.6 on exit.</remarks>
+    [Tool(
+        "laboratory/click_screen_point_later",
+        Description = "Left click a point on the screen two seconds after this call has returned. "
+            + "For a button that closes the game: RimWorld 1.6 hangs on exit while a tool call "
+            + "is still waiting.",
+        ResultDescription = "Returns success."
+    )]
+    public static object ClickScreenPointLater(
+        [ToolParameter(Description = "UI units from the left edge of the screen.")] float x,
+        [ToolParameter(Description = "UI units from the top edge of the screen.")] float y
+    )
+    {
+        var point = new UnityEngine.Vector2(x, y);
+        new Debouncer(
+            () => MouseInput.Send(UnityEngine.EventType.MouseDown, 0, point),
+            delaySeconds: 2f
+        ).Request();
+        new Debouncer(
+            () => MouseInput.Send(UnityEngine.EventType.MouseUp, 0, point),
+            delaySeconds: 2.5f
+        ).Request();
+        return new { success = true };
+    }
+
+    /// <summary>Lets the upload buttons work in a game that writes no log file.</summary>
+    [Tool(
+        "laboratory/pretend_log_file_is_written",
+        Description = "Until the game exits, treat the game as writing its log file, which it "
+            + "doesn't with -NoFileLog, as under GABS on 1.7. 'Upload with log' can then be "
+            + "clicked. Close the other mod's window without uploading: there is no log file.",
+        ResultDescription = "Returns success."
+    )]
+    public static object PretendLogFileIsWritten()
+    {
+        ilyvion.LaboratoryMod.LogPublisher.IsLogFileWritten = () => true;
+        return new { success = true };
+    }
+
+    private static int widthReads;
+    private static bool infixesApplied;
+
+    /// <summary>Applies infix patches as a mod would, and reports what they do.</summary>
+    [Tool(
+        "laboratory/apply_sample_infixes",
+        Description = "Apply HarmonyInfix patches with the Harmony id sample.infixmod: a prefix, a "
+            + "postfix with HarmonyOuter and a finalizer on calls in sample methods, and a postfix "
+            + "on a property read in FloatMenu.UpdateBaseColor. Call again to see how often the "
+            + "last one has run.",
+        ResultDescription = "Returns success, the results of the sample methods (1121 and -1 when "
+            + "patched) and how many times the FloatMenu infix has run."
+    )]
+    public static object ApplySampleInfixes()
+    {
+        if (!infixesApplied)
+        {
+            var harmony = new Harmony("sample.infixmod");
+            _ = harmony.CreateClassProcessor(typeof(SumInfixes)).Patch();
+            _ = harmony.CreateClassProcessor(typeof(RecoverInfixes)).Patch();
+            _ = harmony.CreateClassProcessor(typeof(FloatMenuInfixes)).Patch();
+            infixesApplied = true;
+        }
+        return new
+        {
+            success = true,
+            sum = SampleSum(1000),
+            recovered = SampleRecover(),
+            widthReads,
+        };
+    }
+
+    /// <summary>Logs an exception from a method, as a mod's error handling would.</summary>
+    [Tool(
+        "laboratory/log_exception",
+        Description = "Call a static method with null or default arguments, and log what it throws "
+            + "with LogException of Laboratory's mod. Without a type, list the static methods that "
+            + "have patches, with the Harmony ids of the patches.",
+        ResultDescription = "Returns success and the exception or the list."
+    )]
+    public static object LogExceptionOfMethod(
+        [ToolParameter(Description = "The full name of the type.")] string typeName = "",
+        [ToolParameter(Description = "The name of a static method with that only one overload.")]
+            string methodName = ""
+    )
+    {
+        if (typeName.Length == 0)
+        {
+            return new
+            {
+                success = true,
+                methods = Harmony
+                    .GetAllPatchedMethods()
+                    .Where(m => m.IsStatic)
+                    .Select(m =>
+                        $"{m.DeclaringType?.FullName}|{m.Name}|"
+                        + string.Join(",", Harmony.GetPatchInfo(m)?.Owners.ToArray() ?? [])
+                    )
+                    .ToList(),
+            };
+        }
+
+        var method = GenTypes.GetTypeInAnyAssembly(typeName) is { } type
+            ? AccessTools.Method(type, methodName)
+            : null;
+        if (method is not { IsStatic: true })
+        {
+            return new { success = false, message = $"No static method {typeName}.{methodName}." };
+        }
+
+        var arguments = method
+            .GetParameters()
+            .Select(p =>
+                p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null
+            )
+            .ToArray();
+        try
+        {
+            _ = method.Invoke(null, arguments);
+        }
+        catch (TargetInvocationException e) when (e.InnerException != null)
+        {
+            LoadedModManager
+                .ModHandles.OfType<IlyvionMod>()
+                .First(m => m.Content.PackageId == "ilyvion.laboratory")
+                .LogException("Sample error logged by a tool", e.InnerException);
+            return new { success = true, message = e.InnerException.ToString() };
+        }
+        return new { success = false, message = "The method didn't throw." };
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(
+        System.Runtime.CompilerServices.MethodImplOptions.NoInlining
+    )]
+    private static int SampleSum(int offset) => SampleAdd(1, 2) + offset;
+
+    [System.Runtime.CompilerServices.MethodImpl(
+        System.Runtime.CompilerServices.MethodImplOptions.NoInlining
+    )]
+    private static int SampleAdd(int a, int b) => a + b;
+
+    [System.Runtime.CompilerServices.MethodImpl(
+        System.Runtime.CompilerServices.MethodImplOptions.NoInlining
+    )]
+    private static int SampleRecover() => SampleThrow();
+
+    [System.Runtime.CompilerServices.MethodImpl(
+        System.Runtime.CompilerServices.MethodImplOptions.NoInlining
+    )]
+    private static int SampleThrow() => throw new InvalidOperationException("Sample inner failure");
+
+    // Harmony calls the patch methods.
+#pragma warning disable IDE0051
+    [HarmonyPatch(typeof(SampleModderTools), nameof(SampleSum))]
+    private static class SumInfixes
+    {
+        [HarmonyPrefix]
+        [HarmonyInfix(typeof(SampleModderTools), nameof(SampleAdd))]
+        private static void Prefix(ref int b) => b *= 10;
+
+        [HarmonyPostfix]
+        [HarmonyInfix(typeof(SampleModderTools), nameof(SampleAdd))]
+        private static void Postfix(ref int __result, [HarmonyOuter] int offset) =>
+            __result += offset / 10;
+    }
+
+    [HarmonyPatch(typeof(SampleModderTools), nameof(SampleRecover))]
+    private static class RecoverInfixes
+    {
+        [HarmonyFinalizer]
+        [HarmonyInfix(typeof(SampleModderTools), nameof(SampleThrow))]
+        private static Exception? Finalizer(Exception? __exception, ref int __result)
+        {
+            if (__exception != null)
+            {
+                __result = -1;
+            }
+            return null;
+        }
+    }
+
+    [HarmonyPatch(typeof(FloatMenu), "UpdateBaseColor")]
+    private static class FloatMenuInfixes
+    {
+        [HarmonyPostfix]
+        [HarmonyInfix(typeof(FloatMenu), "TotalWidth", InnerTargetKind.Getter)]
+        private static void Postfix() => widthReads++;
+    }
+#pragma warning restore IDE0051
+
     private static void ThrowWhenQuitting() =>
         throw new InvalidOperationException("Sample failure when quitting");
 

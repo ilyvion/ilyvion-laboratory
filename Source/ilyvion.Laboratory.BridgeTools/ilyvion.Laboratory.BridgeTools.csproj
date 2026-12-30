@@ -49,6 +49,8 @@
         <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RunningXmlPatches" />
         <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.RunningXmlPatches.Failures" />
         <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.FailedXmlPatchEvent" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.LogPublisher" />
+        <Publicize Include="ilyvion.LaboratoryMod:ilyvion.LaboratoryMod.LogPublisher.IsLogFileWritten" />
         <ProjectReference
             Include="..\ilyvion.LaboratoryMod\ilyvion.LaboratoryMod.csproj"
             Condition="'$(RimWorldVersion)' == '1.6' Or '$(RimWorldVersion)' == '1.7'"
