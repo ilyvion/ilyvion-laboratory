@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can save something last when RimWorld closes, with the GameLifecycle.Quitting event or by overriding IlyvionMod.OnQuitting. It comes when the player quits to the desktop or closes the window, but not if the game is killed, and usually not if it crashes.
 - Mods can let a Debouncer run its waiting code when RimWorld closes, with its new property RunsWhenQuitting. Without it, waiting code is still lost then.
 - Mods can set a longest wait for a Debouncer with its new property MaxWaitSeconds, so that its code also runs regularly when something never stops changing, such as to save it. Without it, the code still waits until the changes stop.
+- Mods that look up types and members of another mod with IlyvionMod.BindIntegration can use ExpectType, ExpectMethod, ExpectField and ExpectProperty, which name all that are missing, such as after an update. The Require methods only name the first one.
 
 ### Changed
 

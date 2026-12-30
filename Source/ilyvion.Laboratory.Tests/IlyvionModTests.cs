@@ -515,6 +515,51 @@ internal sealed class IlyvionModTests
 
     [Test]
     [ErrorsAllowed("Integration with ilyvion's Laboratory: disabled")]
+    public static void AllMissingExpectedMembersAreNamedInTheProblemAndTheLog()
+    {
+        string[] missing =
+        [
+            "ilyvion's Laboratory has no type named Verse.Pawn",
+            "ilyvion's Laboratory: ilyvion.Laboratory.IlyvionMod has no field named noSuchField",
+        ];
+        ModIntegration? integration = null;
+
+        var errors = LogCapture
+            .Run(() =>
+                integration = CreateMod()
+                    .CallBindIntegration(
+                        ActiveModId,
+                        members =>
+                        {
+                            _ = members.ExpectType("Verse.Pawn");
+                            var type = members.ExpectType("ilyvion.Laboratory.IlyvionMod");
+                            _ = members.ExpectField(type, "noSuchField");
+                        },
+                        patchAssembly: typeof(IlyvionModTests).Assembly
+                    )
+            )
+            .Where(m => m.Type == LogType.Error)
+            .Select(m => m.Message)
+            .ToList();
+
+        Expect.AreEqual(ModIntegrationStatus.Failed, integration!.Status);
+        Expect.AreEqual(string.Join("\n", missing), integration.Failure?.Message);
+        Expect.IsFalse(Harmony.HasAnyPatches(CustomHarmonyId), "Patches");
+        Expect.AreEqual(1, errors.Count, "Errors");
+        var recorded = DiagnosticsRegistry.Current.GetEvents().Single();
+        foreach (var text in new[] { errors[0], recorded.ReportText })
+        {
+            Expect.IsTrue(missing.All(m => text.Contains(m, StringComparison.Ordinal)), text);
+        }
+        // The game capitalizes the start of sentences in translations with arguments.
+        Expect.IsTrue(
+            missing.All(m => recorded.DisplayText.Contains(m, StringComparison.OrdinalIgnoreCase)),
+            recorded.DisplayText
+        );
+    }
+
+    [Test]
+    [ErrorsAllowed("Integration with ilyvion's Laboratory: disabled")]
     public static void BindIntegrationRemovesTheAppliedPatchesWhenOneFails()
     {
         using var restorer = new StateRestorer();

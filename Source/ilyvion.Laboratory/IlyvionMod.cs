@@ -110,8 +110,9 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     ///     "author.othermod",
     ///     members =&gt;
     ///     {
-    ///         var type = members.RequireType("OtherMod.Trader");
-    ///         _priceMethod = members.RequireMethod(type, "PriceOf");
+    ///         var type = members.ExpectType("OtherMod.Trader");
+    ///         _priceMethod = members.ExpectMethod(type, "PriceOf");
+    ///         _stockField = members.ExpectField(type, "stock");
     ///     }
     /// );
     /// </code>
@@ -121,8 +122,10 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     /// </param>
     /// <param name="bind">
     /// Looks up the members and stores them. Not called if the other mod isn't active or is too old.
-    /// Any exception it throws turns off the integration, but what it stored before that stays, so
-    /// only use it if the integration's status is <see cref="ModIntegrationStatus.Active"/>.
+    /// The integration is turned off if it throws any exception, or if one of the <c>Expect</c>
+    /// methods of <see cref="OtherModMembers"/> didn't find something, all of which is then reported
+    /// together. What it stored stays, so only use it if the integration's status is
+    /// <see cref="ModIntegrationStatus.Active"/>.
     /// </param>
     /// <param name="minVersion">
     /// The oldest version of the other mod the integration works with; <see langword="null"/> for
@@ -225,7 +228,10 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
 
         try
         {
-            bind?.Invoke(new OtherModMembers(mod.Name, AssembliesOf(mod)));
+            if (bind != null)
+            {
+                new OtherModMembers(mod.Name, AssembliesOf(mod)).Bind(bind);
+            }
         }
 #pragma warning disable CA1031 // Do not catch general exception types - a broken integration must not break the rest of the mod
         catch (Exception e)

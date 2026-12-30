@@ -115,4 +115,106 @@ public sealed class OtherModMembersTests
                 .Message
         );
     }
+
+    [Fact]
+    public void ExpectedMembersThatExistAreReturned() =>
+        _members.Bind(members =>
+        {
+            var type = members.ExpectType("Other.Missing", TraderName);
+            Assert.Equal(typeof(Trader), type);
+            Assert.Equal(
+                typeof(string),
+                members
+                    .ExpectMethod(type, "Trade", [typeof(string)])
+                    ?.GetParameters()
+                    .Single()
+                    .ParameterType
+            );
+            Assert.Equal("_sold", members.ExpectField(type, "_sold")?.Name);
+            Assert.Equal("BasePrice", members.ExpectProperty(type, "BasePrice")?.Name);
+        });
+
+    [Fact]
+    public void AllMissingExpectedMembersAreReportedTogether()
+    {
+        var reachedEnd = false;
+
+        var exception = Assert.Throws<MissingMemberException>(() =>
+            _members.Bind(members =>
+            {
+                Assert.Null(members.ExpectType("Other.Trader", "Other.OldTrader"));
+                Assert.Null(members.ExpectMethod(typeof(Trader), "Sell"));
+                Assert.Null(members.ExpectMethod(typeof(Trader), "Trade"));
+                Assert.Null(members.ExpectField(typeof(Trader), "stock"));
+                Assert.NotNull(members.ExpectField(typeof(Trader), "_sold"));
+                Assert.Null(members.ExpectProperty(typeof(Trader), "Stock"));
+                Assert.Null(members.ExpectProperty(typeof(Trader), "Stock"));
+                reachedEnd = true;
+            })
+        );
+
+        Assert.True(reachedEnd);
+        Assert.Null(exception.InnerException);
+        Assert.Equal(
+            [
+                "Other mod has no type named Other.Trader or Other.OldTrader",
+                $"Other mod: {TraderName} has no method named Sell",
+                $"Other mod: {TraderName} has more than one method named Trade",
+                $"Other mod: {TraderName} has no field named stock",
+                $"Other mod: {TraderName} has no property named Stock",
+            ],
+            exception.Message.Split('\n')
+        );
+    }
+
+    [Fact]
+    public void OfAMissingTypeOnlyTheTypeIsReported()
+    {
+        var exception = Assert.Throws<MissingMemberException>(() =>
+            _members.Bind(members =>
+            {
+                var type = members.ExpectType("Other.Trader");
+                Assert.Null(members.ExpectMethod(type, "Sell"));
+                Assert.Null(members.ExpectField(type, "stock"));
+                Assert.Null(members.ExpectProperty(type, "Stock"));
+            })
+        );
+
+        Assert.Equal("Other mod has no type named Other.Trader", exception.Message);
+    }
+
+    // The integration would otherwise be active without the member.
+    [Fact]
+    public void ANullTypeThatNoLookupReturnedIsAnError() =>
+        Assert.Throws<ArgumentNullException>(() =>
+            _members.Bind(members => _ = members.ExpectMethod(null, "Sell"))
+        );
+
+    [Fact]
+    public void AnExceptionAfterAMissingMemberDoesNotHideTheMember()
+    {
+        var thrown = new InvalidOperationException("Failed later");
+
+        var exception = Assert.Throws<MissingMemberException>(() =>
+            _members.Bind(members =>
+            {
+                _ = members.ExpectField(typeof(Trader), "stock");
+                throw thrown;
+            })
+        );
+
+        Assert.Equal($"Other mod: {TraderName} has no field named stock", exception.Message);
+        Assert.Same(thrown, exception.InnerException);
+    }
+
+    [Fact]
+    public void AnExceptionWithNothingMissingIsPassedOnAsItIs()
+    {
+        var thrown = new InvalidOperationException("Failed");
+
+        Assert.Same(
+            thrown,
+            Assert.Throws<InvalidOperationException>(() => _members.Bind(_ => throw thrown))
+        );
+    }
 }

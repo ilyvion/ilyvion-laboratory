@@ -21,7 +21,7 @@ internal sealed record LogPublisher(string ModName, Action ShowPrompt)
     // With both mods active, the standalone one replaces HugsLib's window with its own.
     private static readonly (
         string PackageId,
-        Func<OtherModMembers, Action> FindPrompt
+        Func<OtherModMembers, Action?> FindPrompt
     )[] _supportedMods =
     [
         (StandalonePackageId, FindStandalonePrompt),
@@ -84,7 +84,7 @@ internal sealed record LogPublisher(string ModName, Action ShowPrompt)
         return null;
     }
 
-    private static Action FindStandalonePrompt(OtherModMembers members)
+    private static Action? FindStandalonePrompt(OtherModMembers members)
     {
         const string TypeName = "HugsLogPublisher.LogPublisher";
 
@@ -95,19 +95,23 @@ internal sealed record LogPublisher(string ModName, Action ShowPrompt)
                 .RunningModsListForReading.SelectMany(mod => mod.assemblies.loadedAssemblies)
                 .FirstOrDefault(assembly => assembly.GetName().Name == StandaloneAssemblyName)
                 ?.GetType(TypeName, throwOnError: false)
-            ?? members.RequireType(TypeName);
-        var instance = members.RequireField(type, "Instance");
-        var prompt = members.RequireMethod(type, PromptMethod, []);
-        return () => prompt.Invoke(instance.GetValue(null), null);
+            ?? members.ExpectType(TypeName);
+        var instance = members.ExpectField(type, "Instance");
+        var prompt = members.ExpectMethod(type, PromptMethod, []);
+        return instance == null || prompt == null
+            ? null
+            : () => prompt.Invoke(instance.GetValue(null), null);
     }
 
-    private static Action FindHugsLibPrompt(OtherModMembers members)
+    private static Action? FindHugsLibPrompt(OtherModMembers members)
     {
-        var controllerType = members.RequireType("HugsLib.HugsLibController");
-        var controller = members.RequireProperty(controllerType, "Instance");
-        var publisher = members.RequireProperty(controllerType, "LogUploader");
-        var prompt = members.RequireMethod(publisher.PropertyType, PromptMethod, []);
-        return () => prompt.Invoke(publisher.GetValue(controller.GetValue(null)), null);
+        var controllerType = members.ExpectType("HugsLib.HugsLibController");
+        var controller = members.ExpectProperty(controllerType, "Instance");
+        var publisher = members.ExpectProperty(controllerType, "LogUploader");
+        var prompt = members.ExpectMethod(publisher?.PropertyType, PromptMethod, []);
+        return controller == null || publisher == null || prompt == null
+            ? null
+            : () => prompt.Invoke(publisher.GetValue(controller.GetValue(null)), null);
     }
 
     /// <summary>
