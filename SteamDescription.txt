@@ -6,6 +6,8 @@ For players: you only need this mod because another mod you use depends on it. I
 
 Source code can be found on [url=https://github.com/ilyvion/ilyvion-laboratory/]GitHub[/url]. Report any bugs or feature suggestions/requests on the [url=https://github.com/ilyvion/ilyvion-laboratory/issues]issue tracker[/url].
 
+When you report a bug, please include your log, since it often shows what went wrong. The easiest way is to install [url=https://steamcommunity.com/sharedfiles/filedetails/?id=2873415404]Log Publisher from HugsLib[/url], make the bug happen, and then, before you close the game, click 'Upload log with health report' in the mod settings of ilyvion's Laboratory. This uploads your log to a public server and gives you a link to paste into your report. Nothing is uploaded until you confirm it.
+
 [h1]Like my work?[/h1]
 [url=https://ko-fi.com/ilyvion][img]https://alexanderschroeder.net/files/steam/kofi_brandasset/support_me_on_kofi_beige.png[/img][/url]
 

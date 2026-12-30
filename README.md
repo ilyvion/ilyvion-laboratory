@@ -10,6 +10,14 @@ For players: you only need this mod because another mod you use depends on it. I
 
 Just to be perfectly clear: **_I take no responsibility whatsoever if your mod blows up due to me making a change to this mod — depend on it at your own risk and don't @ me if something breaks for you!_**
 
+## Reporting bugs
+
+Report any bugs on the [issue tracker](https://github.com/ilyvion/ilyvion-laboratory/issues).
+
+When you report a bug, please include your log, since it often shows what went wrong. The easiest way is to install [Log Publisher from HugsLib](https://steamcommunity.com/sharedfiles/filedetails/?id=2873415404), make the bug happen, and then, before you close the game, click 'Upload log with health report' in the mod settings of ilyvion's Laboratory. This uploads your log to a public server and gives you a link to paste into your report. Nothing is uploaded until you confirm it.
+
+Log Publisher doesn't support RimWorld 1.3, but the button also works with [HugsLib](https://steamcommunity.com/sharedfiles/filedetails/?id=818773962), which does. If you can't or don't want to upload your log, click 'Copy health report' instead and paste the health report into your bug report.
+
 ## Building from source
 
 ilyvion's Laboratory is part of a family of mods that share build tooling. To build it, check out this sibling repository alongside this one (i.e. `../rimworld-utils` relative to this repo):
