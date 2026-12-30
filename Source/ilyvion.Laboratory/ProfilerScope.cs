@@ -15,13 +15,13 @@ namespace ilyvion.Laboratory;
 [SinceVersion(0, 39, 0)]
 public readonly ref struct ProfilerScope
 {
-    private readonly ProfilerMeter? _meter;
+    // Before 1.7, returning a struct of more than 16 bytes takes most of the time of a scope that
+    // measures nothing, so these are the only fields there.
     private readonly ProfilerMeter.LabelTotal? _total;
     private readonly long _startTimestamp;
 
-    internal ProfilerScope(ProfilerMeter meter, ProfilerMeter.LabelTotal total, long startTimestamp)
+    internal ProfilerScope(ProfilerMeter.LabelTotal total, long startTimestamp)
     {
-        _meter = meter;
         _total = total;
         _startTimestamp = startTimestamp;
     }
@@ -44,10 +44,7 @@ public readonly ref struct ProfilerScope
     [SinceVersion(0, 39, 0)]
     public void Dispose()
     {
-        if (_total != null)
-        {
-            _meter?.End(_total, _startTimestamp);
-        }
+        _total?.Meter.End(_total, _startTimestamp);
 #if v1_7_OR_GREATER
         if (_isInFrameProfiler)
         {

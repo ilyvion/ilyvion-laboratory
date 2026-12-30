@@ -69,8 +69,9 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
         internal readonly Dictionary<string, LabelTotal> Labels = [];
     }
 
-    internal sealed class LabelTotal(Total owner) : Total
+    internal sealed class LabelTotal(ProfilerMeter meter, Total owner) : Total
     {
+        internal readonly ProfilerMeter Meter = meter;
         internal readonly Total Owner = owner;
     }
 
@@ -132,12 +133,12 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
         }
         if (!ownerTotal.Labels.TryGetValue(label, out var total))
         {
-            ownerTotal.Labels[label] = total = new LabelTotal(ownerTotal);
+            ownerTotal.Labels[label] = total = new LabelTotal(this, ownerTotal);
         }
         ownerTotal.Begin();
         total.Begin();
         // Last, so that the work above isn't measured.
-        return new ProfilerScope(this, total, getTimestamp());
+        return new ProfilerScope(total, getTimestamp());
     }
 
     internal void End(LabelTotal total, long startTimestamp)

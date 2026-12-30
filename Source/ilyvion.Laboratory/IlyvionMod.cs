@@ -367,9 +367,17 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     /// and the longest run for each label.
     /// </summary>
     /// <remarks>
-    /// It only measures while the mod health window is open, and costs next to nothing otherwise.
-    /// Only code on the main thread is measured. The time includes that of scopes inside this one,
-    /// but the total of the mod counts it only once.
+    /// It only measures while the mod health window is open. Only code on the main thread is
+    /// measured. The time includes that of scopes inside this one, but the total of the mod counts
+    /// it only once.
+    /// <para>
+    /// While the window is closed, a call costs about 2 to 3 ns on RimWorld 1.7 and 15 ns on 1.6, so
+    /// 10,000 calls in a tick cost about 0.03 and 0.15 ms. While it is open, a call costs about 80 ns
+    /// on 1.7 and 150 ns on 1.6. About 20 and 50 ns of that are in the time shown for the code
+    /// itself, and all of it is in the time of the scopes around it: 1,000 short scopes inside
+    /// another one make that one look about 0.08 and 0.15 ms slower. These are measurements from one
+    /// computer.
+    /// </para>
     /// <para>
     /// The first run of a piece of code can be the longest because the code is compiled then. Close
     /// the window and open it again to measure without it.
@@ -377,6 +385,7 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     /// <para>
     /// On RimWorld 1.7 and later, the code is also shown in the game's own frame profiler while that
     /// is recording, as the mod's name followed by the label. That one can also show other threads.
+    /// While it records, a call costs about 30 ns more.
     /// </para>
     /// </remarks>
     /// <example>
@@ -408,8 +417,12 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
 #endif
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private ProfilerScope BeginMetered(string label) =>
-        ProfilerMeter.Current is { } meter ? meter.Begin(GetType().Assembly, label) : default;
+        ProfilerMeter.Current is { } meter ? meter.Begin(ProfiledAssembly, label) : default;
+
+    // Kept, since looking it up takes longer than the rest of a scope before 1.7.
+    private Assembly ProfiledAssembly => field ??= GetType().Assembly;
 
 #if v1_7_OR_GREATER
     private FrameProfilerLabels FrameProfilerLabels =>
