@@ -12,7 +12,8 @@ namespace ilyvion.Laboratory;
 /// <remarks>
 /// Keep it in a field and call <see cref="Request"/> each time something changes. However often that
 /// is, the action runs once, when the delay has passed since the last request. The delay is in real
-/// time, so it also passes while the game is paused and in the main menu.
+/// time, so it also passes while the game is paused and in the main menu. For something that may
+/// never stop changing for that long, set <see cref="MaxWaitSeconds"/>.
 /// <para>
 /// The action runs on the main thread, outside of GUI events. It doesn't run during loading screens,
 /// but waits until the loading is done. If it throws, that is logged as an error and shown in the mod
@@ -80,12 +81,26 @@ public sealed class Debouncer
     [SinceVersion(0, 39, 0)]
     public bool RunsWhenQuitting { get; set; }
 
+    /// <summary>
+    /// How many seconds after the first request the action runs at the latest, even if requests keep
+    /// coming, such as to save something regularly that changes all the time. By default, this is
+    /// <see cref="float.PositiveInfinity"/>, and the action waits for as long as they keep coming.
+    /// </summary>
+    /// <remarks>
+    /// The first request is the first one since the action last ran or was dropped. Like the delay,
+    /// this is in real time, and the action still waits for a loading screen to end. A value lower
+    /// than the delay replaces it.
+    /// </remarks>
+    [SinceVersion(0, 39, 0)]
+    public float MaxWaitSeconds { get; set; } = float.PositiveInfinity;
+
     /// <summary>Whether the action was requested and hasn't run yet.</summary>
     [SinceVersion(0, 38, 0)]
     public bool IsWaiting => _queue.IsWaiting(this);
 
     /// <summary>
-    /// Has the action run after the delay. If it is already waiting, the delay starts again.
+    /// Has the action run after the delay. If it is already waiting, the delay starts again, but not
+    /// <see cref="MaxWaitSeconds"/>.
     /// </summary>
     [SinceVersion(0, 38, 0)]
     public void Request() => _queue.Request(this);
@@ -109,7 +124,8 @@ public sealed class Debouncer
     }
 
     /// <summary>
-    /// Runs the actions whose delay has passed. Must be called on the main thread, once per frame.
+    /// Runs the actions whose delay or <see cref="MaxWaitSeconds"/> has passed. Must be called on the
+    /// main thread, once per frame.
     /// </summary>
     internal static void UpdateAll() => SharedQueue.Update();
 
@@ -135,7 +151,7 @@ internal sealed class DebounceQueue(
     Func<bool> isLoading
 )
 {
-    private readonly record struct Entry(long RequestedAt, object? Game);
+    private readonly record struct Entry(long FirstRequestedAt, long LastRequestedAt, object? Game);
 
     private readonly Lock _gate = new();
     private readonly Dictionary<Debouncer, Entry> _waiting = [];
@@ -145,10 +161,13 @@ internal sealed class DebounceQueue(
 
     internal void Request(Debouncer debouncer)
     {
-        Entry entry = new(getNow(), debouncer.RunsInAnyGame ? null : getCurrentGame());
+        var now = getNow();
+        var game = debouncer.RunsInAnyGame ? null : getCurrentGame();
         lock (_gate)
         {
-            _waiting[debouncer] = entry;
+            var isWaiting =
+                _waiting.TryGetValue(debouncer, out var entry) && ReferenceEquals(entry.Game, game);
+            _waiting[debouncer] = new(isWaiting ? entry.FirstRequestedAt : now, now, game);
         }
     }
 
@@ -183,11 +202,7 @@ internal sealed class DebounceQueue(
             }
 
             var canRun = CanRun(debouncer, entry);
-            if (
-                canRun
-                && !evenIfNotDue
-                && !RealTimeThrottle.HasPassed(entry.RequestedAt, getNow(), debouncer.DelaySeconds)
-            )
+            if (canRun && !evenIfNotDue && !IsDue(debouncer, entry, getNow()))
             {
                 return false;
             }
@@ -198,8 +213,8 @@ internal sealed class DebounceQueue(
     }
 
     /// <summary>
-    /// Runs the actions whose delay has passed, until the game is loading, and drops those of
-    /// another game than the current.
+    /// Runs the actions whose delay or longest wait has passed, until the game is loading, and drops
+    /// those of another game than the current.
     /// </summary>
     internal void Update()
     {
@@ -249,6 +264,10 @@ internal sealed class DebounceQueue(
             }
         }
     }
+
+    private static bool IsDue(Debouncer debouncer, Entry entry, long now) =>
+        RealTimeThrottle.HasPassed(entry.LastRequestedAt, now, debouncer.DelaySeconds)
+        || RealTimeThrottle.HasPassed(entry.FirstRequestedAt, now, debouncer.MaxWaitSeconds);
 
     private bool CanRun(Debouncer debouncer, Entry entry) =>
         debouncer.RunsInAnyGame || ReferenceEquals(entry.Game, getCurrentGame());

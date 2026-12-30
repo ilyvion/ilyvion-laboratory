@@ -65,6 +65,133 @@ public sealed class DebouncerTests : CoroutineTestBase
         Assert.Equal(["action", "action"], _ran);
     }
 
+    // Requests the action at every second from one time to another, both included.
+    private void KeepRequesting(Debouncer debouncer, int from, int to)
+    {
+        for (var now = from; now <= to; now++)
+        {
+            _now = now;
+            debouncer.Request();
+            _queue.Update();
+        }
+    }
+
+    [Fact]
+    public void ByDefaultTheActionWaitsForAsLongAsRequestsKeepComing()
+    {
+        var debouncer = Create("action");
+
+        KeepRequesting(debouncer, 0, 1000);
+
+        Assert.Empty(_ran);
+        Assert.True(debouncer.IsWaiting);
+    }
+
+    [Fact]
+    public void ContinuousRequestsRunTheActionEachTimeTheLongestWaitHasPassed()
+    {
+        var debouncer = Create("action");
+        debouncer.MaxWaitSeconds = 30f;
+
+        KeepRequesting(debouncer, 0, 29);
+        Assert.Empty(_ran);
+        KeepRequesting(debouncer, 30, 30);
+        Assert.Equal(["action"], _ran);
+        Assert.False(debouncer.IsWaiting);
+
+        // The next wait starts with the request at 31.
+        KeepRequesting(debouncer, 31, 60);
+        Assert.Equal(["action"], _ran);
+        KeepRequesting(debouncer, 61, 61);
+        Assert.Equal(["action", "action"], _ran);
+    }
+
+    [Fact]
+    public void TheDelayStillRunsTheActionBeforeTheLongestWait()
+    {
+        var debouncer = Create("action");
+        debouncer.MaxWaitSeconds = 30f;
+        debouncer.Request();
+
+        UpdateAt(9);
+        Assert.Empty(_ran);
+        UpdateAt(10);
+        Assert.Equal(["action"], _ran);
+        UpdateAt(30);
+        Assert.Equal(["action"], _ran);
+    }
+
+    [Fact]
+    public void ALongestWaitBelowTheDelayReplacesIt()
+    {
+        var debouncer = Create("action");
+        debouncer.MaxWaitSeconds = 5f;
+        debouncer.Request();
+
+        UpdateAt(4);
+        Assert.Empty(_ran);
+        UpdateAt(5);
+        Assert.Equal(["action"], _ran);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheLongestWaitStartsAgainAfterCancelAndRunNow(bool cancel)
+    {
+        var debouncer = Create("action");
+        debouncer.MaxWaitSeconds = 30f;
+        KeepRequesting(debouncer, 0, 20);
+        if (cancel)
+        {
+            debouncer.Cancel();
+        }
+        else
+        {
+            debouncer.RunNow();
+        }
+        _ran.Clear();
+
+        KeepRequesting(debouncer, 21, 50);
+        Assert.Empty(_ran);
+        KeepRequesting(debouncer, 51, 51);
+        Assert.Equal(["action"], _ran);
+    }
+
+    [Theory]
+    [InlineData(false, 45)]
+    [InlineData(true, 30)]
+    public void TheLongestWaitStartsAgainInAnotherGameUnlessTheActionRunsInAny(
+        bool runsInAnyGame,
+        int runsAt
+    )
+    {
+        var debouncer = Create("action", runsInAnyGame);
+        debouncer.MaxWaitSeconds = 30f;
+        KeepRequesting(debouncer, 0, 14);
+
+        // No update between the change of game and the next request, which would drop the old one.
+        _currentGame = new();
+        KeepRequesting(debouncer, 15, runsAt - 1);
+        Assert.Empty(_ran);
+        KeepRequesting(debouncer, runsAt, runsAt);
+        Assert.Equal(["action"], _ran);
+    }
+
+    [Fact]
+    public void TheLongestWaitDoesNotRunTheActionDuringLoading()
+    {
+        var debouncer = Create("action");
+        debouncer.MaxWaitSeconds = 30f;
+        _isLoading = true;
+        KeepRequesting(debouncer, 0, 40);
+        Assert.Empty(_ran);
+
+        _isLoading = false;
+        KeepRequesting(debouncer, 41, 41);
+        Assert.Equal(["action"], _ran);
+    }
+
     [Fact]
     public void DebouncersDoNotAffectEachOther()
     {
