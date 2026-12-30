@@ -361,6 +361,12 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     [SinceVersion(0, 37, 0)]
     protected internal virtual void OnMapRemoved(Map map) { }
 
+    /// <summary><inheritdoc cref="GameLifecycle.Quitting" path="/summary"/></summary>
+    /// <remarks><inheritdoc cref="GameLifecycle.Quitting" path="/remarks"/></remarks>
+    /// <example><inheritdoc cref="GameLifecycle.Quitting" path="/example"/></example>
+    [SinceVersion(0, 39, 0)]
+    protected internal virtual void OnQuitting() { }
+
     /// <summary>
     /// Measures how long a piece of code takes, such as a patch, something that runs every tick, or
     /// a part of a window. The mod health window and the copied health report show the average times

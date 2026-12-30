@@ -238,6 +238,90 @@ public sealed class DebouncerTests : CoroutineTestBase
         Assert.Equal(["game"], _ran);
     }
 
+    private void RequestWhenQuitting(Action action, bool runsInAnyGame = false)
+    {
+        var debouncer = Create(action, runsInAnyGame: runsInAnyGame);
+        debouncer.RunsWhenQuitting = true;
+        debouncer.Request();
+    }
+
+    [Fact]
+    public void QuittingRunsOnlyWaitingActionsThatAskForIt()
+    {
+        RequestWhenQuitting(() => _ran.Add("opted in"));
+        Create("default").Request();
+        Create(() => _ran.Add("not requested")).RunsWhenQuitting = true;
+
+        _queue.RunWhenQuitting();
+        Assert.Equal(["opted in"], _ran);
+
+        _queue.RunWhenQuitting();
+        Assert.Equal(["opted in"], _ran);
+    }
+
+    [Fact]
+    [ErrorsExpected("run by a Debouncer, failed:\n.*expected")]
+    public void AnActionThatThrowsWhenQuittingIsLoggedAndDoesNotStopTheOthers()
+    {
+        RequestWhenQuitting(() => throw new InvalidOperationException("expected"));
+        RequestWhenQuitting(() => _ran.Add("later"));
+
+        _queue.RunWhenQuitting();
+
+        Assert.Equal(["later"], _ran);
+    }
+
+    [Fact]
+    public void QuittingDoesNotRunActionsOfAGameThatWasLeft()
+    {
+        RequestWhenQuitting(() => _ran.Add("game"));
+        RequestWhenQuitting(() => _ran.Add("any"), runsInAnyGame: true);
+        _currentGame = null;
+
+        _queue.RunWhenQuitting();
+
+        Assert.Equal(["any"], _ran);
+    }
+
+    [Fact]
+    public void QuittingDuringLoadingRunsNothing()
+    {
+        RequestWhenQuitting(() => _ran.Add("action"), runsInAnyGame: true);
+        _isLoading = true;
+
+        _queue.RunWhenQuitting();
+
+        Assert.Empty(_ran);
+    }
+
+    [Fact]
+    public void AnActionThatRequestsItselfWhenQuittingRunsOnce()
+    {
+        Debouncer? debouncer = null;
+        debouncer = Create(() =>
+        {
+            _ran.Add("run");
+            debouncer!.Request();
+        });
+        debouncer.RunsWhenQuitting = true;
+        debouncer.Request();
+
+        _queue.RunWhenQuitting();
+
+        _ = Assert.Single(_ran);
+    }
+
+    [Fact]
+    public void QuittingFromAnActionRunsTheOthersOnce()
+    {
+        Create(_queue.RunWhenQuitting).Request();
+        RequestWhenQuitting(() => _ran.Add("other"));
+
+        UpdateAt(10);
+
+        Assert.Equal(["other"], _ran);
+    }
+
     [Fact]
     public void CreatingOneWithoutAnActionThrows() =>
         _ = Assert.Throws<ArgumentNullException>(() => Create((Action)null!));

@@ -16,8 +16,9 @@ namespace ilyvion.Laboratory;
 /// <para>
 /// The action runs on the main thread, outside of GUI events. It doesn't run during loading screens,
 /// but waits until the loading is done. If it throws, that is logged as an error and shown in the mod
-/// health window. A waiting action is lost when the game is closed; use <see cref="RunNow"/> where
-/// that matters, such as when a window closes.
+/// health window. A waiting action is lost when RimWorld is closed, unless
+/// <see cref="RunsWhenQuitting"/> is set. Use <see cref="RunNow"/> to not wait any longer, such as when
+/// a window closes.
 /// </para>
 /// <para>
 /// All members except <see cref="RunNow"/> can be used from any thread. For a declared setting, use
@@ -66,6 +67,19 @@ public sealed class Debouncer
         _queue = queue;
     }
 
+    /// <summary>
+    /// Whether an action that is waiting when RimWorld closes runs then, without the rest of the
+    /// delay, such as to save something. By default, it is lost.
+    /// </summary>
+    /// <remarks>
+    /// It runs after the handlers of <see cref="GameLifecycle.Quitting"/>, which describes when that
+    /// comes and what to do in an action that can take long. It is still lost if the player closes
+    /// the window during a loading screen. An action that is requested by another one at this point
+    /// doesn't run.
+    /// </remarks>
+    [SinceVersion(0, 39, 0)]
+    public bool RunsWhenQuitting { get; set; }
+
     /// <summary>Whether the action was requested and hasn't run yet.</summary>
     [SinceVersion(0, 38, 0)]
     public bool IsWaiting => _queue.IsWaiting(this);
@@ -98,6 +112,12 @@ public sealed class Debouncer
     /// Runs the actions whose delay has passed. Must be called on the main thread, once per frame.
     /// </summary>
     internal static void UpdateAll() => SharedQueue.Update();
+
+    /// <summary>
+    /// Runs the waiting actions that have <see cref="RunsWhenQuitting"/> set. Must be called on the
+    /// main thread, when RimWorld is closing.
+    /// </summary>
+    internal static void RunAllWhenQuitting() => SharedQueue.RunWhenQuitting();
 }
 
 /// <summary>
@@ -194,19 +214,40 @@ internal sealed class DebounceQueue(
             _toCheck.AddRange(_waiting.Keys);
         }
 
-        foreach (var debouncer in _toCheck)
+        Run(_toCheck, evenIfNotDue: false);
+        _toCheck.Clear();
+    }
+
+    /// <summary>
+    /// Runs the waiting actions that have <see cref="Debouncer.RunsWhenQuitting"/> set, whether their
+    /// delay has passed or not, except for those of another game than the current. Does nothing while
+    /// the game is loading.
+    /// </summary>
+    internal void RunWhenQuitting()
+    {
+        // Not the list that Update uses, since an action that it runs can close the game.
+        List<Debouncer> toRun;
+        lock (_gate)
+        {
+            toRun = [.. _waiting.Keys.Where(d => d.RunsWhenQuitting)];
+        }
+        Run(toRun, evenIfNotDue: true);
+    }
+
+    private void Run(List<Debouncer> debouncers, bool evenIfNotDue)
+    {
+        foreach (var debouncer in debouncers)
         {
             // An action can start loading, so this is checked for each.
             if (isLoading())
             {
                 break;
             }
-            if (TryTake(debouncer, evenIfNotDue: false))
+            if (TryTake(debouncer, evenIfNotDue))
             {
                 MainThreadQueue.RunAndLogFailure(debouncer.Action, "run by a Debouncer");
             }
         }
-        _toCheck.Clear();
     }
 
     private bool CanRun(Debouncer debouncer, Entry entry) =>

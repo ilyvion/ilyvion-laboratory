@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The copied mod health report lists the active mods that were built against a newer version of Harmony than the one that is running, with that version. Such a mod can fail if it uses something that the running version doesn't have yet. It is only a hint, and doesn't change a mod's status. Nothing is listed if there are no such mods.
 - Mods can get a readable name for a method or a callback with GetReadableName, such as to say in the log which callback failed. A lambda gets the name of the method that it is written in, such as 'MyMod.Register', where the compiler's own name is like 'MyMod+<>c.<Register>b__0_0'.
 - With Log Publisher from HugsLib or HugsLib itself, you can also get a link to a mod health report from before a crash or restart. The new button 'Upload with log' beside each report in the 'Earlier reports' tab of the mod health window adds the report to the game's log, says there which session it is from, and opens that mod's upload window.
+- Mods can save something last when RimWorld closes, with the GameLifecycle.Quitting event or by overriding IlyvionMod.OnQuitting. It comes when the player quits to the desktop or closes the window, but not if the game is killed, and usually not if it crashes.
+- Mods can let a Debouncer run its waiting code when RimWorld closes, with its new property RunsWhenQuitting. Without it, waiting code is still lost then.
 
 ### Changed
 

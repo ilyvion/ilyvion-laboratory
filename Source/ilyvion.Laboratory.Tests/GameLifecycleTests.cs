@@ -41,6 +41,8 @@ internal sealed class LifecycleRecorder : IDisposable
 
         protected internal override void OnMapRemoved(Map map) =>
             calls.Add(Describe("removed", map));
+
+        protected internal override void OnQuitting() => calls.Add("quitting");
     }
 
     internal List<string> OverrideCalls { get; } = [];
@@ -62,6 +64,7 @@ internal sealed class LifecycleRecorder : IDisposable
         GameLifecycle.MainMenuReached += OnMainMenuReached;
         GameLifecycle.MapReady += OnMapReady;
         GameLifecycle.MapRemoved += OnMapRemoved;
+        GameLifecycle.Quitting += OnQuitting;
     }
 
     public void Dispose()
@@ -73,6 +76,7 @@ internal sealed class LifecycleRecorder : IDisposable
         GameLifecycle.MainMenuReached -= OnMainMenuReached;
         GameLifecycle.MapReady -= OnMapReady;
         GameLifecycle.MapRemoved -= OnMapRemoved;
+        GameLifecycle.Quitting -= OnQuitting;
     }
 
     private void OnNewGameStarted(Game game) => EventCalls.Add(Describe("new game", game));
@@ -86,6 +90,8 @@ internal sealed class LifecycleRecorder : IDisposable
     private void OnMapReady(Map map) => EventCalls.Add(Describe("ready", map));
 
     private void OnMapRemoved(Map map) => EventCalls.Add(Describe("removed", map));
+
+    private void OnQuitting() => EventCalls.Add("quitting");
 
     // Goes through the game's maps and components, which are gone once it has been taken apart.
     private static string Describe(string call, Game game) =>
@@ -105,6 +111,69 @@ internal sealed class LifecycleRecorder : IDisposable
         Expect.AreEqual(text, string.Join("\n", EventCalls));
         OverrideCalls.Clear();
         EventCalls.Clear();
+    }
+}
+
+/// <summary>
+/// The tests can't close the game, so they call what the game calls then, and check separately that
+/// it does.
+/// </summary>
+[TestFixture(TestType.MainMenu)]
+internal sealed class GameLifecycleQuittingTests
+{
+    [Test]
+    public static void QuittingRunsTheCallbacksAndThenTheWaitingActionsThatAskForIt()
+    {
+        using var recorder = new LifecycleRecorder();
+        Debouncer saving = new(() => recorder.EventCalls.Add("saving"), delaySeconds: 1000f)
+        {
+            RunsWhenQuitting = true,
+        };
+        Debouncer other = new(() => recorder.EventCalls.Add("other"), delaySeconds: 1000f);
+        void RequestsSaving()
+        {
+            saving.Request();
+        }
+        other.Request();
+        GameLifecycle.Quitting += RequestsSaving;
+        try
+        {
+            GameLifecycle.Notify_Quitting();
+        }
+        finally
+        {
+            GameLifecycle.Quitting -= RequestsSaving;
+            other.Cancel();
+        }
+
+        Expect.AreEqual("quitting", string.Join(", ", recorder.OverrideCalls));
+        Expect.AreEqual("quitting, saving", string.Join(", ", recorder.EventCalls));
+    }
+
+    // The game makes the mod classes again when the player changes the language.
+    [Test]
+    public static void TheGameReportsQuittingOnceEvenIfTheModClassIsMadeAgain()
+    {
+        Expect.AreEqual(1, CountListeners());
+
+        QuitDetection.Start(message => Test.Fail(message));
+
+        Expect.AreEqual(1, CountListeners());
+    }
+
+    private static int CountListeners()
+    {
+#if v1_7_OR_GREATER
+        var handlers = (Action)
+            AccessTools
+                .Field(typeof(Waylith.Runtime.WaylithAppState), "ShuttingDown")!
+                .GetValue(Waylith.Runtime.WaylithRuntime.Current!.App)!;
+#else
+        var handlers = (Action)AccessTools.Field(typeof(Application), "quitting")!.GetValue(null)!;
+#endif
+        return handlers
+            .GetInvocationList()
+            .Count(h => h.Method == ((Action)GameLifecycle.Notify_Quitting).Method);
     }
 }
 

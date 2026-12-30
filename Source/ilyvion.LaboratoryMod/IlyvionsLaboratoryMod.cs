@@ -55,6 +55,7 @@ internal sealed class IlyvionsLaboratoryMod : IlyvionMod
         CustomStreamScribeSaver.initSavingWithCustomStream =
             Verse_ScribeSaver_InitSaving_Reverse.InitSavingWithCustomStream;
 
+        QuitDetection.Start(LogError);
         SavedHealthReports.Start(LogError);
         // As early as possible, so that the log has the changes even if the game stops while loading.
         LastSavedMods.Start();

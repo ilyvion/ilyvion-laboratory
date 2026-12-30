@@ -13,6 +13,7 @@ public sealed class SampleModderTools
 
     private static readonly Dictionary<string, FailureGuard> guards = [];
     private static bool replaced;
+    private static bool logsQuitting;
 
     /// <summary>Opens a window with sample widgets.</summary>
     [Tool(
@@ -227,6 +228,41 @@ public sealed class SampleModderTools
         }
         return new { success = true, measured = ProfilerMeter.Current != null };
     }
+
+    /// <summary>Has sample callbacks write to the log when the game closes.</summary>
+    [Tool(
+        "laboratory/log_quitting",
+        Description = "When the game closes, a handler of GameLifecycle.Quitting that throws, one "
+            + "that writes '[BridgeTools] quitting' to the log, and a waiting Debouncer with "
+            + "RunsWhenQuitting that writes '[BridgeTools] debounced' run. A Debouncer without it "
+            + "would write '[BridgeTools] LOST ACTION RAN'. Close the game after, and read its log.",
+        ResultDescription = "Returns success."
+    )]
+    public static object LogQuitting()
+    {
+        if (!logsQuitting)
+        {
+            logsQuitting = true;
+            GameLifecycle.Quitting += ThrowWhenQuitting;
+            GameLifecycle.Quitting += () =>
+                Log.Message(
+                    $"[BridgeTools] quitting, main thread: {UnityData.IsInMainThread}, "
+                        + $"game: {Current.Game != null}"
+                );
+        }
+        new Debouncer(() => Log.Message("[BridgeTools] debounced"), delaySeconds: 100000f)
+        {
+            RunsWhenQuitting = true,
+        }.Request();
+        new Debouncer(
+            () => Log.Message("[BridgeTools] LOST ACTION RAN"),
+            delaySeconds: 100000f
+        ).Request();
+        return new { success = true };
+    }
+
+    private static void ThrowWhenQuitting() =>
+        throw new InvalidOperationException("Sample failure when quitting");
 
     private static void RunProfiled(IlyvionMod mod)
     {

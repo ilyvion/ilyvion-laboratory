@@ -1,0 +1,36 @@
+// QuitDetection.cs
+// Copyright (c) 2026 Alexander Krivács Schrøder
+
+using ilyvion.Laboratory;
+#if v1_7_OR_GREATER
+using Waylith.UnityCompat;
+#endif
+
+namespace ilyvion.LaboratoryMod;
+
+/// <summary>Tells <see cref="GameLifecycle"/> when RimWorld is closing.</summary>
+internal static class QuitDetection
+{
+    /// <summary>
+    /// Starts listening. Can be called again, such as when the game makes the mod classes anew, and
+    /// still only listens once.
+    /// </summary>
+    internal static void Start(Action<string> logError)
+    {
+#if v1_7_OR_GREATER
+        // Application.quitting only comes from Application.Quit, so not when the player closes the
+        // window. This comes in both cases.
+        if (UnityRuntime.Current is not { App: { } app })
+        {
+            logError("Could not find out when the game closes: there is no UnityRuntime.");
+            return;
+        }
+        app.ShuttingDown -= GameLifecycle.Notify_Quitting;
+        app.ShuttingDown += GameLifecycle.Notify_Quitting;
+#else
+        _ = logError;
+        Application.quitting -= GameLifecycle.Notify_Quitting;
+        Application.quitting += GameLifecycle.Notify_Quitting;
+#endif
+    }
+}
