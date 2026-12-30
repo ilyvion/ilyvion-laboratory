@@ -42,4 +42,44 @@ internal sealed class UtilsTests
     [TestCase(2_000_000_000f, ExpectedResult = 2_000_000_000)]
     public static int CeilToPrecisionSaturatesAtTheLargestInt(float value) =>
         Utils.CeilToPrecision(value);
+
+    [TestCase(500f, ExpectedResult = "500 W")]
+    [TestCase(1000f, ExpectedResult = "1 kiloW")]
+    [TestCase(-2_000_000f, ExpectedResult = "-2 megaW")]
+    [TestCase(3_000_000_000f, ExpectedResult = "3 gigaW")]
+    [TestCase(5_000_000_000_000f, ExpectedResult = "5000 gigaW")]
+    public static string FormatCountTranslatesItsDefaultUnitPrefixes(float value)
+    {
+        using StateRestorer restorer = new();
+        restorer.SetTranslation("ilyvion.Laboratory.UnitPrefix.Kilo", "kilo");
+        restorer.SetTranslation("ilyvion.Laboratory.UnitPrefix.Mega", "mega");
+        restorer.SetTranslation("ilyvion.Laboratory.UnitPrefix.Giga", "giga");
+
+        return Utils.FormatCount(value, "W");
+    }
+
+    [Test]
+    public static void FormatCountShowsGivenUnitPrefixesUntranslated()
+    {
+        using StateRestorer restorer = new();
+        restorer.SetTranslation("ilyvion.Laboratory.UnitPrefix.Kilo", "kilo");
+
+        Expect.AreEqual("1 kW", Utils.FormatCount(1000f, "W", unitSuffixes: ["", "k"]));
+    }
+
+    // Translating without a language logs an error and gives the key.
+    [TestCase(1000f, ExpectedResult = "1 kW")]
+    [TestCase(1_000_000f, ExpectedResult = "1 MW")]
+    [TestCase(1_000_000_000f, ExpectedResult = "1 GW")]
+    public static string FormatCountWorksBeforeALanguageIsLoaded(float value)
+    {
+        using StateRestorer restorer = new();
+        restorer.Set<LoadedLanguage?>(
+            () => LanguageDatabase.activeLanguage,
+            v => LanguageDatabase.activeLanguage = v,
+            null
+        );
+
+        return Utils.FormatCount(value, "W");
+    }
 }

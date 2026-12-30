@@ -8,7 +8,7 @@ namespace ilyvion.Laboratory;
 [SinceVersion(0, 3, 0)]
 public static class Utils
 {
-    private static readonly string[] _defaultUnitSuffixes = ["", "k", "M", "G"];
+    private static readonly string[] _untranslatedUnitPrefixes = ["", "k", "M", "G"];
 
     internal static InvalidOperationException MissingInitialization(string problematicType) =>
         new(
@@ -43,6 +43,17 @@ public static class Utils
         return (int)Math.Min((long)Mathf.CeilToInt((value + 1) / unit) * unit, int.MaxValue);
     }
 
+    /// <summary>
+    /// Shows a value with at most one decimal and its unit, shortened with a unit prefix when it
+    /// reaches <paramref name="threshold"/>, such as <c>1.5 kW</c> for 1500 W.
+    /// </summary>
+    /// <param name="value">The value to show.</param>
+    /// <param name="suffix">The unit, which is shown as it is given.</param>
+    /// <param name="threshold">How much larger each unit prefix is than the one before it.</param>
+    /// <param name="unitSuffixes">
+    /// The unit prefixes, starting with the one for values below <paramref name="threshold"/>. By
+    /// default, these are none, k, M and G, in the player's language.
+    /// </param>
     [SinceVersion(0, 3, 0)]
     public static string FormatCount(
         float value,
@@ -63,12 +74,12 @@ public static class Utils
         string[]? unitSuffixes
     )
     {
-        unitSuffixes ??= _defaultUnitSuffixes;
+        var unitSuffixCount = (unitSuffixes ?? _untranslatedUnitPrefixes).Length;
 
         var i = 0;
         var shownDecimals = decimals;
         var shownValue = RoundToDecimals(value, shownDecimals);
-        while (Math.Abs(shownValue) >= threshold && i < unitSuffixes.Length - 1)
+        while (Math.Abs(shownValue) >= threshold && i < unitSuffixCount - 1)
         {
             value /= threshold;
             i++;
@@ -79,8 +90,24 @@ public static class Utils
         // The suffixes stay out of the format string, where characters such as '%' have a meaning.
         var decimalDigits = new string('#', shownDecimals);
         var number = shownValue.ToString($"0.{decimalDigits}", CultureInfo.CurrentCulture);
-        return $"{number} {unitSuffixes[i]}{suffix}";
+        var unitPrefix = unitSuffixes is null ? DefaultUnitPrefix(i) : unitSuffixes[i];
+        return $"{number} {unitPrefix}{suffix}";
     }
+
+    // Uses no game types itself, so that values without a unit prefix don't need the game.
+    private static string DefaultUnitPrefix(int index) =>
+        index == 0 ? _untranslatedUnitPrefixes[index] : TranslatedUnitPrefix(index);
+
+    private static string TranslatedUnitPrefix(int index) =>
+        index switch
+        {
+            // Translating logs an error while the game hasn't chosen its language yet.
+            _ when LanguageDatabase.activeLanguage is null => _untranslatedUnitPrefixes[index],
+            1 => LanguageData.UnitPrefix.Kilo,
+            2 => LanguageData.UnitPrefix.Mega,
+            3 => LanguageData.UnitPrefix.Giga,
+            _ => throw new ArgumentOutOfRangeException(nameof(index), index, null),
+        };
 
     private static float RoundToDecimals(float value, int decimals) =>
         (float)Math.Round(value, decimals, MidpointRounding.AwayFromZero);

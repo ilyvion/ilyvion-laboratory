@@ -5,13 +5,16 @@ namespace ilyvion.Laboratory.UnitTests;
 
 public sealed class UtilsTests
 {
+    // The default unit prefixes are translated, which needs the game.
+    private static readonly string[] _unitSuffixes = ["", "k", "M", "G"];
+
     // Regression guard for commit 6964fbc: FormatCount() looped while
     // i < unitSuffixes.Length, which let i reach unitSuffixes.Length and crash with an
     // IndexOutOfRangeException once a value was large enough to run past the largest suffix (G).
     [Fact]
     public static void FormatCountDoesNotCrashPastLargestSuffix()
     {
-        var result = Utils.FormatCount(1_000_000_000_000f, "s");
+        var result = Utils.FormatCount(1_000_000_000_000f, "s", unitSuffixes: _unitSuffixes);
 
         Assert.Equal("1000 Gs", result);
     }
@@ -19,7 +22,7 @@ public sealed class UtilsTests
     [Fact]
     public static void FormatCountUsesLargestSuffixForValueBelowThreshold()
     {
-        var result = Utils.FormatCount(500f, "s");
+        var result = Utils.FormatCount(500f, "s", unitSuffixes: _unitSuffixes);
 
         Assert.Equal("500 s", result);
     }
@@ -27,7 +30,7 @@ public sealed class UtilsTests
     [Fact]
     public static void FormatCountConvertsToNextSuffixAboveThreshold()
     {
-        var result = Utils.FormatCount(1500f, "s");
+        var result = Utils.FormatCount(1500f, "s", unitSuffixes: _unitSuffixes);
 
         Assert.Equal("1.5 ks", result);
     }
@@ -38,7 +41,7 @@ public sealed class UtilsTests
     [InlineData(-2_000_000f, "-2 Ms")]
     [InlineData(-500f, "-500 s")]
     public static void FormatCountShortensNegativeValues(float value, string expected) =>
-        Assert.Equal(expected, Utils.FormatCount(value, "s"));
+        Assert.Equal(expected, Utils.FormatCount(value, "s", unitSuffixes: _unitSuffixes));
 
     // These all mean something in a numeric format string; '%' multiplies the value by 100.
     [Theory]
@@ -65,7 +68,7 @@ public sealed class UtilsTests
     [InlineData(-1000f, "-1 ks")]
     [InlineData(1_000_000f, "1 Ms")]
     public static void FormatCountShortensValuesFromTheThreshold(float value, string expected) =>
-        Assert.Equal(expected, Utils.FormatCount(value, "s"));
+        Assert.Equal(expected, Utils.FormatCount(value, "s", unitSuffixes: _unitSuffixes));
 
     // The unit prefix was chosen before rounding, so these were shown as '1000 s' and '1000 ks'.
     [Theory]
@@ -78,7 +81,7 @@ public sealed class UtilsTests
     public static void FormatCountShortensValuesThatRoundToTheThreshold(
         float value,
         string expected
-    ) => Assert.Equal(expected, Utils.FormatCount(value, "s"));
+    ) => Assert.Equal(expected, Utils.FormatCount(value, "s", unitSuffixes: _unitSuffixes));
 
     [Theory]
     [InlineData(999.6f, 0, "1 ks")]
@@ -94,14 +97,14 @@ public sealed class UtilsTests
     ) =>
         Assert.Equal(
             expected,
-            Utils.FormatCount(value, "s", decimals, threshold: 1000, unitSuffixes: null)
+            Utils.FormatCount(value, "s", decimals, threshold: 1000, _unitSuffixes)
         );
 
     // Rounding before dividing as well would turn 1.94996 into 1.95, and then into 2.
     [Fact]
     public static void FormatCountRoundsOnlyOnce()
     {
-        var result = Utils.FormatCount(1949.96f, "s");
+        var result = Utils.FormatCount(1949.96f, "s", unitSuffixes: _unitSuffixes);
 
         Assert.Equal("1.9 ks", result);
     }
@@ -111,10 +114,8 @@ public sealed class UtilsTests
     [Fact]
     public static void FormatCountDoesNotAllocateItsDefaultUnitSuffixes()
     {
-        string[] unitSuffixes = ["", "k", "M", "G"];
-
         var withDefault = AllocatedBytes(null);
-        var withGiven = AllocatedBytes(unitSuffixes);
+        var withGiven = AllocatedBytes(_unitSuffixes);
 
         Assert.Equal(withGiven, withDefault);
     }

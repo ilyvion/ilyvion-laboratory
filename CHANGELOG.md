@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The k, M and G that shorten large numbers, such as 1.5 k for 1500 in graphs, can be translated. Mods that use FormatCount without unit prefixes of their own get the translated ones too.
+
 ### Fixed
 
 - In a narrow mod health window, the date of a report in the 'Earlier reports' tab was broken in the middle of the number of the day. The buttons are now below the date if it doesn't fit beside them.

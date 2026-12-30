@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<LanguageData>
+    <!-- The metric prefixes that shorten large numbers. The unit follows directly after the prefix, such as '1.5 kW' for 1500 W, and there may be no unit, such as '1.5 k' for 1500. -->
+    <!-- Thousand (kilo) -->
+    <ilyvion.Laboratory.UnitPrefix.Kilo>k</ilyvion.Laboratory.UnitPrefix.Kilo>
+    <!-- Million (mega) -->
+    <ilyvion.Laboratory.UnitPrefix.Mega>M</ilyvion.Laboratory.UnitPrefix.Mega>
+    <!-- Billion, 1,000,000,000 (giga) -->
+    <ilyvion.Laboratory.UnitPrefix.Giga>G</ilyvion.Laboratory.UnitPrefix.Giga>
+</LanguageData>
