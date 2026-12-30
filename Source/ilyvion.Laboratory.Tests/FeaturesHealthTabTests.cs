@@ -67,7 +67,7 @@ internal sealed class FeaturesHealthTabTests
             Laboratory.Name,
             Translated(
                 EventKeys + "Feature.FailedWithoutGuard",
-                $"{typeof(FeaturesHealthTabTests).FullName}.Throws (GameLoaded)",
+                "FeaturesHealthTabTests.Throws (GameLoaded)",
                 1,
                 "expected"
             ),

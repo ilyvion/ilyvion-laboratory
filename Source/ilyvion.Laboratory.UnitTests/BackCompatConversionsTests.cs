@@ -86,6 +86,28 @@ public sealed class BackCompatConversionsTests
         Assert.Equal(0, Total());
     }
 
+    // The compiler's name for a lambda used to be shown, such as 'MyMod+<>c.<.ctor>b__0_0'.
+    [Fact]
+    public void ALambdaThatFailsIsNamedAfterTheMethodItIsWrittenIn()
+    {
+        const string name =
+            $"{nameof(BackCompatConversionsTests)}.{nameof(ALambdaThatFailsIsNamedAfterTheMethodItIsWrittenIn)}";
+
+        BackCompatFailedEvent failure = new(
+            (_, _, _) => typeof(int),
+            typeof(object),
+            ClassName,
+            new InvalidOperationException("expected")
+        );
+
+        Assert.Equal(name, failure.Subject);
+        Assert.StartsWith(
+            $"Error in the custom type replacement {name} for class '{ClassName}'",
+            failure.LogText,
+            StringComparison.Ordinal
+        );
+    }
+
     [Fact]
     public void AReplacementMayBelongToTheModOfItsNewType() =>
         Assert.Equal([Own, typeof(string).Assembly], Replacement().Sources);

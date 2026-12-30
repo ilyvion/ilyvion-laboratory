@@ -392,6 +392,22 @@ internal sealed class UpdateNotificationsTests
     public static void ASourceWithANullEntryOnlyLosesItsOwnUpdatesWithASingleError() =>
         ExpectOnlyLosesItsOwnUpdates(SourceWithNullEntry);
 
+    // The compiler's name for a lambda used to be logged, such as 'MyMod+<>c.<.ctor>b__0_0'.
+    [Test]
+    [ErrorsAllowed("Could not get the updates from")]
+    public static void ALambdaThatThrowsIsNamedAfterTheMethodItIsWrittenIn()
+    {
+        const string message =
+            $"Could not get the updates from {nameof(UpdateNotificationsTests)}.{nameof(ALambdaThatThrowsIsNamedAfterTheMethodItIsWrittenIn)}:";
+        var timesLoggedBefore = TimesLogged(LogMessageType.Error, message);
+
+        _ = new UpdateSource(() =>
+            throw new InvalidOperationException("Test exception")
+        ).GetEntriesOrNone();
+
+        Expect.AreEqual(1, TimesLogged(LogMessageType.Error, message) - timesLoggedBefore);
+    }
+
     // A source registered after the updates were first shown used to be ignored.
     [Test]
     public static void ASourceRegisteredAfterTheUpdatesWereReadIsIncluded()

@@ -1,6 +1,8 @@
 // BackCompatConversions.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
+using ilyvion.Laboratory.Coroutines;
+
 namespace ilyvion.Laboratory;
 
 /// <summary>
@@ -283,5 +285,5 @@ internal sealed class BackCompatFailedEvent(
         );
 
     private static string NameOf(GetBackCompatibleType replacement) =>
-        $"{replacement.Method.DeclaringType?.FullName}.{replacement.Method.Name}";
+        CoroutineScheduler.GetSourceName(replacement.Method);
 }

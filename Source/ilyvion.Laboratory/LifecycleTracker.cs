@@ -1,6 +1,8 @@
 // LifecycleTracker.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
+using ilyvion.Laboratory.Coroutines;
+
 namespace ilyvion.Laboratory;
 
 /// <summary>
@@ -122,8 +124,7 @@ internal static class LifecycleCallbacks
             catch (Exception e)
 #pragma warning restore CA1031
             {
-                var method = callback.Method;
-                var name = $"{method.DeclaringType?.FullName}.{method.Name} ({occasion})";
+                var name = $"{CoroutineScheduler.GetSourceName(callback.Method)} ({occasion})";
                 DiagnosticsRegistry.Current.Record(
                     new FeatureFailedEvent(
                         name,

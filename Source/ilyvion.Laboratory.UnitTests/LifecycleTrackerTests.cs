@@ -185,6 +185,27 @@ public sealed class LifecycleTrackerTests : IDisposable
         Assert.Equal(typeof(LifecycleTrackerTests).Assembly, Assert.Single(failure.Sources));
     }
 
+    // The compiler's name for a lambda used to be shown, such as 'MyMod+<>c.<.ctor>b__0_0'.
+    [Fact]
+    public void ALambdaThatFailsIsNamedAfterTheMethodItIsWrittenIn()
+    {
+        const string name =
+            $"{nameof(LifecycleTrackerTests)}.{nameof(ALambdaThatFailsIsNamedAfterTheMethodItIsWrittenIn)} (GameLoaded)";
+
+        LifecycleCallbacks.Run<Action>(
+            "GameLoaded",
+            [() => throw new InvalidOperationException("expected")],
+            callback => callback()
+        );
+
+        Assert.Equal(name, Assert.Single(_registry.GetEvents()).Subject);
+        Assert.Contains(
+            $"The callback {name} failed:",
+            Assert.Single(_errors),
+            StringComparison.Ordinal
+        );
+    }
+
     [Fact]
     public void HandlersOfAnEventAreSplitSoThatEachRuns()
     {

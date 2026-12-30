@@ -1,6 +1,7 @@
 // UpdateNotifications.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
+using ilyvion.Laboratory.Coroutines;
 using ilyvion.Laboratory.UI;
 
 namespace ilyvion.Laboratory;
@@ -490,9 +491,8 @@ internal sealed class UpdateSource(Func<IEnumerable<UpdateEntry>> getEntries)
             if (!_hasLoggedProblem)
             {
                 _hasLoggedProblem = true;
-                var method = getEntries.Method;
                 Logger.LogError(
-                    $"Could not get the updates from {method.DeclaringType?.FullName}.{method.Name}:\n{e}"
+                    $"Could not get the updates from {CoroutineScheduler.GetSourceName(getEntries.Method)}:\n{e}"
                 );
             }
             return [];

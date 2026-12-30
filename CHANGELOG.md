@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - For errors in code that mods run for the events in GameLifecycle or to merge the entries of a def, the mod health window no longer says that this code is turned off if it happens too often. That only applies to features that use FailureGuard.
 - The mod health report is also saved when an XML patch failed in a mod and the latest report only has the same failed patch in another mod. Before, no report was saved if the file of the patch wasn't known.
 - For errors in code that mods run regularly with TickCallbacks.RunEvery, the mod health window and the copied health report no longer say from the first error on that a coroutine stopped or failed. They say that there was an error in the code, and only say that it was stopped once that has happened.
+- Errors in code that mods run for the events in GameLifecycle, or register with CustomBackCompatibility.RegisterCustomReplacement or UpdateNotifications.RegisterUpdateSource, name the method that the code is written in, also if it is a lambda. This applies to the log, and for the first two also to the mod health window and the copied health report. Before, a lambda had a name such as 'MyMod+<>c.<.ctor>b__0_0'.
 
 ## [0.38.0] - 2026-12-29
 
