@@ -86,8 +86,10 @@ public sealed class LaboratoryBridgeTools
         "laboratory/type_text",
         Description = "Type text into whatever has the keyboard focus, one character at a time, or "
             + "press a key such as Return, Backspace or Escape. It goes through the engine's own "
-            + "input handling. It doesn't hold keys down, so it doesn't move the camera.",
-        ResultDescription = "Returns success."
+            + "input handling. It doesn't hold keys down, so it doesn't move the camera. A line "
+            + "break in the text presses Return, which can also accept a dialog.",
+        ResultDescription = "Returns success (the keys were sent, not that something reacted to "
+            + "them), or an error if the key is unknown, in which case nothing is typed."
     )]
     public static async Task<object> TypeText(
         IRimBridgeContext ctx,
@@ -98,23 +100,19 @@ public sealed class LaboratoryBridgeTools
         CancellationToken cancellationToken = default
     )
     {
-        foreach (var character in text)
+        var keyCode = KeyCode.None;
+        if (key.Length > 0 && !Enum.TryParse(key, ignoreCase: true, out keyCode))
         {
-            MouseInput.SendKey(KeyCode.None, character);
+            return new { success = false, message = $"Unknown key '{key}'. Nothing was typed." };
         }
-        if (key.Length > 0)
+
+        var presses = KeyPresses.For(text, keyCode, times, MouseInput.ReturnTypesLineBreak);
+        foreach (var (pressedKey, character) in presses)
         {
-            if (!Enum.TryParse(key, ignoreCase: true, out KeyCode keyCode))
-            {
-                return new { success = false, message = $"Unknown key '{key}'." };
-            }
-            for (var i = 0; i < times; i++)
-            {
-                MouseInput.SendKey(keyCode, '\0');
-            }
+            MouseInput.SendKey(pressedKey, character);
         }
         await ctx.Game.FramesAsync(
-            text.Length + times + FramesPerEvent,
+            presses.Count + FramesPerEvent,
             cancellationToken: cancellationToken
         );
         return new { success = true };

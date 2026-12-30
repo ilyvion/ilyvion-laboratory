@@ -51,6 +51,7 @@
             Include="..\ilyvion.Laboratory.BridgeTools\KeyModifiers.cs"
             Link="KeyModifiers.cs"
         />
+        <Compile Include="..\ilyvion.Laboratory.BridgeTools\KeyPresses.cs" Link="KeyPresses.cs" />
         <Publicize Include="Assembly-CSharp:Verse.BackCompatibility.CheckSaveIdenticalToCurrentEnvironment" />
         <Publicize Include="Assembly-CSharp:Verse.CameraDriver.panner" />
         <Publicize Include="Assembly-CSharp:Verse.ModMetaData.packageIdLowerCase" />

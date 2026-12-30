@@ -138,6 +138,9 @@ internal static class MouseInput
     }
 
 #if v1_7_OR_GREATER
+    /// <summary>Whether a Return key is followed by an event for the character '\n'.</summary>
+    public const bool ReturnTypesLineBreak = false;
+
     private static void HookEngine(Harmony harmony)
     {
         // Called in every input phase, right after the physical mouse's events.
@@ -192,6 +195,9 @@ internal static class MouseInput
         }
     }
 #else
+    /// <summary>Whether a Return key is followed by an event for the character '\n'.</summary>
+    public const bool ReturnTypesLineBreak = true;
+
     // Unity discards events queued at any other point of the frame than right before it sends them.
     private static void HookEngine(Harmony _)
     {
