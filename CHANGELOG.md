@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mod health window and the copied health report list errors in different pieces of code with the same name as separate problems, such as two lambdas in the same method. From the second one on, the name has a number, such as 'MyMod.Register #2'. Before, they were counted as one problem, with only the latest error.
 - Constructors are named like 'MyMod constructor' in the log, the mod health window and the copied health report, also for code in a lambda that is written in one. Before, the name was like 'MyMod..ctor'.
 - The error in the log about a property whose field has the ClearOnGameEnd attribute, but can't be cleared, has the name of the property. Before, it had the compiler's name for the field, such as '<Cache>k__BackingField'.
+- In a SearchableFloatMenu on RimWorld 1.6 and earlier, the player can type on in the search field after a submenu has opened. Before, the field stopped getting the letters.
 
 ## [0.38.0] - 2026-12-29
 

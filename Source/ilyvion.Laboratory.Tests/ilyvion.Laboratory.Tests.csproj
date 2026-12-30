@@ -73,6 +73,7 @@
         <Publicize Include="Assembly-CSharp:Verse.FloatMenu.options" />
         <Publicize Include="Assembly-CSharp:Verse.FloatMenu.baseColor" />
         <Publicize Include="Assembly-CSharp:Verse.Messages.liveMessages" />
+        <Publicize Include="Assembly-CSharp:Verse.WindowStack.focusedWindow" />
     </ItemGroup>
     <ItemGroup Condition="'$(RimWorldVersion)' != '1.6' And '$(RimWorldVersion)' != '1.7'">
         <Compile Remove="**/*.cs" />

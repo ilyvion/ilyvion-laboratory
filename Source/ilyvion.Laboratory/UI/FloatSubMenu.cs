@@ -271,6 +271,9 @@ public sealed class FloatSubMenu : FloatMenuOption
             givesColonistOrders = parentMenu.givesColonistOrders;
             vanishIfMouseDistant = false;
             onlyOneOfTypeAllowed = false;
+            // Before 1.7, only the focused window gets the keys, and with them the search field of a
+            // SearchableFloatMenu. Enter and Esc go to the topmost window, wherever the focus is.
+            focusWhenOpened = false;
             soundAppear = null;
         }
 

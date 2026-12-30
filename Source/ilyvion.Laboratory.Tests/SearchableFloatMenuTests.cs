@@ -360,6 +360,27 @@ internal sealed class SearchableFloatMenuTests
         Expect.AreEqual("Treasure,Stone", ShownInLastSubmenu());
     }
 
+    // Before 1.7, only the focused window gets the keys, so the search field would lose them.
+    [Test]
+    public static IEnumerator OpeningASubmenuLeavesTheFocusToTheMenuWithTheSearchField()
+    {
+        var inner = new FloatSubMenu("Inner", [Option("Treasure")]);
+        var outer = new FloatSubMenu("Outer", [inner]);
+        var menu = Open(focusSearch: true, outer, Option("Plain"));
+        yield return Type("treasure");
+        Expect.AreEqual(menu, Find.WindowStack.focusedWindow);
+
+        yield return PressEnter();
+        yield return WaitForRepaint();
+        Expect.IsTrue(outer.IsSubMenuOpen);
+        Expect.AreEqual(menu, Find.WindowStack.focusedWindow, "After Enter opened a submenu");
+
+        MoveOverFirstOption(LastSubmenu());
+        yield return WaitForRepaint();
+        Expect.IsTrue(inner.IsSubMenuOpen);
+        Expect.AreEqual(menu, Find.WindowStack.focusedWindow, "After the mouse opened a submenu");
+    }
+
     [Test]
     public static IEnumerator SubmenuWhoseLabelMatchesShowsAllOfItsOptions()
     {
