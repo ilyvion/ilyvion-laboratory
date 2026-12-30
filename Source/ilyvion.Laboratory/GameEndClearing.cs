@@ -1,6 +1,8 @@
 // GameEndClearing.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
+using ilyvion.Laboratory.Extensions;
+
 namespace ilyvion.Laboratory;
 
 /// <summary>
@@ -114,7 +116,7 @@ internal static class GameEndClearing
 
     private static void LogNotCleared(FieldInfo field, string reason) =>
         Logger.LogError(
-            $"{field.Module.Assembly.GetName().Name}: {field.DeclaringType?.FullName}.{field.Name} "
+            $"{field.Module.Assembly.GetName().Name}: {field.DeclaringType?.FullName}.{ReadableNameExtensions.GetReadableFieldName(field)} "
                 + $"has [ClearOnGameEnd], but could not be cleared: {reason}"
         );
 

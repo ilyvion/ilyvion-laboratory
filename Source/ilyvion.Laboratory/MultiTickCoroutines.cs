@@ -4,6 +4,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;
+using ilyvion.Laboratory.Extensions;
 
 namespace ilyvion.Laboratory.Coroutines;
 
@@ -142,60 +143,6 @@ internal sealed class CoroutineScheduler
         ?? [];
 
     private static readonly ConcurrentDictionary<Type, string> sourceNames = new();
-
-    /// <summary>
-    /// Gets a readable name for where coroutines of the given type come from: 'Class.Method' for
-    /// the type the compiler generates for an iterator method or local function, and the type's own
-    /// name for others.
-    /// </summary>
-    private static string GetSourceName(Type coroutineType) =>
-        GetWrittenName(coroutineType.Name) is { } name
-            ? QualifyWithWrittenType(name, coroutineType.DeclaringType)
-            : coroutineType.Name;
-
-    /// <summary>
-    /// Gets a readable name for a method, as 'Class.Method'. A lambda gets the name of the method
-    /// it is written in, and the code of an iterator that of the iterator method.
-    /// </summary>
-    internal static string GetSourceName(MethodBase method) =>
-        method is { Name: nameof(System.Collections.IEnumerator.MoveNext), DeclaringType: { } type }
-        && GetWrittenName(type.Name) != null
-            ? GetSourceName(type)
-            : QualifyWithWrittenType(
-                GetWrittenName(method.Name) ?? method.Name,
-                method.DeclaringType
-            );
-
-    /// <summary>
-    /// Gets the name of the method or local function that the compiler generated the given name
-    /// from, or <see langword="null"/> if it isn't such a name.
-    /// </summary>
-    private static string? GetWrittenName(string name)
-    {
-        // Iterator types are named like '<Method>d__1' or '<<Method>g__LocalFunction|1_0>d', lambdas
-        // like '<Method>b__1_0', and local functions like '<Method>g__LocalFunction|1_0'.
-        var end = name.LastIndexOf('>');
-        if (name[0] != '<' || end <= 1)
-        {
-            return null;
-        }
-
-        const string LocalFunctionMarker = ">g__";
-        var marker = name.IndexOf(LocalFunctionMarker, StringComparison.Ordinal);
-        return marker >= 0
-            ? name[(marker + LocalFunctionMarker.Length)..].Split('|')[0]
-            : name[1..end];
-    }
-
-    private static string QualifyWithWrittenType(string name, Type? declaringType)
-    {
-        // Closure classes and iterator types are generated, and nested in the written class.
-        while (declaringType is { DeclaringType: not null } && declaringType.Name[0] == '<')
-        {
-            declaringType = declaringType.DeclaringType;
-        }
-        return declaringType == null ? name : $"{declaringType.Name}.{name}";
-    }
 
     private static CoroutineHandle? currentlyRunningCoroutine;
 
@@ -524,6 +471,7 @@ internal sealed class CoroutineScheduler
     /// <summary>
     /// Starts a coroutine that runs on the current game's ticks and has no parent, also when this is
     /// called by a coroutine that is being run immediately to completion.
+    /// <paramref name="runMethod"/> is the method that the coroutine only exists to call, if any.
     /// </summary>
     /// <exception cref="InvalidOperationException">There is no game.</exception>
     internal static CoroutineHandle StartCoroutineInGame(
@@ -531,7 +479,8 @@ internal sealed class CoroutineScheduler
         string debugHandle,
         Assembly owner,
         bool runWhileGamePaused = false,
-        Action<Exception>? coroutineFailedCallback = null
+        Action<Exception>? coroutineFailedCallback = null,
+        MethodInfo? runMethod = null
     )
     {
         CoroutineHandle handle = new(
@@ -542,7 +491,8 @@ internal sealed class CoroutineScheduler
             debugHandle,
             null,
             coroutineFailedCallback,
-            runWhileGamePaused: runWhileGamePaused
+            runWhileGamePaused: runWhileGamePaused,
+            code: runMethod
         );
         Start(handle, alwaysInGame: true);
         return handle;
@@ -569,10 +519,11 @@ internal sealed class CoroutineScheduler
 
         return StartCoroutineInGame(
             CallAfter(ticks, callback, isOwnerGone, CacheClock.CurrentTick()),
-            GetSourceName(callback.Method),
+            callback.GetReadableName(),
             GetOwner(callback),
             runWhileGamePaused,
-            failedCallback
+            failedCallback,
+            callback.Method
         );
     }
 
@@ -633,7 +584,7 @@ internal sealed class CoroutineScheduler
         );
 
     private static string GetSourceName(IEnumerable<IResumeCondition> coroutine) =>
-        sourceNames.GetOrAdd(coroutine.GetType(), GetSourceName);
+        sourceNames.GetOrAdd(coroutine.GetType(), ReadableNameExtensions.GetReadableTypeName);
 
     private static string GetDefaultDebugHandle(IEnumerable<IResumeCondition> coroutine) =>
         $"{GetSourceName(coroutine)}({coroutine.GetHashCode()})";
@@ -984,6 +935,9 @@ public class CoroutineHandle
     /// </summary>
     internal string Name { get; }
 
+    // The method or generated type whose code the coroutine runs, since names aren't unique.
+    private readonly MemberInfo _code;
+
     /// <summary>
     /// The resume condition the coroutine is suspended on, or <see langword="null"/> if it hasn't
     /// started, is running or has ended.
@@ -1019,10 +973,12 @@ public class CoroutineHandle
         Action? coroutineFinishedCallback,
         Action<Exception>? coroutineFailedCallback,
         bool suppressFailureWarnings = false,
-        bool runWhileGamePaused = false
+        bool runWhileGamePaused = false,
+        MemberInfo? code = null
     )
     {
         _coroutine = coroutine;
+        _code = code ?? coroutine.GetType();
         OwnerAssembly = ownerAssembly;
         Parent = parent;
         parent?.Children.Add(this);
@@ -1175,7 +1131,13 @@ public class CoroutineHandle
         }
         var callbackSources = callback == null ? [] : DiagnosticEvent.SourcesOf(callback);
         DiagnosticsRegistry.Current.Record(
-            new CoroutineFailedEvent(Name, part, exception, callbackSources.Append(OwnerAssembly))
+            new CoroutineFailedEvent(
+                Name,
+                part,
+                exception,
+                callbackSources.Append(OwnerAssembly),
+                callback?.Method ?? _code
+            )
         );
     }
 

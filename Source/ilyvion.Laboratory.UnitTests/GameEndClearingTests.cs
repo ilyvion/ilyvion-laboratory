@@ -82,6 +82,9 @@ public sealed class GameEndClearingTests : IDisposable
         [ClearOnGameEnd]
         private List<int> instance = [];
 
+        [field: ClearOnGameEnd]
+        private List<int> Property { get; } = [];
+
         [ClearOnGameEnd]
         [ThreadStatic]
         private static List<int>? perThread;
@@ -172,9 +175,19 @@ public sealed class GameEndClearingTests : IDisposable
         ]);
 
         Assert.Empty(fields);
-        Assert.Equal(4, _errors.Count);
+        Assert.Equal(5, _errors.Count);
         Assert.Contains(_errors, e => e.EndsWith("it is a constant", StringComparison.Ordinal));
-        Assert.Contains(_errors, e => e.EndsWith("it isn't static", StringComparison.Ordinal));
+        Assert.Contains(
+            _errors,
+            e =>
+                e.Contains("Unsupported.instance has", StringComparison.Ordinal)
+                && e.EndsWith("it isn't static", StringComparison.Ordinal)
+        );
+        // The compiler's name for the field used to be shown, such as '<Property>k__BackingField'.
+        Assert.Contains(
+            _errors,
+            e => e.Contains("Unsupported.Property has", StringComparison.Ordinal)
+        );
         Assert.Contains(
             _errors,
             e => e.EndsWith("it has a value for each thread", StringComparison.Ordinal)

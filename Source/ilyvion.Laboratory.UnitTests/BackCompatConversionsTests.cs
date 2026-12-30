@@ -3,7 +3,7 @@
 
 namespace ilyvion.Laboratory.UnitTests;
 
-public sealed class BackCompatConversionsTests
+public sealed class BackCompatConversionsTests : IDisposable
 {
     private const string ClassName = "SomeMod.RemovedClass";
 
@@ -12,6 +12,14 @@ public sealed class BackCompatConversionsTests
     private static readonly GetBackCompatibleType Custom = (_, _, _) => typeof(int);
 
     private readonly BackCompatConversions _conversions = new();
+
+    // The default needs the game.
+    public BackCompatConversionsTests()
+    {
+        InvolvedPatches.NameOfMod = _ => null;
+    }
+
+    public void Dispose() => InvolvedPatches.ResetNameOfMod();
 
     private static TypeReplacement Replacement() => new(typeof(string), Own);
 
@@ -104,6 +112,37 @@ public sealed class BackCompatConversionsTests
         Assert.StartsWith(
             $"Error in the custom type replacement {name} for class '{ClassName}'",
             failure.LogText,
+            StringComparison.Ordinal
+        );
+    }
+
+    // Lambdas in the same method have the same name, and used to be shown as one problem with only the
+    // latest error.
+    [Fact]
+    public void LambdasInTheSameMethodThatFailAreDifferentProblems()
+    {
+        DiagnosticsRegistry registry = new();
+        GetBackCompatibleType[] replacements =
+        [
+            (_, _, _) => typeof(int),
+            (_, _, _) => typeof(long),
+        ];
+        foreach (var replacement in replacements)
+        {
+            registry.Record(
+                new BackCompatFailedEvent(
+                    replacement,
+                    typeof(object),
+                    ClassName,
+                    new InvalidOperationException("expected")
+                )
+            );
+        }
+
+        Assert.Equal(2, registry.GetEvents().Count);
+        Assert.Contains(
+            $"{nameof(LambdasInTheSameMethodThatFailAreDifferentProblems)} #2 for class '{ClassName}'",
+            registry.GetEvents()[1].ReportText,
             StringComparison.Ordinal
         );
     }

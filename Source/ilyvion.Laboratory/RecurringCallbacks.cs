@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
 using System.Diagnostics.CodeAnalysis;
+using ilyvion.Laboratory.Extensions;
 
 namespace ilyvion.Laboratory.Coroutines;
 
@@ -135,7 +136,7 @@ internal sealed class RecurringCallbacks
                 .. _entries
                     .Keys.GroupBy(callback => callback.Method)
                     .GroupBy(
-                        callbacks => CoroutineScheduler.GetSourceName(callbacks.Key),
+                        callbacks => callbacks.Key.GetReadableName(),
                         callbacks => callbacks.Count()
                     )
                     .Select(counts => (counts.Key, counts.Sum()))
@@ -244,7 +245,7 @@ internal sealed class RecurringCallbacks
 
         private void Fail(Entry entry, Exception exception)
         {
-            var name = CoroutineScheduler.GetSourceName(entry.Callback.Method);
+            var name = entry.Callback.GetReadableName();
             entry.FailuresInARow++;
             var response = GetResponse(entry, name, exception, out var reason);
             DiagnosticsRegistry.Current.Record(
@@ -254,7 +255,8 @@ internal sealed class RecurringCallbacks
                         ? RecurringCallbackFailure.Stopped
                         : RecurringCallbackFailure.Failed,
                     exception,
-                    [owner]
+                    [owner],
+                    entry.Callback.Method
                 )
             );
             // Either callback can have stopped the calls already.
@@ -301,7 +303,8 @@ internal sealed class RecurringCallbacks
                             name,
                             RecurringCallbackFailure.FailedCallback,
                             e,
-                            DiagnosticEvent.SourcesOf(failedCallback).Append(owner)
+                            DiagnosticEvent.SourcesOf(failedCallback).Append(owner),
+                            failedCallback.Method
                         )
                     );
                     Logger.LogError($"The failed callback of {name} threw an exception:\n{e}");

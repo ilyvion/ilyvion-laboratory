@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On RimWorld 1.6 and earlier, mods depending on ilyvion's Laboratory can use Harmony 3's infix patches: prefixes, postfixes and finalizers for a single method call, property or field access, object creation or constant inside a method. The same [HarmonyInfix] and [HarmonyOuter] declarations compile and work on every RimWorld version. On 1.7 Harmony applies them itself. On earlier versions, __resultRef and delegate parameters are not supported, neither is adding infix patches with harmony.Patch, and InfixOuterBody.Auto only works in classes that name their target in [HarmonyPatch].
 - On RimWorld 1.6 and earlier, the mod health window lists infix patches as inner prefixes, postfixes and finalizers.
 - The copied mod health report lists the active mods that were built against a newer version of Harmony than the one that is running, with that version. Such a mod can fail if it uses something that the running version doesn't have yet. It is only a hint, and doesn't change a mod's status. Nothing is listed if there are no such mods.
+- Mods can get a readable name for a method or a callback with GetReadableName, such as to say in the log which callback failed. A lambda gets the name of the method that it is written in, such as 'MyMod.Register', where the compiler's own name is like 'MyMod+<>c.<Register>b__0_0'.
 
 ### Changed
 
@@ -31,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mod health report is also saved when an XML patch failed in a mod and the latest report only has the same failed patch in another mod. Before, no report was saved if the file of the patch wasn't known.
 - For errors in code that mods run regularly with TickCallbacks.RunEvery, the mod health window and the copied health report no longer say from the first error on that a coroutine stopped or failed. They say that there was an error in the code, and only say that it was stopped once that has happened.
 - Errors in code that mods run for the events in GameLifecycle, or register with CustomBackCompatibility.RegisterCustomReplacement or UpdateNotifications.RegisterUpdateSource, name the method that the code is written in, also if it is a lambda. This applies to the log, and for the first two also to the mod health window and the copied health report. Before, a lambda had a name such as 'MyMod+<>c.<.ctor>b__0_0'.
+- The mod health window and the copied health report list errors in different pieces of code with the same name as separate problems, such as two lambdas in the same method. From the second one on, the name has a number, such as 'MyMod.Register #2'. Before, they were counted as one problem, with only the latest error.
+- Constructors are named like 'MyMod constructor' in the log, the mod health window and the copied health report, also for code in a lambda that is written in one. Before, the name was like 'MyMod..ctor'.
+- The error in the log about a property whose field has the ClearOnGameEnd attribute, but can't be cleared, has the name of the property. Before, it had the compiler's name for the field, such as '<Cache>k__BackingField'.
 
 ## [0.38.0] - 2026-12-29
 

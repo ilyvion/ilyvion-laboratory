@@ -11,11 +11,13 @@ namespace ilyvion.Laboratory;
 /// <param name="subject"><inheritdoc cref="DiagnosticEvent" path="/param[@name='subject']"/></param>
 /// <param name="exception">What was thrown.</param>
 /// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+/// <param name="code"><inheritdoc cref="DiagnosticEvent" path="/param[@name='code']"/></param>
 internal abstract class RepeatedFailureEvent(
     string subject,
     Exception exception,
-    IEnumerable<Assembly> sources
-) : DiagnosticEvent(subject, sources)
+    IEnumerable<Assembly> sources,
+    MemberInfo? code = null
+) : DiagnosticEvent(subject, sources, code)
 {
     private readonly string _exceptionText = exception.ToString();
     private readonly InvolvedPatches _involvedPatches = new(exception);
@@ -80,28 +82,33 @@ internal enum CoroutinePart
 /// <param name="part">What threw the exception.</param>
 /// <param name="exception">What was thrown.</param>
 /// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+/// <param name="code"><inheritdoc cref="DiagnosticEvent" path="/param[@name='code']"/></param>
 internal sealed class CoroutineFailedEvent(
     string name,
     CoroutinePart part,
     Exception exception,
-    IEnumerable<Assembly> sources
-) : RepeatedFailureEvent($"{part} of {name}", exception, sources)
+    IEnumerable<Assembly> sources,
+    MemberInfo? code = null
+) : RepeatedFailureEvent($"{part} of {name}", exception, sources, code)
 {
     internal override HealthStatus Status => HealthStatus.Broken;
 
     protected override string ReportIntroduction =>
         part switch
         {
-            CoroutinePart.Body => $"Coroutine {name} failed",
-            CoroutinePart.ResumeCondition => $"The resume condition of coroutine {name} failed",
-            CoroutinePart.FinishedCallback => $"The finished callback of coroutine {name} failed",
-            CoroutinePart.FailedCallback => $"The failed callback of coroutine {name} failed",
-            CoroutinePart.Cleanup => $"Disposing coroutine {name} failed",
+            CoroutinePart.Body => $"Coroutine {Numbered(name)} failed",
+            CoroutinePart.ResumeCondition =>
+                $"The resume condition of coroutine {Numbered(name)} failed",
+            CoroutinePart.FinishedCallback =>
+                $"The finished callback of coroutine {Numbered(name)} failed",
+            CoroutinePart.FailedCallback =>
+                $"The failed callback of coroutine {Numbered(name)} failed",
+            CoroutinePart.Cleanup => $"Disposing coroutine {Numbered(name)} failed",
             _ => throw new InvalidOperationException($"Unknown part {part}"),
         };
 
     protected override string DisplayDescription =>
-        LanguageData.Diagnostics.CoroutineFailed(part, name, Count, Messages);
+        LanguageData.Diagnostics.CoroutineFailed(part, Numbered(name), Count, Messages);
 }
 
 /// <summary>What happened to a callback that is called again and again.</summary>
@@ -119,23 +126,26 @@ internal enum RecurringCallbackFailure
 
 /// <summary>
 /// A callback for <see cref="Coroutines.TickCallbacks.RunEvery"/> that failed, or whose failed
-/// callback did. Callbacks with the same name, such as one for each thing of a kind, share an event,
+/// callback did. Callbacks with the same method, such as one for each thing of a kind, share an event,
 /// which says that calls were stopped once that is so for any.
 /// </summary>
 /// <param name="name">The readable name of the callback.</param>
 /// <param name="failure">What happened.</param>
 /// <param name="exception">What was thrown.</param>
 /// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+/// <param name="code"><inheritdoc cref="DiagnosticEvent" path="/param[@name='code']"/></param>
 internal sealed class RecurringCallbackFailedEvent(
     string name,
     RecurringCallbackFailure failure,
     Exception exception,
-    IEnumerable<Assembly> sources
+    IEnumerable<Assembly> sources,
+    MemberInfo? code = null
 )
     : RepeatedFailureEvent(
         failure == RecurringCallbackFailure.FailedCallback ? $"failed callback of {name}" : name,
         exception,
-        sources
+        sources,
+        code
     )
 {
     private RecurringCallbackFailure _failure = failure;
@@ -145,15 +155,16 @@ internal sealed class RecurringCallbackFailedEvent(
     protected override string ReportIntroduction =>
         _failure switch
         {
-            RecurringCallbackFailure.Failed => $"A regular call of {name} failed",
+            RecurringCallbackFailure.Failed => $"A regular call of {Numbered(name)} failed",
             RecurringCallbackFailure.Stopped =>
-                $"The regular calls of {name} were stopped, because it failed",
-            RecurringCallbackFailure.FailedCallback => $"The failed callback of {name} failed",
+                $"The regular calls of {Numbered(name)} were stopped, because it failed",
+            RecurringCallbackFailure.FailedCallback =>
+                $"The failed callback of {Numbered(name)} failed",
             _ => throw new InvalidOperationException($"Unknown failure {_failure}"),
         };
 
     protected override string DisplayDescription =>
-        LanguageData.Diagnostics.RecurringCallbackFailed(_failure, name, Count, Messages);
+        LanguageData.Diagnostics.RecurringCallbackFailed(_failure, Numbered(name), Count, Messages);
 
     internal override void Continue(DiagnosticEvent earlier)
     {
@@ -177,6 +188,7 @@ internal sealed class RecurringCallbackFailedEvent(
 /// <param name="exception">What was thrown.</param>
 /// <param name="isTurnedOff">Whether the feature is off after this failure.</param>
 /// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+/// <param name="code"><inheritdoc cref="DiagnosticEvent" path="/param[@name='code']"/></param>
 /// <param name="hasGuard">
 /// Whether a <see cref="FailureGuard"/> turns the feature off if it fails too often.
 /// </param>
@@ -185,8 +197,9 @@ internal sealed class FeatureFailedEvent(
     Exception exception,
     bool isTurnedOff,
     IEnumerable<Assembly> sources,
-    bool hasGuard = false
-) : RepeatedFailureEvent(name, exception, sources)
+    bool hasGuard = false,
+    MemberInfo? code = null
+) : RepeatedFailureEvent(name, exception, sources, code)
 {
     private bool _isTurnedOff = isTurnedOff;
 
@@ -196,13 +209,14 @@ internal sealed class FeatureFailedEvent(
 
     protected override string ReportIntroduction =>
         _isTurnedOff
-            ? $"{Subject} is turned off until the game is restarted, because it failed"
-            : $"{Subject} failed";
+            ? $"{Numbered(Subject)} is turned off until the game is restarted, because it failed"
+            : $"{Numbered(Subject)} failed";
 
     protected override string DisplayDescription =>
-        _isTurnedOff ? LanguageData.Diagnostics.Feature.TurnedOff(Subject, Count, Messages)
-        : hasGuard ? LanguageData.Diagnostics.Feature.Failed(Subject, Count, Messages)
-        : LanguageData.Diagnostics.Feature.FailedWithoutGuard(Subject, Count, Messages);
+        _isTurnedOff
+            ? LanguageData.Diagnostics.Feature.TurnedOff(Numbered(Subject), Count, Messages)
+        : hasGuard ? LanguageData.Diagnostics.Feature.Failed(Numbered(Subject), Count, Messages)
+        : LanguageData.Diagnostics.Feature.FailedWithoutGuard(Numbered(Subject), Count, Messages);
 
     // Another guard with the same name can still be on.
     internal override void Continue(DiagnosticEvent earlier)
@@ -227,12 +241,14 @@ internal interface IFailableCache
 /// <param name="updaterName">The name of the method that updates it.</param>
 /// <param name="exception">Why the update failed.</param>
 /// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+/// <param name="code"><inheritdoc cref="DiagnosticEvent" path="/param[@name='code']"/></param>
 internal sealed class CacheUpdateFailedEvent(
     IFailableCache cache,
     string updaterName,
     Exception exception,
-    IEnumerable<Assembly> sources
-) : RepeatedFailureEvent($"update {updaterName}", exception, sources)
+    IEnumerable<Assembly> sources,
+    MemberInfo? code = null
+) : RepeatedFailureEvent($"update {updaterName}", exception, sources, code)
 {
     // Weak, so that a cache that its mod has dropped goes away and no longer counts as failing.
     private readonly List<System.WeakReference<IFailableCache>> _caches = [new(cache)];
@@ -249,13 +265,17 @@ internal sealed class CacheUpdateFailedEvent(
 
     protected override string ReportIntroduction =>
         IsFailing
-            ? $"Updating the value from {updaterName} fails, its previous value is kept"
-            : $"Updating the value from {updaterName} failed, but no longer does";
+            ? $"Updating the value from {Numbered(updaterName)} fails, its previous value is kept"
+            : $"Updating the value from {Numbered(updaterName)} failed, but no longer does";
 
     protected override string DisplayDescription =>
         IsFailing
-            ? LanguageData.Diagnostics.CacheUpdate.Failing(updaterName, Count, Messages)
-            : LanguageData.Diagnostics.CacheUpdate.Recovered(updaterName, Count, Messages);
+            ? LanguageData.Diagnostics.CacheUpdate.Failing(Numbered(updaterName), Count, Messages)
+            : LanguageData.Diagnostics.CacheUpdate.Recovered(
+                Numbered(updaterName),
+                Count,
+                Messages
+            );
 
     internal override void Continue(DiagnosticEvent earlier)
     {

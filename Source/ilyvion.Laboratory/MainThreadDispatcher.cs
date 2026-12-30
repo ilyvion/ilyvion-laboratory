@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
 using System.Collections.Concurrent;
-using ilyvion.Laboratory.Coroutines;
+using ilyvion.Laboratory.Extensions;
 
 namespace ilyvion.Laboratory;
 
@@ -436,13 +436,14 @@ internal sealed class MainThreadQueue
         catch (Exception e)
 #pragma warning restore CA1031
         {
-            var name = CoroutineScheduler.GetSourceName(action.Method);
+            var name = action.GetReadableName();
             DiagnosticsRegistry.Current.Record(
                 new FeatureFailedEvent(
                     $"{name} ({origin})",
                     e,
                     isTurnedOff: false,
-                    DiagnosticEvent.SourcesOf(action)
+                    DiagnosticEvent.SourcesOf(action),
+                    code: action.Method
                 )
             );
             Logger.LogError($"The action {name}, {origin}, failed:\n{e}");

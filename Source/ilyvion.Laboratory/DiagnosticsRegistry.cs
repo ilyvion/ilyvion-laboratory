@@ -106,6 +106,7 @@ internal sealed class DiagnosticsRegistry
             if (index >= 0)
             {
                 var earlierStatus = _events[index].Status;
+                diagnosticEvent.Number = _events[index].Number;
                 diagnosticEvent.Continue(_events[index]);
                 _events[index] = diagnosticEvent;
                 if (diagnosticEvent.Status != earlierStatus)
@@ -119,6 +120,12 @@ internal sealed class DiagnosticsRegistry
                 {
                     MakeRoomFor(coroutineFailure);
                 }
+                diagnosticEvent.Number =
+                    _events
+                        .Where(diagnosticEvent.HasSameSubjectAs)
+                        .Select(other => other.Number)
+                        .DefaultIfEmpty(0)
+                        .Max() + 1;
                 _events.Add(diagnosticEvent);
                 _ = Interlocked.Increment(ref _problemVersion);
             }

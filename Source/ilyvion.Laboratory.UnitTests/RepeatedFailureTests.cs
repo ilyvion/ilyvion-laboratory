@@ -287,6 +287,130 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
             Assert.Empty(_registry.GetEvents());
         });
 
+    private static class Outer
+    {
+        internal static class RepeatedFailureTests
+        {
+            internal static Coroutine Fails()
+            {
+                yield return ResumeImmediately.Singleton;
+                throw new InvalidOperationException("other");
+            }
+        }
+    }
+
+    // They used to be shown as one problem with only the latest error.
+    [Fact]
+    [WarningsExpected(BodyLog)]
+    public void CoroutinesOfClassesWithTheSameNameAreDifferentProblems()
+    {
+        Fails().RunImmediatelyToCompletion(out _);
+        Outer.RepeatedFailureTests.Fails().RunImmediatelyToCompletion(out _);
+        Outer.RepeatedFailureTests.Fails().RunImmediatelyToCompletion(out _);
+
+        Assert.Equal(
+            [
+                "Coroutine RepeatedFailureTests.Fails failed:",
+                "Coroutine RepeatedFailureTests.Fails #2 failed (2 times, this is the latest):",
+            ],
+            FirstLines()
+        );
+    }
+
+    private static Coroutine FailsGeneric<T>()
+    {
+        yield return ResumeImmediately.Singleton;
+        throw new InvalidOperationException(typeof(T).Name);
+    }
+
+    [Fact]
+    [WarningsExpected(BodyLog)]
+    public void AGenericCoroutineIsOneProblemForAllItsTypes()
+    {
+        FailsGeneric<int>().RunImmediatelyToCompletion(out _);
+        FailsGeneric<string>().RunImmediatelyToCompletion(out _);
+
+        _ = Assert.Single(_registry.GetEvents());
+    }
+
+    [Fact]
+    [ErrorsExpected("The finished callback of")]
+    public void DifferentCallbacksOfACoroutineAreDifferentProblems() =>
+        WithScheduler(scheduler =>
+        {
+            _ = CoroutineScheduler.StartCoroutine(
+                Ends(),
+                () => throw new InvalidOperationException("first"),
+                debugHandle: "name"
+            );
+            _ = CoroutineScheduler.StartCoroutine(
+                Ends(),
+                () => throw new InvalidOperationException("second"),
+                debugHandle: "name"
+            );
+            scheduler.Tick();
+
+            Assert.Equal(
+                [
+                    "The finished callback of coroutine name failed:",
+                    "The finished callback of coroutine name #2 failed:",
+                ],
+                FirstLines()
+            );
+        });
+
+    [Fact]
+    [WarningsExpected(BodyLog)]
+    public void LambdasOfTheSameMethodThatRunLaterAreDifferentProblems() =>
+        WithScheduler(scheduler =>
+        {
+            _ = CoroutineScheduler.RunAfter(
+                1,
+                () => throw new InvalidOperationException("first"),
+                null,
+                null,
+                false
+            );
+            _ = CoroutineScheduler.RunAfter(
+                1,
+                () => throw new InvalidOperationException("second"),
+                null,
+                null,
+                false
+            );
+            scheduler.Tick();
+            scheduler.Tick();
+
+            Assert.Equal(2, _registry.GetEvents().Count);
+        });
+
+    [Fact]
+    [ErrorsExpected("which is called every")]
+    public void LambdasOfTheSameMethodThatRunRegularlyAreDifferentProblems() =>
+        WithScheduler(scheduler =>
+        {
+            const string name =
+                $"{nameof(RepeatedFailureTests)}.{nameof(LambdasOfTheSameMethodThatRunRegularlyAreDifferentProblems)}";
+            CoroutineScheduler.RunEvery(
+                1,
+                () => throw new InvalidOperationException("first"),
+                null,
+                null
+            );
+            CoroutineScheduler.RunEvery(
+                1,
+                () => throw new InvalidOperationException("second"),
+                null,
+                null
+            );
+            scheduler.Tick();
+
+            Assert.Equal(
+                [$"A regular call of {name} failed:", $"A regular call of {name} #2 failed:"],
+                FirstLines()
+            );
+        });
+
     private static CoroutineFailedEvent Failure(string name, params Assembly[] sources) =>
         new(name, CoroutinePart.Body, new InvalidOperationException("expected"), sources);
 
@@ -386,6 +510,27 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
 
         var recorded = Assert.IsType<CacheUpdateFailedEvent>(Assert.Single(_registry.GetEvents()));
         Assert.Equal(HealthStatus.Degraded, recorded.Status);
+    }
+
+    [Fact]
+    [WarningsExpected(UpdateLog)]
+    public void CachesWithDifferentUpdatersInTheSameMethodAreDifferentProblems()
+    {
+        const string name =
+            $"{nameof(RepeatedFailureTests)}.{nameof(CachesWithDifferentUpdatersInTheSameMethodAreDifferentProblems)}";
+
+        Update(new MultiTickCachedValue<int>(1, _ => throw new InvalidOperationException("first")));
+        Update(
+            new MultiTickCachedValue<int>(1, _ => throw new InvalidOperationException("second"))
+        );
+
+        Assert.Equal(
+            [
+                $"Updating the value from {name} fails, its previous value is kept:",
+                $"Updating the value from {name} #2 fails, its previous value is kept:",
+            ],
+            FirstLines()
+        );
     }
 
     [Fact]

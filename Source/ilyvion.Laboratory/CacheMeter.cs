@@ -3,7 +3,7 @@
 
 using System.Diagnostics;
 using ilyvion.Laboratory.Collections;
-using ilyvion.Laboratory.Coroutines;
+using ilyvion.Laboratory.Extensions;
 
 namespace ilyvion.Laboratory;
 
@@ -140,8 +140,7 @@ internal sealed class CacheMeter(Func<int> getMilliseconds)
         var method = cache.Updater ?? FindCallingMethod();
         var owner = (method?.Module ?? typeof(CacheMeter).Module).Assembly;
         var name =
-            cache.DebugName
-            ?? (method != null ? CoroutineScheduler.GetSourceName(method) : cache.GetType().Name);
+            cache.DebugName ?? (method != null ? method.GetReadableName() : cache.GetType().Name);
         if (!_countsBySource.TryGetValue((owner, name), out var counts))
         {
             counts = new Counts(owner, name);

@@ -81,6 +81,84 @@ internal sealed class FeaturesHealthTabTests
         );
     }
 
+    // They used to be shown as one problem with only the latest error.
+    [Test]
+    [ErrorsAllowed("GameLoaded")]
+    public static IEnumerator FailedLambdasInTheSameMethodAreNumbered()
+    {
+        using var restorer = PinState();
+        LifecycleCallbacks.Run<Action>(
+            "GameLoaded",
+            [
+                () => throw new InvalidOperationException("first"),
+                () => throw new InvalidOperationException("second"),
+            ],
+            callback => callback()
+        );
+        var name = DiagnosticsRegistry.Current.GetEvents()[0].Subject;
+
+        yield return Draw(new HealthWindow());
+
+        ExpectDetails(
+            Laboratory.Name,
+            Translated(EventKeys + "Feature.FailedWithoutGuard", name, 1, "first"),
+            Translated(EventKeys + "Feature.FailedWithoutGuard", $"{name} #2", 1, "second"),
+            TabTitle
+        );
+    }
+
+    private sealed class FailedCache : IFailableCache
+    {
+        public bool IsFailed { get; set; } = true;
+    }
+
+    [Test]
+    public static void EveryTextAboutAFailureHasTheNumberOfItsProblem()
+    {
+        var exception = new InvalidOperationException("expected");
+        var recovered = new FailedCache() { IsFailed = false };
+        List<DiagnosticEvent> problems =
+        [
+            .. Enum.GetValues<CoroutinePart>()
+                .Select(part => new CoroutineFailedEvent("Some.Name", part, exception, [])),
+            .. Enum.GetValues<RecurringCallbackFailure>()
+                .Select(failure => new RecurringCallbackFailedEvent(
+                    "Some.Name",
+                    failure,
+                    exception,
+                    []
+                )),
+            new FeatureFailedEvent("Some.Name", exception, isTurnedOff: false, []),
+            new FeatureFailedEvent("Some.Name", exception, isTurnedOff: true, []),
+            new FeatureFailedEvent("Some.Name", exception, isTurnedOff: false, [], hasGuard: true),
+            new CacheUpdateFailedEvent(new FailedCache(), "Some.Name", exception, []),
+            new CacheUpdateFailedEvent(recovered, "Some.Name", exception, []),
+        ];
+
+        foreach (var problem in problems)
+        {
+            problem.Number = 2;
+            foreach (var text in new[] { problem.DisplayText, problem.ReportText })
+            {
+                Expect.IsTrue(text.Contains("Some.Name #2", StringComparison.Ordinal), text);
+            }
+        }
+
+        var replacement = new BackCompatFailedEvent(
+            (_, _, _) => null,
+            typeof(object),
+            "Some.Class",
+            exception
+        )
+        {
+            Number = 2,
+        };
+        Expect.IsTrue(
+            replacement.DisplayText.Contains($"{replacement.Subject} #2", StringComparison.Ordinal),
+            replacement.DisplayText
+        );
+    }
+
     private static void EmptyPrefix() { }
 
     // The method and its patch are the Laboratory's, so the failure belongs to no known mod here.

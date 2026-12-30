@@ -6,6 +6,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 using ilyvion.Laboratory.Coroutines;
+using ilyvion.Laboratory.Extensions;
 
 namespace ilyvion.Laboratory;
 
@@ -680,9 +681,10 @@ public class MultiTickCachedValue<T>(
         DiagnosticsRegistry.Current.Record(
             new CacheUpdateFailedEvent(
                 this,
-                CoroutineScheduler.GetSourceName(updater),
+                updater.GetReadableName(),
                 failure,
-                [updater.Module.Assembly]
+                [updater.Module.Assembly],
+                updater
             )
         );
         return failure;

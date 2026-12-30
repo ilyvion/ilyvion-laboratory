@@ -1,6 +1,8 @@
 // CoroutineSnapshot.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
+using ilyvion.Laboratory.Extensions;
+
 namespace ilyvion.Laboratory.Coroutines;
 
 /// <summary>
@@ -118,7 +120,7 @@ public sealed class CoroutineSnapshot
             ]
             : [];
         PredicateName = resumeCondition is ResumeWhenTrue { PredicateMethod: var method }
-            ? CoroutineScheduler.GetSourceName(method)
+            ? method.GetReadableName()
             : null;
     }
 }

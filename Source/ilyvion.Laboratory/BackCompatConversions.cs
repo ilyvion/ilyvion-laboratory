@@ -1,7 +1,7 @@
 // BackCompatConversions.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
-using ilyvion.Laboratory.Coroutines;
+using ilyvion.Laboratory.Extensions;
 
 namespace ilyvion.Laboratory;
 
@@ -261,7 +261,7 @@ internal sealed class BackCompatFailedEvent(
     Type baseType,
     string className,
     Exception exception
-) : DiagnosticEvent(NameOf(replacement), SourcesOf(replacement))
+) : DiagnosticEvent(replacement.GetReadableName(), SourcesOf(replacement), replacement.Method)
 {
     // As text, so that the event doesn't keep any of the game's objects alive.
     private readonly string _exceptionText = exception.ToString();
@@ -272,18 +272,15 @@ internal sealed class BackCompatFailedEvent(
     // The object is loaded as if there were no replacement, so it may be lost.
     internal override HealthStatus Status => HealthStatus.Broken;
 
-    internal string LogText { get; } =
-        $"Error in the custom type replacement {NameOf(replacement)} for class '{className}' (base type '{baseType}').";
+    internal string LogText =>
+        $"Error in the custom type replacement {Numbered(Subject)} for class '{_className}' (base type '{baseType}').";
 
     internal override string ReportText =>
         _involvedPatches.AddToReportText($"{LogText}\n{_exceptionText}", Sources);
 
     internal override string DisplayText =>
         _involvedPatches.AddToDisplayText(
-            LanguageData.Diagnostics.BackCompatFailed(Subject, _className, _messages),
+            LanguageData.Diagnostics.BackCompatFailed(Numbered(Subject), _className, _messages),
             Sources
         );
-
-    private static string NameOf(GetBackCompatibleType replacement) =>
-        CoroutineScheduler.GetSourceName(replacement.Method);
 }

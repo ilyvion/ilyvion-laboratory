@@ -1,6 +1,8 @@
 // LifecycleTrackerTests.cs
 // Copyright (c) 2026 Alexander Krivács Schrøder
 
+using System.Reflection.Emit;
+
 namespace ilyvion.Laboratory.UnitTests;
 
 public sealed class LifecycleTrackerTests : IDisposable
@@ -21,6 +23,8 @@ public sealed class LifecycleTrackerTests : IDisposable
     {
         DiagnosticsRegistry.Current = _registry;
         Logger.ErrorOutput = _errors.Add;
+        // The default needs the game.
+        InvolvedPatches.NameOfMod = _ => null;
         _tracker = new(
             game => game.Maps,
             _ => Called("new game"),
@@ -35,6 +39,7 @@ public sealed class LifecycleTrackerTests : IDisposable
     {
         DiagnosticsRegistry.Current = _original;
         Logger.ResetOutputs();
+        InvolvedPatches.ResetNameOfMod();
     }
 
     private void Called(string call)
@@ -204,6 +209,60 @@ public sealed class LifecycleTrackerTests : IDisposable
             Assert.Single(_errors),
             StringComparison.Ordinal
         );
+    }
+
+    // Lambdas in the same method have the same name, and used to be shown as one problem with only the
+    // latest error.
+    [Fact]
+    public void LambdasInTheSameMethodThatFailAreDifferentProblems()
+    {
+        const string name =
+            $"{nameof(LifecycleTrackerTests)}.{nameof(LambdasInTheSameMethodThatFailAreDifferentProblems)} (GameLoaded)";
+        List<Action> callbacks =
+        [
+            () => throw new InvalidOperationException("first"),
+            () => throw new InvalidOperationException("second"),
+        ];
+
+        LifecycleCallbacks.Run("GameLoaded", callbacks, callback => callback());
+        LifecycleCallbacks.Run("GameLoaded", callbacks, callback => callback());
+
+        Assert.Collection(
+            _registry.GetEvents().Select(e => e.ReportText),
+            text =>
+                Assert.StartsWith(
+                    $"{name} failed (2 times, this is the latest):\nSystem.InvalidOperationException: first",
+                    text,
+                    StringComparison.Ordinal
+                ),
+            text =>
+                Assert.StartsWith(
+                    $"{name} #2 failed (2 times, this is the latest):\nSystem.InvalidOperationException: second",
+                    text,
+                    StringComparison.Ordinal
+                )
+        );
+    }
+
+    // Finding the name of such a method used to throw, which kept the other callbacks from running.
+    [Fact]
+    public void ACallbackWithoutANameThatFailsDoesNotStopTheOthers()
+    {
+        DynamicMethod method = new("", typeof(void), Type.EmptyTypes);
+        var generator = method.GetILGenerator();
+        generator.Emit(OpCodes.Ldnull);
+        generator.Emit(OpCodes.Throw);
+        var runs = 0;
+
+        LifecycleCallbacks.Run<Action>(
+            "GameLoaded",
+            [(Action)method.CreateDelegate(typeof(Action)), () => runs++],
+            callback => callback()
+        );
+
+        Assert.Equal(1, runs);
+        _ = Assert.Single(_errors);
+        _ = Assert.Single(_registry.GetEvents());
     }
 
     [Fact]

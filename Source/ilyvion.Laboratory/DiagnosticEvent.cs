@@ -8,16 +8,42 @@ namespace ilyvion.Laboratory;
 /// kind of problem has its own subclass.
 /// </summary>
 /// <param name="subject">
-/// What the event is about. Events of one kind with the same subject and sources report the same
-/// problem.
+/// What the event is about. Events of one kind with the same subject, sources and
+/// <paramref name="code"/> report the same problem.
 /// </param>
 /// <param name="sources">
 /// The assemblies the event may come from, the likeliest first. The mod it belongs to is the first
 /// one that has one of them.
 /// </param>
-internal abstract class DiagnosticEvent(string subject, IEnumerable<Assembly> sources)
+/// <param name="code">
+/// The method or generated type that <paramref name="subject"/> names, if any, since different ones
+/// can have the same name, such as the lambdas in a method.
+/// </param>
+internal abstract class DiagnosticEvent(
+    string subject,
+    IEnumerable<Assembly> sources,
+    MemberInfo? code = null
+)
 {
     internal string Subject { get; } = subject;
+
+    // The same for all instantiations of generic code. A method without a type is generated at run
+    // time, maybe anew for each event, and has no token.
+    private readonly (Module Module, int Token)? _code = code
+        is null
+            or MethodBase { DeclaringType: null }
+        ? null
+        : (code.Module, code.MetadataToken);
+
+    /// <summary>
+    /// The place of the problem among those with the same subject, from 1. Set by the registry.
+    /// </summary>
+    internal int Number { get; set; } = 1;
+
+    /// <summary>
+    /// Adds <see cref="Number"/> to <paramref name="name"/>, unless it is the first.
+    /// </summary>
+    protected string Numbered(string name) => Number == 1 ? name : $"{name} #{Number}";
 
     internal IReadOnlyList<Assembly> Sources { get; } = [.. sources.Distinct()];
 
@@ -37,6 +63,12 @@ internal abstract class DiagnosticEvent(string subject, IEnumerable<Assembly> so
     internal abstract string DisplayText { get; }
 
     internal bool ReportsSameProblemAs(DiagnosticEvent other) =>
+        HasSameSubjectAs(other) && _code == other._code;
+
+    /// <summary>
+    /// Whether the events look like the same problem, apart from their <see cref="Number"/>.
+    /// </summary>
+    internal bool HasSameSubjectAs(DiagnosticEvent other) =>
         GetType() == other.GetType()
         && Subject == other.Subject
         && Sources.SequenceEqual(other.Sources);

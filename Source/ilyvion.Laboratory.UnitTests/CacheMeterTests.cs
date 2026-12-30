@@ -121,7 +121,7 @@ public sealed class CacheMeterTests : CoroutineTestBase
 
         Measure(() => _ = new ReadsInConstructor(cached));
 
-        AssertCounted("ReadsInConstructor..ctor", hits: 1, updates: 0);
+        AssertCounted("ReadsInConstructor constructor", hits: 1, updates: 0);
     }
 
     private static class ReadsInStaticConstructor
@@ -139,7 +139,7 @@ public sealed class CacheMeterTests : CoroutineTestBase
             RuntimeHelpers.RunClassConstructor(typeof(ReadsInStaticConstructor).TypeHandle)
         );
 
-        AssertCounted("ReadsInStaticConstructor..cctor", hits: 1, updates: 1);
+        AssertCounted("ReadsInStaticConstructor static constructor", hits: 1, updates: 1);
     }
 
     // The value had to be worked out to create it, so replacing a stale one is an update too.
