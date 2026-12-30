@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-30
+
 ### Added
 
 - Mods can measure how long parts of their code take with IlyvionMod.Profile, such as patches, code that runs every tick or parts of a window. The new 'Timings' tab of the mod health window and the copied health report show the average time per frame and per run and the longest run of each part, and the time of all of them together. Only code on the game's main thread is measured, and only while the mod health window is open. On RimWorld 1.7, the game's own 'Frame profiler' debug action shows these parts too, with the mod's name.
@@ -663,7 +665,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First implementation of the library.
 
-[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.38.0...HEAD
+[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.39.0...HEAD
+[0.39.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.38.0..v0.39.0
 [0.38.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.37.0..v0.38.0
 [0.37.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.36.0..v0.37.0
 [0.36.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.35.0..v0.36.0
