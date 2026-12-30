@@ -274,6 +274,46 @@ public static class IlyvionWidgets
     }
 
     /// <summary>
+    /// Returns the rects of a grid whose columns and rows have the given sizes, such as for a small
+    /// table with a narrow column of labels. For equal cells that fill a rect, use
+    /// <see cref="Extensions.RectExtensions.DivideIntoGrid"/>.
+    /// </summary>
+    /// <param name="pos">The top left corner of the grid.</param>
+    /// <param name="widths">The width of each column, from left to right.</param>
+    /// <param name="heights">The height of each row, from top to bottom.</param>
+    /// <param name="columnGap">The space between two columns, in addition to their widths.</param>
+    /// <param name="rowGap">The space between two rows, in addition to their heights.</param>
+    /// <returns>The rects of the cells, as <c>[row, column]</c>.</returns>
+#pragma warning disable CA1814 // Prefer jagged arrays over multidimensional
+    [SinceVersion(0, 40, 0)]
+    public static Rect[,] BuildGridRects(
+        Vector2 pos,
+        float[] widths,
+        float[] heights,
+        float columnGap = 0f,
+        float rowGap = 0f
+    )
+    {
+        ArgumentNullException.ThrowIfNull(widths);
+        ArgumentNullException.ThrowIfNull(heights);
+
+        var rects = new Rect[heights.Length, widths.Length];
+        var y = pos.y;
+        for (var row = 0; row < heights.Length; row++)
+        {
+            var x = pos.x;
+            for (var column = 0; column < widths.Length; column++)
+            {
+                rects[row, column] = new Rect(x, y, widths[column], heights[row]);
+                x += widths[column] + columnGap;
+            }
+            y += heights[row] + rowGap;
+        }
+        return rects;
+    }
+#pragma warning restore CA1814 // Prefer jagged arrays over multidimensional
+
+    /// <summary>
     /// Draws a label with a checkbox at the right end of <paramref name="rect"/>. The whole rect is
     /// highlighted under the mouse, shows the tooltip and can be clicked, which plays the sound of
     /// the game's checkboxes.

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Mods can lay out a grid with a Rect for each cell, such as for a small table. DivideIntoGrid divides a Rect into cells of equal size, and IlyvionWidgets.BuildGridRects makes a grid from the width of each column and the height of each row. Both can leave gaps between the columns and between the rows.
+
 ### Changed
 
 - The k, M and G that shorten large numbers, such as 1.5 k for 1500 in graphs, can be translated. Mods that use FormatCount without unit prefixes of their own get the translated ones too.

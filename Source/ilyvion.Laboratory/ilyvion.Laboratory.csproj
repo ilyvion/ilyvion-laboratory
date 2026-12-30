@@ -4,6 +4,8 @@
         <AssemblyName>0ilyvion.Laboratory</AssemblyName>
 
         <NoWarn>IDE0023;CS1591;CA1305;CA1307</NoWarn>
+        <!-- Removals are on hold: see "Removals are on hold" in CLAUDE.local.md -->
+        <NoWarn>$(NoWarn);LAB0005</NoWarn>
         <UseLanguageData>true</UseLanguageData>
     </PropertyGroup>
 

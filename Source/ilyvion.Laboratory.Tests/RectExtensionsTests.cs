@@ -73,4 +73,46 @@ internal sealed class RectExtensionsTests
         Expect.AreEqual(0f, rect.TakeRightPart(-5f).width);
         Expect.AreEqual(Sample, rect);
     }
+
+    [Test]
+    public static void AGridWithoutGapsFillsTheRectWithEqualCells()
+    {
+        var cells = Sample.DivideIntoGrid(columns: 4, rows: 2);
+
+        Expect.AreEqual(2, cells.GetLength(0), "Rows");
+        Expect.AreEqual(4, cells.GetLength(1), "Columns");
+        Expect.AreEqual(new Rect(10f, 20f, 25f, 25f), cells[0, 0]);
+        Expect.AreEqual(new Rect(85f, 20f, 25f, 25f), cells[0, 3]);
+        Expect.AreEqual(new Rect(10f, 45f, 25f, 25f), cells[1, 0]);
+        Expect.AreEqual(new Rect(85f, 45f, 25f, 25f), cells[1, 3]);
+    }
+
+    [Test]
+    public static void TheGapsOfADividedRectAreOnlyBetweenTheCells()
+    {
+        var cells = Sample.DivideIntoGrid(columns: 3, rows: 2, columnGap: 5f, rowGap: 10f);
+
+        Expect.AreEqual(new Rect(10f, 20f, 30f, 20f), cells[0, 0]);
+        Expect.AreEqual(new Rect(45f, 20f, 30f, 20f), cells[0, 1]);
+        Expect.AreEqual(new Rect(10f, 50f, 30f, 20f), cells[1, 0]);
+        Expect.AreEqual(new Rect(80f, 50f, 30f, 20f), cells[1, 2]);
+        Expect.AreEqual(Sample.xMax, cells[1, 2].xMax, "Right edge");
+        Expect.AreEqual(Sample.yMax, cells[1, 2].yMax, "Bottom edge");
+    }
+
+    [Test]
+    public static void CellsWithoutRoomBetweenTheGapsAreEmpty()
+    {
+        var cells = Sample.DivideIntoGrid(columns: 3, rows: 3, columnGap: 80f, rowGap: 40f);
+
+        Expect.AreEqual(0f, cells[0, 0].width);
+        Expect.AreEqual(0f, cells[0, 0].height);
+    }
+
+    [Test]
+    public static void AGridNeedsAtLeastOneColumnAndRow()
+    {
+        _ = Expect.Throws<ArgumentOutOfRangeException>(() => Sample.DivideIntoGrid(0, 1));
+        _ = Expect.Throws<ArgumentOutOfRangeException>(() => Sample.DivideIntoGrid(1, 0));
+    }
 }

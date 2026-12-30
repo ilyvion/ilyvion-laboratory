@@ -208,6 +208,47 @@ internal sealed class IlyvionWidgetsTests
         Expect.AreEqual(0, drawn);
     }
 
+    [Test]
+    public static void GridRectsAreIndexedByRowThenColumn()
+    {
+        var rects = IlyvionWidgets.BuildGridRects(Vector2.zero, [10f, 20f, 30f], [5f, 15f]);
+
+        Expect.AreEqual(2, rects.GetLength(0), "Rows");
+        Expect.AreEqual(3, rects.GetLength(1), "Columns");
+    }
+
+    [Test]
+    public static void GridRectsHaveTheirColumnsWidthAndRowsHeightSideBySide()
+    {
+        var rects = IlyvionWidgets.BuildGridRects(
+            new Vector2(100f, 200f),
+            [10f, 20f, 30f],
+            [5f, 15f]
+        );
+
+        Expect.AreEqual(new Rect(100f, 200f, 10f, 5f), rects[0, 0]);
+        Expect.AreEqual(new Rect(110f, 200f, 20f, 5f), rects[0, 1]);
+        Expect.AreEqual(new Rect(130f, 200f, 30f, 5f), rects[0, 2]);
+        Expect.AreEqual(new Rect(100f, 205f, 10f, 15f), rects[1, 0]);
+        Expect.AreEqual(new Rect(130f, 205f, 30f, 15f), rects[1, 2]);
+    }
+
+    [Test]
+    public static void GapsBetweenGridRectsDoNotChangeTheirSize()
+    {
+        var rects = IlyvionWidgets.BuildGridRects(
+            new Vector2(100f, 200f),
+            [10f, 20f, 30f],
+            [5f, 15f],
+            columnGap: 3f,
+            rowGap: 7f
+        );
+
+        Expect.AreEqual(new Rect(100f, 200f, 10f, 5f), rects[0, 0]);
+        Expect.AreEqual(new Rect(113f, 200f, 20f, 5f), rects[0, 1]);
+        Expect.AreEqual(new Rect(136f, 212f, 30f, 15f), rects[1, 2]);
+    }
+
     private static readonly Rect _toggle = new(10f, 20f, 200f, 40f);
 
     private static readonly List<Rect> _labels = [];
