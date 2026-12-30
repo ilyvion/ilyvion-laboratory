@@ -504,11 +504,11 @@ internal sealed class IlyvionModTests
         var recorded = DiagnosticsRegistry.Current.GetEvents().Single();
         Expect.AreEqual(HealthStatus.Degraded, recorded.Status);
         Expect.AreEqual(
-            (string)
-                "ilyvion.Laboratory.Diagnostics.Integration.NotBound".Translate(
-                    "ilyvion's Laboratory",
-                    "ilyvion's Laboratory has no type named Verse.Pawn"
-                ),
+            HealthWindowTests.Translated(
+                "ilyvion.Laboratory.Diagnostics.Integration.NotBound",
+                "ilyvion's Laboratory",
+                "ilyvion's Laboratory has no type named Verse.Pawn"
+            ),
             recorded.DisplayText
         );
     }
@@ -547,15 +547,10 @@ internal sealed class IlyvionModTests
         Expect.IsFalse(Harmony.HasAnyPatches(CustomHarmonyId), "Patches");
         Expect.AreEqual(1, errors.Count, "Errors");
         var recorded = DiagnosticsRegistry.Current.GetEvents().Single();
-        foreach (var text in new[] { errors[0], recorded.ReportText })
+        foreach (var text in new[] { errors[0], recorded.ReportText, recorded.DisplayText })
         {
             Expect.IsTrue(missing.All(m => text.Contains(m, StringComparison.Ordinal)), text);
         }
-        // The game capitalizes the start of sentences in translations with arguments.
-        Expect.IsTrue(
-            missing.All(m => recorded.DisplayText.Contains(m, StringComparison.OrdinalIgnoreCase)),
-            recorded.DisplayText
-        );
     }
 
     [Test]

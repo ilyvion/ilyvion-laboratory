@@ -71,6 +71,13 @@ internal sealed class FailedXmlPatchEvent(
 
     internal override string ReportText => $"XML patch operation {operation} failed{FileLine}";
 
-    internal override string DisplayText =>
-        LanguageData.Health.Patches.XmlFailed(operation) + FileLine;
+    internal override string DisplayText
+    {
+        get
+        {
+            VerbatimDetails details = new();
+            return details.InsertInto(LanguageData.Health.Patches.XmlFailed(details.Add(operation)))
+                + FileLine;
+        }
+    }
 }

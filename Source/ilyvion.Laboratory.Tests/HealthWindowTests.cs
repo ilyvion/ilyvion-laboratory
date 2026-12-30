@@ -15,9 +15,16 @@ internal sealed class HealthWindowTests
 
     internal static ModContentPack Laboratory => IlyvionsLaboratoryMod._mod.Content;
 
-    // Translating with arguments changes the text's capitalization, even if there are none.
-    internal static string Translated(string key, params NamedArgument[] args) =>
-        args.Length == 0 ? key.Translate() : key.Translate(args);
+    // Fills in the arguments itself, since the game also changes the capitalization in them.
+    internal static string Translated(string key, params NamedArgument[] args)
+    {
+        string text = key.Translate();
+        for (var i = 0; i < args.Length; i++)
+        {
+            text = text.Replace($"{{{i}}}", $"{args[i].arg}", StringComparison.Ordinal);
+        }
+        return text;
+    }
 
     internal static string UnknownMod => Translated(DiagnosticsKeys + "UnknownMod");
 

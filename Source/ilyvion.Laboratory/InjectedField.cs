@@ -39,10 +39,22 @@ internal sealed class InjectedFieldNotBoundEvent(
     internal override string ReportText =>
         $"Injected field {Subject}" + (exception == null ? "" : $"\n{exception}");
 
-    internal override string DisplayText =>
-        LanguageData.Diagnostics.InjectedField.NotBound(
-            exception == null ? Subject : $"{Subject}\n{PatchAllFailedEvent.MessagesOf(exception)}"
-        );
+    internal override string DisplayText
+    {
+        get
+        {
+            VerbatimDetails details = new();
+            return details.InsertInto(
+                LanguageData.Diagnostics.InjectedField.NotBound(
+                    details.Add(
+                        exception == null
+                            ? Subject
+                            : $"{Subject}\n{PatchAllFailedEvent.MessagesOf(exception)}"
+                    )
+                )
+            );
+        }
+    }
 }
 
 /// <summary>
@@ -62,9 +74,17 @@ internal sealed class InjectedFieldScanSkippedEvent(
     internal override string ReportText =>
         $"Injected field scan skipped {Subject} ({exception.GetType().Name}: {exception.Message})";
 
-    internal override string DisplayText =>
-        LanguageData.Diagnostics.InjectedField.ScanSkipped(
-            Subject,
-            PatchAllFailedEvent.MessagesOf(exception)
-        );
+    internal override string DisplayText
+    {
+        get
+        {
+            VerbatimDetails details = new();
+            return details.InsertInto(
+                LanguageData.Diagnostics.InjectedField.ScanSkipped(
+                    details.Add(Subject),
+                    details.Add(PatchAllFailedEvent.MessagesOf(exception))
+                )
+            );
+        }
+    }
 }

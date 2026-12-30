@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - In a narrow mod health window, the date of a report in the 'Earlier reports' tab was broken in the middle of the number of the day. The buttons are now below the date if it doesn't fit beside them.
 - The tooltip of the button 'Upload log with health report' in the settings now warns about Log Publisher's option 'Use previous log file', which uploads a log without the health report.
+- In the mod health window, names of mods, types and methods and parts of error messages were shown with a capital letter that they don't have, such as 'Ilyvion.Laboratory.IlyvionMod', if they came after a colon or a line break. Anything in angle brackets, such as in the name of a generic type, was missing.
 
 ## [0.39.0] - 2026-12-30
 

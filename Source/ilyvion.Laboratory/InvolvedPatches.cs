@@ -94,18 +94,16 @@ internal sealed class InvolvedPatches(Exception exception)
     internal string AddToDisplayText(string displayText, IReadOnlyList<Assembly> sources)
     {
         var (mods, patches) = GetInvolved(sources);
+        VerbatimDetails details = new();
         if (mods.Count > 0)
         {
-            displayText +=
-                "\n"
-                + LanguageData.Diagnostics.ThrowingMods(
-                    string.Join(", ", mods.Select(mod => mod.Name))
-                );
+            var names = details.Add(string.Join(", ", mods.Select(mod => mod.Name)));
+            displayText += "\n" + details.InsertInto(LanguageData.Diagnostics.ThrowingMods(names));
         }
         if (patches.Count > 0)
         {
-            displayText +=
-                "\n" + LanguageData.Diagnostics.InvolvedMods(NamesOfPatchingMods(patches));
+            var names = details.Add(NamesOfPatchingMods(patches));
+            displayText += "\n" + details.InsertInto(LanguageData.Diagnostics.InvolvedMods(names));
         }
         return displayText;
     }

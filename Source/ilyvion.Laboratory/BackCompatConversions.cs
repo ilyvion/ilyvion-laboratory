@@ -278,9 +278,19 @@ internal sealed class BackCompatFailedEvent(
     internal override string ReportText =>
         _involvedPatches.AddToReportText($"{LogText}\n{_exceptionText}", Sources);
 
-    internal override string DisplayText =>
-        _involvedPatches.AddToDisplayText(
-            LanguageData.Diagnostics.BackCompatFailed(Numbered(Subject), _className, _messages),
-            Sources
-        );
+    internal override string DisplayText
+    {
+        get
+        {
+            VerbatimDetails details = new();
+            var description = details.InsertInto(
+                LanguageData.Diagnostics.BackCompatFailed(
+                    details.Add(Numbered(Subject)),
+                    details.Add(_className),
+                    details.Add(_messages)
+                )
+            );
+            return _involvedPatches.AddToDisplayText(description, Sources);
+        }
+    }
 }

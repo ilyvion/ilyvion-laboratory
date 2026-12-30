@@ -192,12 +192,12 @@ internal sealed class FeaturesHealthTabTests
         restorer.Set(
             () => InvolvedPatches.NameOfMod,
             v => InvolvedPatches.NameOfMod = v,
-            _ => "lower-case mod"
+            _ => "author: lower-case mod"
         );
 
         var text = FailInAPatchedMethod().DisplayText;
 
-        Expect.IsTrue(text.Contains("lower-case mod", StringComparison.Ordinal), text);
+        Expect.AreEqual(2, text.Split(["(author: lower-case mod)"], default).Length - 1, text);
     }
 
     [Test]

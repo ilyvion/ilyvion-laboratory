@@ -110,19 +110,22 @@ internal sealed class SaveChangesHealthTab : HealthTab
 
     private static string Describe(ModChange change)
     {
-        var name = change.Mod.Name;
-        return change.Kind switch
-        {
-            ModChangeKind.Version => LanguageData.Health.SaveChanges.Version(
-                name,
-                change.OldVersion,
-                change.Mod.Version
-            ),
-            ModChangeKind.Files => LanguageData.Health.SaveChanges.Files(name),
-            ModChangeKind.Added => LanguageData.Health.SaveChanges.Added(name),
-            ModChangeKind.Removed => LanguageData.Health.SaveChanges.Removed(name),
-            ModChangeKind.Unknown => LanguageData.Health.SaveChanges.Unknown(name),
-            _ => throw new InvalidOperationException($"Unknown kind {change.Kind}"),
-        };
+        VerbatimDetails details = new();
+        var name = details.Add(change.Mod.Name);
+        return details.InsertInto(
+            change.Kind switch
+            {
+                ModChangeKind.Version => LanguageData.Health.SaveChanges.Version(
+                    name,
+                    details.Add(change.OldVersion),
+                    details.Add(change.Mod.Version)
+                ),
+                ModChangeKind.Files => LanguageData.Health.SaveChanges.Files(name),
+                ModChangeKind.Added => LanguageData.Health.SaveChanges.Added(name),
+                ModChangeKind.Removed => LanguageData.Health.SaveChanges.Removed(name),
+                ModChangeKind.Unknown => LanguageData.Health.SaveChanges.Unknown(name),
+                _ => throw new InvalidOperationException($"Unknown kind {change.Kind}"),
+            }
+        );
     }
 }

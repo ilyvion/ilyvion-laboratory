@@ -180,7 +180,12 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
         string text = LanguageData.Health.Coroutines.Pause.Tip(startedCount);
         if (_callbackNames.TryGetValue(handle, out var names))
         {
-            text += "\n\n" + LanguageData.Health.Coroutines.Pause.TipCallbacks(names);
+            VerbatimDetails details = new();
+            text +=
+                "\n\n"
+                + details.InsertInto(
+                    LanguageData.Health.Coroutines.Pause.TipCallbacks(details.Add(names))
+                );
         }
         return text;
     }
@@ -214,26 +219,30 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
 
     private void ConfirmCancelling(CoroutineHandle handle)
     {
-        string text = LanguageData.Health.Coroutines.Cancel.Confirm(handle.DebugHandle);
+        VerbatimDetails details = new();
+        string text = LanguageData.Health.Coroutines.Cancel.Confirm(
+            details.Add(handle.DebugHandle)
+        );
         if (JoinCallbackNames(handle) is { } callbacks)
         {
-            text += "\n\n" + LanguageData.Health.Coroutines.Cancel.ConfirmCallbacks(callbacks);
+            var names = details.Add(callbacks);
+            text += "\n\n" + LanguageData.Health.Coroutines.Cancel.ConfirmCallbacks(names);
         }
         List<CoroutineHandle> started = [.. handle.UnfinishedDescendants];
         if (started.Count > 0)
         {
-            var names = JoinNames(started);
+            var names = details.Add(JoinNames(started));
             text += "\n\n" + LanguageData.Health.Coroutines.Cancel.ConfirmStarted(names);
         }
         var waiting = CoroutineScheduler.GetCoroutinesWaitingFor([handle, .. started]);
         if (waiting.Count > 0)
         {
-            var names = JoinNames(waiting);
+            var names = details.Add(JoinNames(waiting));
             text += "\n\n" + LanguageData.Health.Coroutines.Cancel.ConfirmWaiting(names);
         }
         Find.WindowStack.Add(
             Dialog_MessageBox.CreateConfirmation(
-                text,
+                details.InsertInto(text),
                 () =>
                 {
                     handle.CancelByPlayer();

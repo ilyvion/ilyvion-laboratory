@@ -128,10 +128,25 @@ internal sealed class TranspilerFallbackEvent(
     internal override string ReportText =>
         unavailableFeature == null ? LogText : $"{LogText} {unavailableFeature} is unavailable.";
 
-    internal override string DisplayText =>
-        unavailableFeature == null
-            ? LanguageData.Diagnostics.TranspilerFallback(Subject, detail)
-            : LanguageData.Diagnostics.FeatureUnavailable(Subject, detail, unavailableFeature);
+    internal override string DisplayText
+    {
+        get
+        {
+            VerbatimDetails details = new();
+            return details.InsertInto(
+                unavailableFeature == null
+                    ? LanguageData.Diagnostics.TranspilerFallback(
+                        details.Add(Subject),
+                        details.Add(detail)
+                    )
+                    : LanguageData.Diagnostics.FeatureUnavailable(
+                        details.Add(Subject),
+                        details.Add(detail),
+                        details.Add(unavailableFeature)
+                    )
+            );
+        }
+    }
 }
 
 /// <summary>
@@ -159,10 +174,22 @@ internal sealed class SkippedPatchEvent(
         $"Could not {Subject}, expected exactly one target method but found {_count}"
         + (_count == 0 ? "" : $": {_names}");
 
-    internal override string DisplayText =>
-        _count == 0
-            ? LanguageData.Diagnostics.SkippedPatch.NoMethod(Subject)
-            : LanguageData.Diagnostics.SkippedPatch.SeveralMethods(Subject, _count, _names);
+    internal override string DisplayText
+    {
+        get
+        {
+            VerbatimDetails details = new();
+            return details.InsertInto(
+                _count == 0
+                    ? LanguageData.Diagnostics.SkippedPatch.NoMethod(details.Add(Subject))
+                    : LanguageData.Diagnostics.SkippedPatch.SeveralMethods(
+                        details.Add(Subject),
+                        _count,
+                        details.Add(_names)
+                    )
+            );
+        }
+    }
 }
 
 /// <summary>
@@ -181,11 +208,19 @@ internal sealed class PatchAllFailedEvent(PatchSet patches, Exception exception)
 
     internal override string ReportText => $"Could not {Subject}:\n{exception}";
 
-    internal override string DisplayText =>
-        LanguageData.Diagnostics.PatchAllFailed(
-            patches.Assembly.GetName().Name,
-            MessagesOf(exception)
-        );
+    internal override string DisplayText
+    {
+        get
+        {
+            VerbatimDetails details = new();
+            return details.InsertInto(
+                LanguageData.Diagnostics.PatchAllFailed(
+                    details.Add(patches.Assembly.GetName().Name),
+                    details.Add(MessagesOf(exception))
+                )
+            );
+        }
+    }
 
     /// <summary>
     /// The messages of <paramref name="exception"/> and the ones inside it. Harmony wraps the
@@ -222,11 +257,19 @@ internal sealed class IntegrationFailedEvent(
         $"Integration with {modName} ({packageId}) is disabled, its patches could not be applied:\n"
         + exception;
 
-    internal override string DisplayText =>
-        LanguageData.Diagnostics.Integration.Failed(
-            modName,
-            PatchAllFailedEvent.MessagesOf(exception)
-        );
+    internal override string DisplayText
+    {
+        get
+        {
+            VerbatimDetails details = new();
+            return details.InsertInto(
+                LanguageData.Diagnostics.Integration.Failed(
+                    details.Add(modName),
+                    details.Add(PatchAllFailedEvent.MessagesOf(exception))
+                )
+            );
+        }
+    }
 }
 
 /// <summary>
@@ -250,11 +293,19 @@ internal sealed class IntegrationNotBoundEvent(
         $"Integration with {modName} ({packageId}) is disabled, it did not find what it needs in "
         + $"the mod:\n{exception}";
 
-    internal override string DisplayText =>
-        LanguageData.Diagnostics.Integration.NotBound(
-            modName,
-            PatchAllFailedEvent.MessagesOf(exception)
-        );
+    internal override string DisplayText
+    {
+        get
+        {
+            VerbatimDetails details = new();
+            return details.InsertInto(
+                LanguageData.Diagnostics.Integration.NotBound(
+                    details.Add(modName),
+                    details.Add(PatchAllFailedEvent.MessagesOf(exception))
+                )
+            );
+        }
+    }
 }
 
 /// <summary>
@@ -280,6 +331,18 @@ internal sealed class IntegrationTooOldEvent(
         $"Integration with {modName} ({packageId}) is skipped, it needs at least version "
         + $"{minVersion} of the mod, but {installedVersion} is installed";
 
-    internal override string DisplayText =>
-        LanguageData.Diagnostics.Integration.TooOld(modName, minVersion, installedVersion);
+    internal override string DisplayText
+    {
+        get
+        {
+            VerbatimDetails details = new();
+            return details.InsertInto(
+                LanguageData.Diagnostics.Integration.TooOld(
+                    details.Add(modName),
+                    details.Add(minVersion),
+                    details.Add(installedVersion)
+                )
+            );
+        }
+    }
 }

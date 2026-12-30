@@ -20,10 +20,8 @@ internal abstract class RepeatedFailureEvent(
 ) : DiagnosticEvent(subject, sources, code)
 {
     private readonly string _exceptionText = exception.ToString();
+    private readonly string _messages = PatchAllFailedEvent.MessagesOf(exception);
     private readonly InvolvedPatches _involvedPatches = new(exception);
-
-    /// <summary>The messages of the latest exception.</summary>
-    protected string Messages { get; } = PatchAllFailedEvent.MessagesOf(exception);
 
     /// <summary>How many times it has failed since the game was started.</summary>
     internal int Count { get; private set; } = 1;
@@ -36,8 +34,16 @@ internal abstract class RepeatedFailureEvent(
     /// <summary>What failed, in English, as the start of a sentence that ends with how often.</summary>
     protected abstract string ReportIntroduction { get; }
 
-    /// <summary>What failed, how often and why, translated.</summary>
-    protected abstract string DisplayDescription { get; }
+    /// <summary>
+    /// What failed, how often and why, translated.
+    /// </summary>
+    /// <param name="name">The name of what failed, to pass to the translation.</param>
+    /// <param name="messages">The messages of the latest exception, to pass to it.</param>
+    /// <returns>The translation with <paramref name="name"/> and <paramref name="messages"/>.</returns>
+    protected abstract string GetDisplayDescription(string name, string messages);
+
+    /// <summary>The name of what failed, without its <see cref="DiagnosticEvent.Number"/>.</summary>
+    protected virtual string Name => Subject;
 
     internal sealed override string ReportText =>
         _involvedPatches.AddToReportText(
@@ -47,8 +53,17 @@ internal abstract class RepeatedFailureEvent(
             Sources
         );
 
-    internal sealed override string DisplayText =>
-        _involvedPatches.AddToDisplayText(DisplayDescription, Sources);
+    internal sealed override string DisplayText
+    {
+        get
+        {
+            VerbatimDetails details = new();
+            var description = details.InsertInto(
+                GetDisplayDescription(details.Add(Numbered(Name)), details.Add(_messages))
+            );
+            return _involvedPatches.AddToDisplayText(description, Sources);
+        }
+    }
 
     internal override void Continue(DiagnosticEvent earlier) =>
         Count += ((RepeatedFailureEvent)earlier).Count;
@@ -107,8 +122,10 @@ internal sealed class CoroutineFailedEvent(
             _ => throw new InvalidOperationException($"Unknown part {part}"),
         };
 
-    protected override string DisplayDescription =>
-        LanguageData.Diagnostics.CoroutineFailed(part, Numbered(name), Count, Messages);
+    protected override string Name => name;
+
+    protected override string GetDisplayDescription(string name, string messages) =>
+        LanguageData.Diagnostics.CoroutineFailed(part, name, Count, messages);
 }
 
 /// <summary>What happened to a callback that is called again and again.</summary>
@@ -163,8 +180,10 @@ internal sealed class RecurringCallbackFailedEvent(
             _ => throw new InvalidOperationException($"Unknown failure {_failure}"),
         };
 
-    protected override string DisplayDescription =>
-        LanguageData.Diagnostics.RecurringCallbackFailed(_failure, Numbered(name), Count, Messages);
+    protected override string Name => name;
+
+    protected override string GetDisplayDescription(string name, string messages) =>
+        LanguageData.Diagnostics.RecurringCallbackFailed(_failure, name, Count, messages);
 
     internal override void Continue(DiagnosticEvent earlier)
     {
@@ -212,11 +231,10 @@ internal sealed class FeatureFailedEvent(
             ? $"{Numbered(Subject)} is turned off until the game is restarted, because it failed"
             : $"{Numbered(Subject)} failed";
 
-    protected override string DisplayDescription =>
-        _isTurnedOff
-            ? LanguageData.Diagnostics.Feature.TurnedOff(Numbered(Subject), Count, Messages)
-        : hasGuard ? LanguageData.Diagnostics.Feature.Failed(Numbered(Subject), Count, Messages)
-        : LanguageData.Diagnostics.Feature.FailedWithoutGuard(Numbered(Subject), Count, Messages);
+    protected override string GetDisplayDescription(string name, string messages) =>
+        _isTurnedOff ? LanguageData.Diagnostics.Feature.TurnedOff(name, Count, messages)
+        : hasGuard ? LanguageData.Diagnostics.Feature.Failed(name, Count, messages)
+        : LanguageData.Diagnostics.Feature.FailedWithoutGuard(name, Count, messages);
 
     // Another guard with the same name can still be on.
     internal override void Continue(DiagnosticEvent earlier)
@@ -268,14 +286,12 @@ internal sealed class CacheUpdateFailedEvent(
             ? $"Updating the value from {Numbered(updaterName)} fails, its previous value is kept"
             : $"Updating the value from {Numbered(updaterName)} failed, but no longer does";
 
-    protected override string DisplayDescription =>
+    protected override string Name => updaterName;
+
+    protected override string GetDisplayDescription(string name, string messages) =>
         IsFailing
-            ? LanguageData.Diagnostics.CacheUpdate.Failing(Numbered(updaterName), Count, Messages)
-            : LanguageData.Diagnostics.CacheUpdate.Recovered(
-                Numbered(updaterName),
-                Count,
-                Messages
-            );
+            ? LanguageData.Diagnostics.CacheUpdate.Failing(name, Count, messages)
+            : LanguageData.Diagnostics.CacheUpdate.Recovered(name, Count, messages);
 
     internal override void Continue(DiagnosticEvent earlier)
     {
