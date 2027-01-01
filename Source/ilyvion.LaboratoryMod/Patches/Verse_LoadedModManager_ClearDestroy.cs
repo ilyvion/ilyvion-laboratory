@@ -1,5 +1,5 @@
 // Verse_LoadedModManager_ClearDestroy.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory;
 
@@ -20,5 +20,6 @@ internal static class Verse_LoadedModManager_ClearDestroy
         RunningHarmonyReferences.Forget();
         RunningInjectedFields.Forget();
         GameEndClearing.Forget();
+        InvolvedPatches.ForgetNames();
     }
 }

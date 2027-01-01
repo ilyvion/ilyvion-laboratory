@@ -522,9 +522,16 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     /// it.
     /// </summary>
     /// <remarks>
-    /// The names are looked up each time. For code that can fail every tick, use
-    /// <see cref="LogExceptionThrottled"/> or <see cref="LogExceptionOnce"/>, which only do so when
-    /// they log something.
+    /// For code that can fail every tick, use <see cref="LogExceptionThrottled"/> or
+    /// <see cref="LogExceptionOnce"/>, which only do the work below when they log something.
+    /// <para>
+    /// The names are looked up each time, also once the game has stopped logging because of too many
+    /// messages. That takes less than 0.1 ms for a stack trace of 30 methods without patches, and
+    /// about 0.1 ms on RimWorld 1.7 and 0.6 ms on 1.6 more for each method that is patched. The
+    /// Harmony mod takes about as long again to add the patches to the text of the exception.
+    /// Logging an error takes about 0.3 to 1.3 ms by itself. These are measurements from one
+    /// computer.
+    /// </para>
     /// </remarks>
     /// <param name="msg">The message to put before the exception.</param>
     /// <param name="e">The exception.</param>

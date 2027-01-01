@@ -1,6 +1,7 @@
 // InvolvedPatches.cs
 // Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
+using System.Collections.Concurrent;
 using System.Diagnostics;
 
 namespace ilyvion.Laboratory;
@@ -31,6 +32,10 @@ internal sealed class InvolvedPatches(Exception exception)
         typeof(Harmony).Assembly,
     ];
 
+    // Kept, since going through a long mod list for each method in a stack trace is slow. Errors can
+    // be logged on any thread. Assemblies of no mod, such as the game's, are in it with null.
+    private static readonly ConcurrentDictionary<Assembly, string?> _namesOfRunningMods = new();
+
     private readonly List<StackTrace> _stackTraces = StackTracesOf(exception);
 
     private Involved? _involved;
@@ -43,9 +48,29 @@ internal sealed class InvolvedPatches(Exception exception)
 
     internal static void ResetNameOfMod() => NameOfMod = NameOfRunningMod;
 
+    /// <summary>
+    /// Forgets the names of the running mods, which the game is about to load again.
+    /// </summary>
+    internal static void ForgetNames() => _namesOfRunningMods.Clear();
+
     // Without a lambda: on Mono, one that uses a type of the game keeps the others in the class from
     // running in the unit tests.
     private static string? NameOfRunningMod(Assembly assembly)
+    {
+        // While the game loads, a mod may not have all of its assemblies yet.
+        if (!PlayDataLoader.Loaded)
+        {
+            return FindNameOfRunningMod(assembly);
+        }
+        if (!_namesOfRunningMods.TryGetValue(assembly, out var name))
+        {
+            name = FindNameOfRunningMod(assembly);
+            _namesOfRunningMods[assembly] = name;
+        }
+        return name;
+    }
+
+    private static string? FindNameOfRunningMod(Assembly assembly)
     {
         foreach (var mod in LoadedModManager.RunningMods)
         {
