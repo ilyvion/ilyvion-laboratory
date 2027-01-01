@@ -3,7 +3,8 @@
         Fails the build when the public API breaks mods compiled against the last release. That
         release's assemblies are downloaded from GitHub once per release and kept in
         obj/ApiBaseline/<release>/, shared by all RimWorld versions and configurations. An intended
-        break is listed in CompatibilitySuppressions.xml, next to this file.
+        break is listed in CompatibilitySuppressions.<release>.xml, next to this file, where <release>
+        is the one that the API is compared with.
     -->
     <PropertyGroup>
         <ApiCompatValidateAssemblies>true</ApiCompatValidateAssemblies>
@@ -14,6 +15,8 @@
         <!-- One suppression file serves every RimWorld version, and not all have the same API -->
         <ApiCompatPermitUnnecessarySuppressions>true</ApiCompatPermitUnnecessarySuppressions>
         <ApiCompatPreserveUnnecessarySuppressions>true</ApiCompatPreserveUnnecessarySuppressions>
+
+        <ApiCompatValidateAssembliesDependsOn>ChooseApiSuppressionFile;$(ApiCompatValidateAssembliesDependsOn)</ApiCompatValidateAssembliesDependsOn>
 
         <ApiBaselineCache>$(MSBuildProjectDirectory)/obj/ApiBaseline/</ApiBaselineCache>
         <ApiBaselineChangelog>$(MSBuildProjectDirectory)/../../CHANGELOG.md</ApiBaselineChangelog>
@@ -81,6 +84,53 @@
             Importance="High"
             Text="Checking the public API against release $(ApiBaselineVersion)."
             Condition="Exists('$(ApiCompatContractAssembly)')"
+        />
+    </Target>
+
+    <!-- Runs between the package's CollectApiCompatInputs, whose default file it replaces, and the check -->
+    <Target Name="ChooseApiSuppressionFile">
+        <PropertyGroup>
+            <_ApiSuppressionFile>$(MSBuildProjectDirectory)/CompatibilitySuppressions.$(ApiBaselineVersion).xml</_ApiSuppressionFile>
+            <ApiCompatSuppressionOutputFile
+                Condition="'$(ApiCompatGenerateSuppressionFile)' == 'true'"
+                >$(_ApiSuppressionFile)</ApiCompatSuppressionOutputFile>
+            <_ApiCheckedWithFile>$(IntermediateOutputPath)ApiCheckedWith.txt</_ApiCheckedWithFile>
+            <_ApiCheckedWith>release $(ApiBaselineVersion), no intended breaks</_ApiCheckedWith>
+            <_ApiCheckedWith Condition="Exists('$(_ApiSuppressionFile)')"
+                >release $(ApiBaselineVersion), with intended breaks</_ApiCheckedWith>
+            <_ApiLastCheckedWith Condition="Exists('$(_ApiCheckedWithFile)')"
+                >$([System.IO.File]::ReadAllText('$(_ApiCheckedWithFile)').Trim())</_ApiLastCheckedWith>
+        </PropertyGroup>
+        <ItemGroup>
+            <ApiCompatSuppressionFile Remove="@(ApiCompatSuppressionFile)" />
+            <ApiCompatSuppressionFile
+                Include="$(_ApiSuppressionFile)"
+                Condition="Exists('$(_ApiSuppressionFile)')"
+            />
+            <_ApiOtherSuppressionFile
+                Include="$(MSBuildProjectDirectory)/CompatibilitySuppressions*.xml"
+                Exclude="$(_ApiSuppressionFile)"
+            />
+        </ItemGroup>
+
+        <!-- The check only runs again for changed files, which a deleted one isn't -->
+        <Delete
+            Files="$(_ApiCompatValidateAssembliesSemaphoreFile)"
+            Condition="'$(_ApiLastCheckedWith)' != '$(_ApiCheckedWith)'"
+        />
+        <WriteLinesToFile
+            File="$(_ApiCheckedWithFile)"
+            Lines="$(_ApiCheckedWith)"
+            Overwrite="true"
+            WriteOnlyWhenDifferent="true"
+        />
+
+        <!-- Without the newest release's download, the API is compared with the one before, but its file is still needed -->
+        <Warning
+            Code="APICHECK0001"
+            File="%(_ApiOtherSuppressionFile.FullPath)"
+            Text="This list of intended API breaks has no effect, since the public API is compared with release $(ApiBaselineVersion), whose list is CompatibilitySuppressions.$(ApiBaselineVersion).xml. Delete it if its breaks are released."
+            Condition="'@(_ApiOtherSuppressionFile)' != '' And '$(ApiBaselineVersion)' == '$(_ApiNewestVersion)'"
         />
     </Target>
 

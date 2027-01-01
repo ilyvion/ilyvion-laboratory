@@ -21,9 +21,9 @@ Only `0ilyvion.Laboratory.dll` is API. Nothing in `ilyvion.LaboratoryMod.dll` or
 
 Building `ilyvion.Laboratory.csproj` compares its public API with the last release's (`ApiCheck.targets`), and fails with a `CP…` error on a removed or changed member, a new member that implementers of an interface must add, or a renamed parameter. It doesn't see changes in behavior, Defs or translation keys, or in the other assemblies.
 
-- **On a `CP…` error:** restore the old member as described above. Only a break the user approved, or an obsolete member that reached its removal version, goes in `Source/ilyvion.Laboratory/CompatibilitySuppressions.xml`: build once with `--property ApiCompatGenerateSuppressionFile=true` for each RimWorld version that reports it, check that the file lists nothing else, and mention the break in the changelog.
+- **On a `CP…` error:** restore the old member as described above. Only a break the user approved, or an obsolete member that reached its removal version, goes in `Source/ilyvion.Laboratory/CompatibilitySuppressions.<last release>.xml`, such as `CompatibilitySuppressions.0.39.0.xml`: run `ApiCompatGenerateSuppressionFile=true OBJ_DIR=obj/agent scripts/build.sh --release <version>`, which makes the file, for each RimWorld version that reports it, check that the file lists nothing else, and mention the break in the changelog.
 - **The last release** is the newest version in `CHANGELOG.md` that is on GitHub. The build downloads it once and keeps it in `Source/ilyvion.Laboratory/obj/ApiBaseline/`; don't commit its DLLs.
-- **After a release,** the breaks listed in `CompatibilitySuppressions.xml` are part of it, so delete that file.
+- **On the warning `APICHECK0001`:** the file it names is for another release than the last one, and has no effect. After a release, the breaks in the file for the one before are part of it, so delete that file.
 
 ## Mark new public API with `[SinceVersion]`
 
