@@ -1,5 +1,5 @@
 // InvolvedPatches.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using System.Diagnostics;
 
@@ -120,7 +120,11 @@ internal sealed class InvolvedPatches(Exception exception)
     {
         try
         {
-            var (mods, patches) = new InvolvedPatches(exception).GetInvolved([source]);
+            // Runs with every error, so it must not read the code of the prefixes.
+            var (mods, patches) = new InvolvedPatches(exception).Find(
+                [source],
+                readPrefixes: false
+            );
             var names = "";
             if (mods.Count > 0)
             {
@@ -148,16 +152,17 @@ internal sealed class InvolvedPatches(Exception exception)
         string.Join(", ", patches.Select(patch => patch.ModName ?? patch.HarmonyId).Distinct());
 
     // Only looked up once somebody reads about the event, since a failure can happen every tick.
-    private Involved GetInvolved(IReadOnlyList<Assembly> sources) => _involved ??= Find(sources);
+    private Involved GetInvolved(IReadOnlyList<Assembly> sources) =>
+        _involved ??= Find(sources, readPrefixes: true);
 
-    private Involved Find(IReadOnlyList<Assembly> sources)
+    private Involved Find(IReadOnlyList<Assembly> sources, bool readPrefixes)
     {
         // From where the exception was thrown outwards.
         var methods = Enumerable.Reverse(_stackTraces).SelectMany(MethodsIn).Distinct().ToList();
         var ownName = sources.Select(NameOfMod).FirstOrDefault(name => name != null);
         return new Involved(
             FindMods(methods, sources, ownName),
-            FindPatches(methods, sources, ownName)
+            FindPatches(methods, sources, ownName, readPrefixes)
         );
     }
 
@@ -192,11 +197,12 @@ internal sealed class InvolvedPatches(Exception exception)
     private static List<InvolvedPatch> FindPatches(
         List<MethodBase> methods,
         IReadOnlyList<Assembly> sources,
-        string? ownName
+        string? ownName,
+        bool readPrefixes
     ) =>
         [
             .. methods
-                .SelectMany(AppliedPatches.DescribePatchesOf)
+                .SelectMany(method => AppliedPatches.DescribePatchesOf(method, readPrefixes))
                 .Where(patch => patch.Assembly == null || !sources.Contains(patch.Assembly))
                 .Select(patch => new InvolvedPatch(
                     patch.Assembly == null ? null : NameOfMod(patch.Assembly),

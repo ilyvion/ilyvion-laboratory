@@ -1,5 +1,5 @@
 // AppliedPatches.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory;
 
@@ -165,17 +165,26 @@ internal static class AppliedPatches
     /// Describes the patches on <paramref name="method"/>, one for each assembly and Harmony id that
     /// has any. The assembly is <see langword="null"/> if the patch method can't be found.
     /// </summary>
+    /// <param name="method">The patched method.</param>
+    /// <param name="readPrefixes">
+    /// Whether to say which patches always replace the method. Reads the code of its prefixes.
+    /// </param>
     internal static IEnumerable<(
         Assembly? Assembly,
         string HarmonyId,
         string Text
-    )> DescribePatchesOf(MethodBase method) =>
+    )> DescribePatchesOf(MethodBase method, bool readPrefixes) =>
         PatchesByOwner(method)
             .Select(patches =>
                 (
                     patches.Key.Assembly,
                     patches.Key.HarmonyId,
                     $"{NameOf(method)}: {KindsOf(patches)}"
+                        + (
+                            readPrefixes && patches.Any(AlwaysReplaces)
+                                ? "; a prefix always returns false"
+                                : ""
+                        )
                 )
             );
 

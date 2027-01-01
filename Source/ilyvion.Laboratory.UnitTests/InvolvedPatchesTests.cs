@@ -1,5 +1,5 @@
 // InvolvedPatchesTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
@@ -98,6 +98,51 @@ public sealed class InvolvedPatchesTests : IDisposable
         );
     }
 
+    private const string ReplacedMethod =
+        "ilyvion.Laboratory.UnitTests.InvolvedPatchesTests.Replaced()";
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Replaced() { }
+
+    private static bool ReplaceAndThrow()
+    {
+        new CancellationToken(canceled: true).ThrowIfCancellationRequested();
+        return false;
+    }
+
+    private void ReplaceWithFailingPrefix() =>
+        _ = _harmony.Patch(
+            AccessTools.Method(typeof(InvolvedPatchesTests), nameof(Replaced))!,
+            prefix: new(typeof(InvolvedPatchesTests), nameof(ReplaceAndThrow))
+        );
+
+    [Fact]
+    public void OnlyThePatchesThatAlwaysReplaceTheMethodAreListedAsDoingSo()
+    {
+        const string otherId = HarmonyId + ".other";
+        Harmony other = new(otherId);
+        ReplaceWithFailingPrefix();
+        try
+        {
+            _ = other.Patch(
+                AccessTools.Method(typeof(InvolvedPatchesTests), nameof(Replaced))!,
+                postfix: new(typeof(InvolvedPatchesTests), nameof(Patch))
+            );
+
+            Assert.EndsWith(
+                $"{Heading}  Patching mod [{HarmonyId}]: {ReplacedMethod}: prefix; "
+                    + "a prefix always returns false\n"
+                    + $"  Patching mod [{otherId}]: {ReplacedMethod}: postfix",
+                AddTo(Catch(Replaced), _failingAssembly),
+                StringComparison.Ordinal
+            );
+        }
+        finally
+        {
+            other.UnpatchAll(otherId);
+        }
+    }
+
     [Fact]
     public void TheModsOwnPatchesAreLeftOut()
     {
@@ -175,6 +220,18 @@ public sealed class InvolvedPatchesTests : IDisposable
             $"text{LogModsHeading}Patching mod{LogPatchesHeading}Patching mod",
             InvolvedPatches.AddToLogText("text", Catch(CallsThrows), _failingAssembly)
         );
+
+    [Fact]
+    public void TheLogOnlyNamesAModThatAlwaysReplacesAMethod()
+    {
+        ReplaceWithFailingPrefix();
+
+        Assert.EndsWith(
+            $"{LogPatchesHeading}Patching mod",
+            InvolvedPatches.AddToLogText("text", Catch(Replaced), _failingAssembly),
+            StringComparison.Ordinal
+        );
+    }
 
     [Fact]
     public void TheLogNamesAPatchOfNoKnownModByItsHarmonyId()

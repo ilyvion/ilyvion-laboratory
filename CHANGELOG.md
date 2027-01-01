@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The k, M and G that shorten large numbers, such as 1.5 k for 1500 in graphs, can be translated. Mods that use FormatCount without unit prefixes of their own get the translated ones too.
+- When an error happened in code that other mods patch, the copied health report also says which of these mods always replaces a whole method, with a prefix that always returns false. Such a mod is a likelier cause of the error.
 
 ### Fixed
 
