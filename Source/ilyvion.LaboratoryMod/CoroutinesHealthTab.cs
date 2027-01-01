@@ -82,7 +82,7 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
         || coroutine.ResumeConditionType == typeof(ResumeImmediately);
 
     // While a delayed call is being made, it is running.
-    private static bool IsWaitingForDelay(CoroutineSnapshot coroutine) =>
+    internal static bool IsWaitingForDelay(CoroutineSnapshot coroutine) =>
         coroutine.IsDelayedCall && !(coroutine.IsStarted && IsRunning(coroutine));
 
     private static string DescribeState(CoroutineSnapshot coroutine, VerbatimDetails details) =>

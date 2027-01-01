@@ -103,6 +103,53 @@ internal sealed class CoroutineSnapshotTests
             );
         });
 
+    // It was described as waiting for 'ResumeAfterTicks', which the mod's author never wrote.
+    [Test]
+    public static void ADelayedCallIsDescribedAsWaitingForItsDelay() =>
+        LeavingGameCoroutinesTests.WithGame(manager =>
+        {
+            Current.Game.tickManager = new();
+            string? whileCalled = null;
+            _ = TickCallbacks.RunAfter(
+                5,
+                () =>
+                    whileCalled = DebugActions.DescribeWait(
+                        MultiTickCoroutineManager.GetCoroutineSnapshots()[0]
+                    )
+            );
+
+            Expect.AreEqual(
+                "the delay to end",
+                DebugActions.DescribeWait(MultiTickCoroutineManager.GetCoroutineSnapshots()[0])
+            );
+            manager.GameComponentTick();
+            Expect.AreEqual(
+                "the delay to end",
+                DebugActions.DescribeWait(MultiTickCoroutineManager.GetCoroutineSnapshots()[0])
+            );
+
+            for (var i = 0; i < 10; i++)
+            {
+                manager.GameComponentTick();
+            }
+            Expect.AreEqual("", whileCalled);
+        });
+
+    [Test]
+    public static void TheListOfCoroutinesMarksDelayedCalls() =>
+        LeavingGameCoroutinesTests.WithGame(manager =>
+        {
+            Current.Game.tickManager = new();
+            _ = MultiTickCoroutineManager.StartCoroutine(WaitsForever());
+            _ = TickCallbacks.RunAfter(5, () => { });
+            manager.GameComponentTick();
+
+            var snapshots = MultiTickCoroutineManager.GetCoroutineSnapshots();
+            var column = DebugActions.CoroutineColumns.Single(c => c.label == "delayed call");
+            Expect.AreEqual(false.ToStringCheckBlank(), column.getter(snapshots[0]));
+            Expect.AreEqual(true.ToStringCheckBlank(), column.getter(snapshots[1]));
+        });
+
     [Test]
     public static void WaitingForSeveralCoroutinesIsDescribedWithTheirNames() =>
         LeavingGameCoroutinesTests.WithGame(manager =>
