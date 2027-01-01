@@ -12,18 +12,25 @@ internal sealed class HealthReportSchedule
     /// <summary>How many seconds to wait for more problems after the first one.</summary>
     internal const float Delay = 2f;
 
-    /// <summary>The least number of seconds between two reports.</summary>
+    /// <summary>The least number of seconds between two reports with new problems.</summary>
     internal const float MinInterval = 60f;
+
+    /// <summary>
+    /// The least number of seconds after a report until one is saved because a known problem
+    /// happened again.
+    /// </summary>
+    internal const float KnownProblemInterval = 300f;
 
     private int _savedVersion;
     private long _savedRecordingNumber;
     private float? _outdatedSince;
     private float? _lastSaved;
+    private float? _lastSavedNewProblem;
 
     /// <summary>
-    /// Whether to save the report now. A known problem that happens again is no reason to, since
-    /// that can be in every tick. The caller is expected to save it when this returns
-    /// <see langword="true"/>.
+    /// Whether to save the report now. For a known problem that happens again, that is only after
+    /// <see cref="KnownProblemInterval"/>, since it can happen in every tick. The caller is expected
+    /// to save it when this returns <see langword="true"/>.
     /// </summary>
     /// <param name="problemVersion">
     /// The current <see cref="DiagnosticsRegistry.ProblemVersion"/>.
@@ -36,10 +43,20 @@ internal sealed class HealthReportSchedule
     {
         if (problemVersion == _savedVersion)
         {
-            return false;
+            if (
+                recordingNumber == _savedRecordingNumber
+                || !(now - _lastSaved >= KnownProblemInterval)
+            )
+            {
+                return false;
+            }
+            _savedRecordingNumber = recordingNumber;
+            _lastSaved = now;
+            return true;
         }
         _outdatedSince ??= now;
-        if (now - _outdatedSince < Delay || now - _lastSaved < MinInterval)
+        // Reports about known problems don't count, so that they never hold up a new one.
+        if (now - _outdatedSince < Delay || now - _lastSavedNewProblem < MinInterval)
         {
             return false;
         }
@@ -47,6 +64,7 @@ internal sealed class HealthReportSchedule
         _savedRecordingNumber = recordingNumber;
         _outdatedSince = null;
         _lastSaved = now;
+        _lastSavedNewProblem = now;
         return true;
     }
 

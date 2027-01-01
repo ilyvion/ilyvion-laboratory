@@ -7,6 +7,7 @@ public sealed class HealthReportScheduleTests
 {
     private const float Delay = HealthReportSchedule.Delay;
     private const float MinInterval = HealthReportSchedule.MinInterval;
+    private const float KnownProblemInterval = HealthReportSchedule.KnownProblemInterval;
 
     private readonly HealthReportSchedule _schedule = new();
 
@@ -112,16 +113,62 @@ public sealed class HealthReportScheduleTests
         Assert.False(_schedule.IsDueWhenQuitting(1, 5));
     }
 
-    // An error in every tick would otherwise cause a report every minute.
+    // An error in every tick must not cause constant saving, but after a crash, the report must not
+    // have the count and the exception from the first time either.
     [Fact]
-    public void AKnownProblemThatHappensAgainIsNotSavedWhileTheGameRuns()
+    public void AKnownProblemThatHappensAllTheTimeIsSavedOncePerLongInterval()
     {
         Assert.False(_schedule.IsDue(1, 1, 0f));
         Assert.True(_schedule.IsDue(1, 1, Delay));
 
-        for (var second = 1; second < 10 * (int)MinInterval; second++)
+        List<int> saved = [];
+        for (var second = 1; second <= 3 * (int)KnownProblemInterval; second++)
         {
-            Assert.False(_schedule.IsDue(1, 1 + second, Delay + second));
+            if (_schedule.IsDue(1, 1 + second, Delay + second))
+            {
+                saved.Add(second);
+            }
         }
+
+        var interval = (int)KnownProblemInterval;
+        Assert.Equal([interval, 2 * interval, 3 * interval], saved);
+    }
+
+    [Fact]
+    public void AKnownProblemThatHappensAgainOnceIsSavedOnce()
+    {
+        Assert.False(_schedule.IsDue(1, 1, 0f));
+        Assert.True(_schedule.IsDue(1, 1, Delay));
+
+        Assert.False(_schedule.IsDue(1, 2, 10f));
+        Assert.True(_schedule.IsDue(1, 2, Delay + KnownProblemInterval));
+        Assert.False(_schedule.IsDue(1, 2, 10f * KnownProblemInterval));
+        Assert.False(_schedule.IsDueWhenQuitting(1, 2));
+    }
+
+    [Fact]
+    public void AKnownProblemIsNotSavedSoonAfterANewOne()
+    {
+        Assert.False(_schedule.IsDue(1, 1, 0f));
+        Assert.True(_schedule.IsDue(1, 1, Delay));
+        Assert.False(_schedule.IsDue(2, 2, 200f));
+        Assert.True(_schedule.IsDue(2, 2, 200f + Delay));
+
+        Assert.False(_schedule.IsDue(2, 3, Delay + KnownProblemInterval));
+        Assert.True(_schedule.IsDue(2, 3, 200f + Delay + KnownProblemInterval));
+    }
+
+    // A crash often follows soon after a new problem, so a report about a known one must not make it
+    // wait longer.
+    [Fact]
+    public void SavingAKnownProblemDoesNotHoldUpANewOne()
+    {
+        Assert.False(_schedule.IsDue(1, 1, 0f));
+        Assert.True(_schedule.IsDue(1, 1, Delay));
+        var savedAgain = Delay + KnownProblemInterval;
+        Assert.True(_schedule.IsDue(1, 2, savedAgain));
+
+        Assert.False(_schedule.IsDue(2, 3, savedAgain + 1f));
+        Assert.True(_schedule.IsDue(2, 3, savedAgain + 1f + Delay));
     }
 }

@@ -7,9 +7,10 @@ namespace ilyvion.LaboratoryMod;
 
 /// <summary>
 /// Saves the health report while the game runs and when it closes, whenever a mod has a new problem,
-/// so that there is still one after the game has crashed or was restarted. When the game closes, a
-/// known problem that happened again is enough. Sessions have no report if they have no problems, or
-/// only ones that were there from the start and are in the latest earlier report.
+/// so that there is still one after the game has crashed or was restarted. A known problem that
+/// happened again is enough when the game closes, and every few minutes while it runs. Sessions have
+/// no report if they have no problems, or only ones that were there from the start and are in the
+/// latest earlier report.
 /// </summary>
 /// <param name="archive">Where the reports are kept.</param>
 /// <param name="guard">Turns the saving off if it keeps failing.</param>

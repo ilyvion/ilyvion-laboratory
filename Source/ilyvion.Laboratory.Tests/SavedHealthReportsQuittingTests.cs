@@ -67,15 +67,34 @@ internal sealed class SavedHealthReportsQuittingTests
 
         RecordFailure("second error");
         RecordFailure("third error");
-        session.Update(1000f);
-        session.Update(2000f);
+        session.Update(HealthReportSchedule.KnownProblemInterval);
         var whileRunning = ReportsIn(folder).Single().Text;
         Expect.IsTrue(
             whileRunning.Contains("first error", StringComparison.Ordinal),
-            $"Saved while the game runs: {whileRunning}"
+            $"Saved soon after the last report: {whileRunning}"
         );
 
         GameLifecycleQuittingTests.SimulateQuitting();
+
+        var saved = ReportsIn(folder).Single().Text;
+        Expect.IsTrue(saved.Contains("(3 times", StringComparison.Ordinal), saved);
+        Expect.IsTrue(saved.Contains("third error", StringComparison.Ordinal), saved);
+    }
+
+    // Regression guard: after a crash, the report had the first error and said that it happened once.
+    [Test]
+    public static void AKnownErrorThatHappenedAgainIsSavedWithItsCountWithoutQuitting()
+    {
+        using var restorer = PinState();
+        var folder = UseTempFolder(restorer);
+        var session = Session(folder, _start);
+        RecordFailure("first error");
+        session.Update(0f);
+        session.Update(HealthReportSchedule.Delay);
+
+        RecordFailure("second error");
+        RecordFailure("third error");
+        session.Update(HealthReportSchedule.Delay + HealthReportSchedule.KnownProblemInterval);
 
         var saved = ReportsIn(folder).Single().Text;
         Expect.IsTrue(saved.Contains("(3 times", StringComparison.Ordinal), saved);
