@@ -139,13 +139,7 @@ internal sealed class CacheMeter(Func<int> getMilliseconds)
     {
         var method = cache.Updater ?? FindCallingMethod();
         var owner = (method?.Module ?? typeof(CacheMeter).Module).Assembly;
-        var name =
-            cache.DebugName
-            ?? (
-                method != null
-                    ? ReadableNameExtensions.GetNameForAllTypes(method)
-                    : cache.GetType().Name
-            );
+        var name = cache.DebugName ?? NameFor(cache, method);
         if (!_countsBySource.TryGetValue((owner, name), out var counts))
         {
             counts = new Counts(owner, name);
@@ -153,6 +147,16 @@ internal sealed class CacheMeter(Func<int> getMilliseconds)
         }
         return counts;
     }
+
+    /// <summary>Makes a name for a cache that the mod hasn't given one.</summary>
+    /// <param name="cache">The cache.</param>
+    /// <param name="method">
+    /// The method that updates it or first used it. Without one, the cache is named after its type.
+    /// </param>
+    internal static string NameFor(IMeteredCache cache, MethodBase? method) =>
+        method != null
+            ? ReadableNameExtensions.GetNameForAllTypes(method)
+            : ReadableNameExtensions.GetReadableTypeName(cache.GetType());
 
     /// <summary>Finds the method that is using a cache.</summary>
     private static MethodBase? FindCallingMethod()

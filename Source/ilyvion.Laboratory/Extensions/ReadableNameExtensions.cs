@@ -97,7 +97,15 @@ public static class ReadableNameExtensions
     /// in, and can be followed by others.
     /// </param>
     /// <param name="showArguments">Whether the name has the type arguments that are known.</param>
-    private static string GetTypeName(Type type, Type[] arguments, bool showArguments)
+    /// <param name="alwaysShowOuter">
+    /// Whether the name also has those of the types it is nested in that aren't generic.
+    /// </param>
+    private static string GetTypeName(
+        Type type,
+        Type[] arguments,
+        bool showArguments,
+        bool alwaysShowOuter = false
+    )
     {
         var outer = type.DeclaringType;
         var outerCount = ArgumentsOf(outer).Length;
@@ -106,9 +114,21 @@ public static class ReadableNameExtensions
         var name =
             type.Name.Split('`')[0]
             + FormatArguments([.. arguments.Skip(outerCount).Take(ownCount)], showArguments);
-        return outer is { IsGenericType: true }
-            ? $"{GetTypeName(outer, arguments, showArguments)}.{name}"
+        return outer != null && (alwaysShowOuter || outer.IsGenericType)
+            ? $"{GetTypeName(outer, arguments, showArguments, alwaysShowOuter)}.{name}"
             : name;
+    }
+
+    /// <summary>
+    /// Gets the name of a type with its namespace and all types it is nested in, such as
+    /// 'MyMod.Outer.MyCache&lt;Foo&gt;', to tell types with the same name apart.
+    /// </summary>
+    /// <param name="type">The type. One that the compiler generated keeps its own name.</param>
+    /// <param name="showArguments">Whether the name has the type arguments that are known.</param>
+    internal static string GetFullTypeName(Type type, bool showArguments = true)
+    {
+        var name = GetTypeName(type, ArgumentsOf(type), showArguments, alwaysShowOuter: true);
+        return string.IsNullOrEmpty(type.Namespace) ? name : $"{type.Namespace}.{name}";
     }
 
     private static string FormatArguments(Type[] arguments, bool showArguments) =>
@@ -126,11 +146,39 @@ public static class ReadableNameExtensions
             ? IsKnown(element)
             : !argument.IsGenericParameter && argument.FullName != "System.__Canon";
 
-    private static string GetArgumentName(Type argument) =>
+    /// <summary>
+    /// Gets the name of a type the way that it is written in C# as a type argument or the type of a
+    /// parameter, such as 'int', 'Foo?' or 'List&lt;string&gt;'.
+    /// </summary>
+    internal static string GetArgumentName(Type argument) =>
         argument.GetElementType() is { } element
             // The name of an array is that of its element type with brackets behind it.
             ? GetArgumentName(element) + argument.Name[element.Name.Length..]
-            : GetReadableTypeName(argument);
+        : argument.IsGenericParameter ? argument.Name
+        : Nullable.GetUnderlyingType(argument) is { } underlying ? $"{GetArgumentName(underlying)}?"
+        : _keywords.TryGetValue(argument, out var keyword) ? keyword
+        : GetReadableTypeName(argument);
+
+    /// <summary>The types that C# has a keyword for, which .NET has no list of.</summary>
+    private static readonly Dictionary<Type, string> _keywords = new()
+    {
+        [typeof(bool)] = "bool",
+        [typeof(byte)] = "byte",
+        [typeof(sbyte)] = "sbyte",
+        [typeof(char)] = "char",
+        [typeof(decimal)] = "decimal",
+        [typeof(double)] = "double",
+        [typeof(float)] = "float",
+        [typeof(int)] = "int",
+        [typeof(uint)] = "uint",
+        [typeof(long)] = "long",
+        [typeof(ulong)] = "ulong",
+        [typeof(short)] = "short",
+        [typeof(ushort)] = "ushort",
+        [typeof(object)] = "object",
+        [typeof(string)] = "string",
+        [typeof(void)] = "void",
+    };
 
     /// <summary>
     /// Gets the name of a field, or that of the property that the compiler generated it for.

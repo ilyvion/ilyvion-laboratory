@@ -1,6 +1,8 @@
 // AppliedPatches.cs
 // Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
+using ilyvion.Laboratory.Extensions;
+
 namespace ilyvion.Laboratory;
 
 /// <summary>
@@ -294,7 +296,14 @@ internal static class AppliedPatches
     /// <summary>
     /// The full name of <paramref name="method"/>, with its parameters to tell overloads apart.
     /// </summary>
-    internal static string NameOf(MethodBase method) =>
-        $"{method.DeclaringType?.FullDescription()}.{method.Name}"
-        + $"({string.Join(", ", method.GetParameters().Select(p => p.ParameterType.Name))})";
+    internal static string NameOf(MethodBase method)
+    {
+        var type = method.DeclaringType is { } declaringType
+            ? ReadableNameExtensions.GetFullTypeName(declaringType)
+            : "";
+        var parameters = method
+            .GetParameters()
+            .Select(p => ReadableNameExtensions.GetArgumentName(p.ParameterType));
+        return $"{type}.{method.Name}({string.Join(", ", parameters)})";
+    }
 }

@@ -330,8 +330,8 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
 
     [Fact]
     [WarningsExpected(
-        $@"{BodyLog} Immediate RepeatedFailureTests\.FailsGeneric<Int32>\(-?\d+\):",
-        $@"{BodyLog} Immediate RepeatedFailureTests\.FailsGeneric<String>\(-?\d+\):"
+        $@"{BodyLog} Immediate RepeatedFailureTests\.FailsGeneric<int>\(-?\d+\):",
+        $@"{BodyLog} Immediate RepeatedFailureTests\.FailsGeneric<string>\(-?\d+\):"
     )]
     public void AGenericCoroutineIsOneProblemForAllItsTypes()
     {
@@ -340,7 +340,7 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
 
         Assert.Equal(
             [
-                "Coroutine RepeatedFailureTests.FailsGeneric<String> failed (2 times, this is the latest):",
+                "Coroutine RepeatedFailureTests.FailsGeneric<string> failed (2 times, this is the latest):",
             ],
             FirstLines()
         );
@@ -356,8 +356,8 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
 
     [Fact]
     [WarningsExpected(
-        @"A delayed call of Generic<Int32>\.Throws threw an exception:",
-        @"A delayed call of Generic<String>\.Throws threw an exception:"
+        @"A delayed call of Generic<int>\.Throws threw an exception:",
+        @"A delayed call of Generic<string>\.Throws threw an exception:"
     )]
     public void AGenericCallbackThatRunsLaterIsOneProblemForAllItsTypes() =>
         WithScheduler(scheduler =>
@@ -368,15 +368,15 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
             scheduler.Tick();
 
             Assert.Equal(
-                ["A delayed call of Generic<String>.Throws failed (2 times, this is the latest):"],
+                ["A delayed call of Generic<string>.Throws failed (2 times, this is the latest):"],
                 FirstLines()
             );
         });
 
     [Fact]
     [ErrorsExpected(
-        @"Generic<Int32>\.Throws, which is called every",
-        @"Generic<String>\.Throws, which is called every"
+        @"Generic<int>\.Throws, which is called every",
+        @"Generic<string>\.Throws, which is called every"
     )]
     public void AGenericCallbackThatRunsRegularlyIsOneProblemForAllItsTypes() =>
         WithScheduler(scheduler =>
@@ -390,16 +390,16 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
             scheduler.Tick();
 
             Assert.Equal(
-                ["A regular call of Generic<String>.Throws failed (2 times, this is the latest):"],
+                ["A regular call of Generic<string>.Throws failed (2 times, this is the latest):"],
                 FirstLines()
             );
         });
 
     [Fact]
     [ErrorsExpected(
-        @"The action Generic<Int32>\.Throws, for a test, failed",
-        @"The action Generic<String>\.Throws, for a test, failed",
-        @"The callback Generic<Int32>\.Throws \(Test\) failed"
+        @"The action Generic<int>\.Throws, for a test, failed",
+        @"The action Generic<string>\.Throws, for a test, failed",
+        @"The callback Generic<int>\.Throws \(Test\) failed"
     )]
     public void AGenericActionIsOneProblemForAllItsTypes()
     {
@@ -409,8 +409,8 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
 
         Assert.Equal(
             [
-                "Generic<String>.Throws (for a test) failed (2 times, this is the latest):",
-                "Generic<Int32>.Throws (Test) failed:",
+                "Generic<string>.Throws (for a test) failed (2 times, this is the latest):",
+                "Generic<int>.Throws (Test) failed:",
             ],
             FirstLines()
         );
@@ -418,8 +418,8 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
 
     [Fact]
     [WarningsExpected(
-        @"Updating the value from Generic<Int32>\.Update failed;",
-        @"Updating the value from Generic<String>\.Update failed;",
+        @"Updating the value from Generic<int>\.Update failed;",
+        @"Updating the value from Generic<string>\.Update failed;",
         UpdateLog
     )]
     public void AGenericUpdaterIsOneProblemForAllItsTypes()
@@ -431,7 +431,7 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
 
         Assert.Equal(
             [
-                "Updating the value from Generic<String>.Update fails, its previous value is kept "
+                "Updating the value from Generic<string>.Update fails, its previous value is kept "
                     + "(2 times, this is the latest):",
             ],
             FirstLines()

@@ -175,7 +175,7 @@ public sealed class BackCompatConversionsTests : IDisposable
         }
 
         Assert.StartsWith(
-            $"Error in the custom type replacement Generic<String>.Replace for class '{ClassName}'",
+            $"Error in the custom type replacement Generic<string>.Replace for class '{ClassName}'",
             Assert.Single(registry.GetEvents()).ReportText,
             StringComparison.Ordinal
         );

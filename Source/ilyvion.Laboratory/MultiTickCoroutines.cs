@@ -1879,7 +1879,7 @@ internal sealed class ResumeWithTimeout(IResumeCondition condition, int ticks)
         || (
             _ticksLeft-- <= 0
                 ? throw new TimeoutException(
-                    $"{Condition.GetType().Name} was not met within {_ticks} ticks"
+                    $"{CodeName.Of(Condition.GetType()).WithTypes} was not met within {_ticks} ticks"
                 )
                 : false
         );

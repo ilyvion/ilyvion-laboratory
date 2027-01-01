@@ -119,6 +119,13 @@ public sealed class CacheMeterTests : CoroutineTestBase
     }
 
     [Fact]
+    public void ACacheThatNoMethodIsKnownForIsNamedAfterItsTypeAsInCode() =>
+        Assert.Equal(
+            "LruCache<string, int?>",
+            CacheMeter.NameFor(new LruCache<string, int?>(1), method: null)
+        );
+
+    [Fact]
     public void AValueFirstUsedInACoroutineIsNamedAfterTheCoroutine()
     {
         var cached = new CachedValue<int>(0, updated: true);

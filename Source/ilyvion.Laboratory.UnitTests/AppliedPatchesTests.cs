@@ -1,5 +1,5 @@
 // AppliedPatchesTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory.UnitTests;
 
@@ -122,6 +122,40 @@ public sealed class AppliedPatchesTests : IDisposable
         Assert.Equal(
             new PatchedMethod(method, $"{ClassName}.Current(): prefix", null, false),
             Assert.Single(AppliedPatches.Describe([set])[set])
+        );
+    }
+
+    private static class Generic<T>
+    {
+        internal static void TakeMany(
+            int number,
+            float? optional,
+            List<string> list,
+            T[] array,
+            T value
+        ) => _ = (number, optional, list, array, value);
+    }
+
+    private static void TakeReference(ref int number) => number++;
+
+    [Fact]
+    public void TheTypesInTheNameOfAMethodAreWrittenAsInCode()
+    {
+        Assert.Equal(
+            $"{ClassName}.Generic<string>.TakeMany(int, float?, List<string>, string[], string)",
+            AppliedPatches.NameOf(
+                AccessTools.Method(typeof(Generic<string>), nameof(Generic<>.TakeMany))!
+            )
+        );
+        Assert.Equal(
+            $"{ClassName}.Generic<>.TakeMany(int, float?, List<string>, T[], T)",
+            AppliedPatches.NameOf(
+                AccessTools.Method(typeof(Generic<>), nameof(Generic<>.TakeMany))!
+            )
+        );
+        Assert.Equal(
+            $"{ClassName}.TakeReference(int&)",
+            AppliedPatches.NameOf(Method(nameof(TakeReference)))
         );
     }
 

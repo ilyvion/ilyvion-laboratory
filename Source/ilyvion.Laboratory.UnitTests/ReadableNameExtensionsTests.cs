@@ -192,7 +192,7 @@ public sealed class ReadableNameExtensionsTests
     public void GenericClassesHaveTheirTypeArguments()
     {
         AssertNames(
-            "Generic<Int32>.Method",
+            "Generic<int>.Method",
             "Generic<>.Method",
             ((Func<Type>)Generic<int>.Method).Method
         );
@@ -226,7 +226,7 @@ public sealed class ReadableNameExtensionsTests
     public void GenericMethodsHaveTheirTypeArguments()
     {
         AssertNames(
-            $"{ClassName}.GenericMethod<Int32>",
+            $"{ClassName}.GenericMethod<int>",
             $"{ClassName}.GenericMethod<>",
             ((Func<Type>)GenericMethod<int>).Method
         );
@@ -236,17 +236,17 @@ public sealed class ReadableNameExtensionsTests
             ((Func<Type>)GenericMethod<Foo>).Method
         );
         AssertNames(
-            "Generic<Foo>.Lambda<String>",
+            "Generic<Foo>.Lambda<string>",
             "Generic<>.Lambda<>",
             Generic<Foo>.Lambda("captured").Method
         );
         AssertNames(
-            "Generic<Foo>.LambdaWithoutClosure<String>",
+            "Generic<Foo>.LambdaWithoutClosure<string>",
             "Generic<>.LambdaWithoutClosure<>",
             Generic<Foo>.LambdaWithoutClosure<string>().Method
         );
         AssertNames(
-            "Generic<Foo>.GenericIterator<String>",
+            "Generic<Foo>.GenericIterator<string>",
             "Generic<>.GenericIterator<>",
             MoveNextOf(Generic<Foo>.GenericIterator<string>())
         );
@@ -261,7 +261,7 @@ public sealed class ReadableNameExtensionsTests
             ((Func<Type>)new Generic<Foo>.Nested().Method).Method
         );
         AssertNames(
-            "Generic<Foo>.GenericNested<Int32>.Method",
+            "Generic<Foo>.GenericNested<int>.Method",
             "Generic<>.GenericNested<>.Method",
             ((Func<Type>)new Generic<Foo>.GenericNested<int>().Method).Method
         );
@@ -272,8 +272,15 @@ public sealed class ReadableNameExtensionsTests
     [InlineData(typeof(Generic<List<Foo>[,]>), "Generic<List<Foo>[,]>")]
     [InlineData(
         typeof(Dictionary<string, Generic<Foo>.Nested>),
-        "Dictionary<String, Generic<Foo>.Nested>"
+        "Dictionary<string, Generic<Foo>.Nested>"
     )]
+    [InlineData(typeof(Generic<int?>), "Generic<int?>")]
+    [InlineData(typeof(Generic<DayOfWeek?[]>), "Generic<DayOfWeek?[]>")]
+    [InlineData(typeof(Generic<List<bool>>), "Generic<List<bool>>")]
+    [InlineData(typeof(Generic<object[]>), "Generic<object[]>")]
+    // An enum has the type code of the integer that it is stored as.
+    [InlineData(typeof(Generic<DayOfWeek>), "Generic<DayOfWeek>")]
+    [InlineData(typeof(Generic<IntPtr>), "Generic<IntPtr>")]
     [InlineData(typeof(Generic<>), "Generic<>")]
     [InlineData(typeof(Dictionary<,>), "Dictionary<,>")]
     [InlineData(typeof(Generic<>.GenericNested<>), "Generic<>.GenericNested<>")]

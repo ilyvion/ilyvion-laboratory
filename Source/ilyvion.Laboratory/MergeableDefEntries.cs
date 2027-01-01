@@ -1,5 +1,7 @@
 // MergeableDefEntries.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
+
+using ilyvion.Laboratory.Extensions;
 
 namespace ilyvion.Laboratory;
 
@@ -46,11 +48,15 @@ internal static class MergeableDefEntries
             catch (Exception e)
 #pragma warning restore CA1031
             {
-                var name = $"Merging {sameClass.Key.FullName}";
-                DiagnosticsRegistry.Current.Record(
-                    new FeatureFailedEvent(name, e, isTurnedOff: false, [sameClass.Key.Assembly])
+                var type = sameClass.Key;
+                CodeName name = new(
+                    $"Merging {ReadableNameExtensions.GetFullTypeName(type, showArguments: false)}",
+                    $"Merging {ReadableNameExtensions.GetFullTypeName(type)}"
                 );
-                Logger.LogError($"{name} on {owner} failed:\n{e}");
+                DiagnosticsRegistry.Current.Record(
+                    new FeatureFailedEvent(name, e, isTurnedOff: false, [type.Assembly])
+                );
+                Logger.LogError($"{name.WithTypes} on {owner} failed:\n{e}");
             }
         }
     }

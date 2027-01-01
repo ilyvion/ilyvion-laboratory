@@ -1,5 +1,5 @@
 // TimeoutAndTaskConditionTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory.UnitTests;
 
@@ -52,6 +52,21 @@ public sealed class TimeoutAndTaskConditionTests : CoroutineTestBase
             var exception = Assert.IsType<TimeoutException>(waiter.Exception);
             Assert.Contains("ResumeWhenTrue", exception.Message, StringComparison.Ordinal);
         });
+
+    private sealed class NeverMet<T> : IResumeCondition
+    {
+        public bool ShouldResume() => false;
+    }
+
+    [Fact]
+    public void TheTimeoutOfAGenericConditionNamesItWithItsTypes()
+    {
+        var condition = new NeverMet<int>().WithTimeout(0);
+
+        var exception = Assert.Throws<TimeoutException>(() => _ = condition.ShouldResume());
+
+        Assert.Equal("NeverMet<int> was not met within 0 ticks", exception.Message);
+    }
 
     [Theory]
     [InlineData(1)]

@@ -183,7 +183,7 @@ public sealed class CoroutineResultTests : CoroutineTestBase
             var handle = CoroutineScheduler.StartCoroutine<int>(result => Gives(result, 5));
 
             Assert.StartsWith(
-                $"{nameof(CoroutineResultTests)}.{nameof(Gives)}<Int32>(",
+                $"{nameof(CoroutineResultTests)}.{nameof(Gives)}<int>(",
                 handle.DebugHandle,
                 StringComparison.Ordinal
             );

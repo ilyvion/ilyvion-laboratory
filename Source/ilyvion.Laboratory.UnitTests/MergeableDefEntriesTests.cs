@@ -1,5 +1,5 @@
 // MergeableDefEntriesTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory.UnitTests;
 
@@ -42,12 +42,15 @@ public sealed class MergeableDefEntriesTests : IDisposable
     {
         DiagnosticsRegistry.Current = _registry;
         Logger.ErrorOutput = _errors.Add;
+        // Finding the real names needs the game.
+        InvolvedPatches.NameOfMod = _ => null;
     }
 
     public void Dispose()
     {
         DiagnosticsRegistry.Current = _original;
         Logger.ResetOutputs();
+        InvolvedPatches.ResetNameOfMod();
     }
 
     private static string Merge(params object?[] entries)
@@ -114,5 +117,68 @@ public sealed class MergeableDefEntriesTests : IDisposable
         Assert.Contains("Entry on SomeDef failed", error, StringComparison.Ordinal);
         var failure = Assert.IsType<FeatureFailedEvent>(Assert.Single(_registry.GetEvents()));
         Assert.Equal(typeof(Entry).Assembly, Assert.Single(failure.Sources));
+    }
+
+    private sealed class GenericEntry<T> : IMergeableDefEntry
+    {
+        public int Priority => 0;
+
+        public bool CanMerge(IMergeableDefEntry other) => true;
+
+        public void Merge(IMergeableDefEntry other) =>
+            throw new InvalidOperationException(typeof(T).Name);
+    }
+
+    private static class Other
+    {
+        internal sealed class GenericEntry<T> : IMergeableDefEntry
+        {
+            public int Priority => 0;
+
+            public bool CanMerge(IMergeableDefEntry other) => true;
+
+            public void Merge(IMergeableDefEntry other) =>
+                throw new InvalidOperationException(typeof(T).Name);
+        }
+    }
+
+    [Fact]
+    public void FailuresOfAGenericClassAreOneProblemThatNamesTheLatestTypes()
+    {
+        const string name =
+            $"Merging ilyvion.Laboratory.UnitTests.{nameof(MergeableDefEntriesTests)}";
+
+        _ = Merge(new GenericEntry<int>(), new GenericEntry<int>());
+        _ = Merge(new GenericEntry<string>(), new GenericEntry<string>());
+        // A class with the same name in another class is a different problem.
+        _ = Merge(new Other.GenericEntry<int>(), new Other.GenericEntry<int>());
+
+        Assert.Equal(3, _errors.Count);
+        Assert.Contains(
+            $"{name}.GenericEntry<int> on SomeDef failed",
+            _errors[0],
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            $"{name}.GenericEntry<string> on SomeDef failed",
+            _errors[1],
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            $"{name}.Other.GenericEntry<int> on SomeDef failed",
+            _errors[2],
+            StringComparison.Ordinal
+        );
+        var failures = _registry.GetEvents().Cast<FeatureFailedEvent>().ToList();
+        Assert.Equal(2, failures.Count);
+        Assert.Contains(
+            failures,
+            failure =>
+                failure.Count == 2
+                && failure.ReportText.StartsWith(
+                    $"{name}.GenericEntry<string> failed",
+                    StringComparison.Ordinal
+                )
+        );
     }
 }
