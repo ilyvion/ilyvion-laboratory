@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<LanguageData>
+    <!-- Short names of keys as they are written on the keyboard. Mods put them in their own texts, such as 'Ctrl+click'. -->
+    <ilyvion.Laboratory.ModifierKey.Control>Ctrl</ilyvion.Laboratory.ModifierKey.Control>
+    <!-- The Command key on macOS, which is used there in place of Ctrl -->
+    <ilyvion.Laboratory.ModifierKey.Command>Cmd</ilyvion.Laboratory.ModifierKey.Command>
+</LanguageData>
