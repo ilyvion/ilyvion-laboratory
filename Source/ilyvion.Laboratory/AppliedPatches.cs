@@ -301,9 +301,7 @@ internal static class AppliedPatches
         var type = method.DeclaringType is { } declaringType
             ? ReadableNameExtensions.GetFullTypeName(declaringType)
             : "";
-        var parameters = method
-            .GetParameters()
-            .Select(p => ReadableNameExtensions.GetArgumentName(p.ParameterType));
+        var parameters = method.GetParameters().Select(ReadableNameExtensions.GetParameterTypeName);
         return $"{type}.{method.Name}({string.Join(", ", parameters)})";
     }
 }

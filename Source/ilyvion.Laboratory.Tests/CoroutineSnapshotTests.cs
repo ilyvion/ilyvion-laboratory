@@ -1,5 +1,5 @@
 // CoroutineSnapshotTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using DevTools.Testing;
 using ilyvion.LaboratoryMod;
@@ -80,6 +80,27 @@ internal sealed class CoroutineSnapshotTests
             Expect.IsFalse(snapshots[2].IsStarted);
             Expect.IsTrue(snapshots[2].ResumeConditionType == null);
             Expect.AreEqual("", DebugActions.DescribeWait(snapshots[2]));
+        });
+
+    private sealed class NeverMet<T> : IResumeCondition
+    {
+        private readonly bool _isMet = typeof(T) == typeof(void);
+
+        public bool ShouldResume() => _isMet;
+    }
+
+    // .NET's own name for the condition is 'NeverMet`1'.
+    [Test]
+    public static void AConditionOfAModIsDescribedWithItsNameInCode() =>
+        LeavingGameCoroutinesTests.WithGame(manager =>
+        {
+            _ = MultiTickCoroutineManager.StartCoroutine([new NeverMet<int>()]);
+            manager.GameComponentTick();
+
+            Expect.AreEqual(
+                "NeverMet<int>",
+                DebugActions.DescribeWait(MultiTickCoroutineManager.GetCoroutineSnapshots()[0])
+            );
         });
 
     [Test]

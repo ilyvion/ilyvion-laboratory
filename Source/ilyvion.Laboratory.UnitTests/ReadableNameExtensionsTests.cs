@@ -281,6 +281,23 @@ public sealed class ReadableNameExtensionsTests
     // An enum has the type code of the integer that it is stored as.
     [InlineData(typeof(Generic<DayOfWeek>), "Generic<DayOfWeek>")]
     [InlineData(typeof(Generic<IntPtr>), "Generic<IntPtr>")]
+    // .NET writes the brackets of arrays of arrays in the opposite order.
+    [InlineData(typeof(Generic<int[][,]>), "Generic<int[][,]>")]
+    [InlineData(typeof(Generic<Foo[,,][][,]>), "Generic<Foo[,,][][,]>")]
+    [InlineData(typeof(Generic<(int, string)>), "Generic<(int, string)>")]
+    [InlineData(typeof(Generic<(int, Foo[])?[]>), "Generic<(int, Foo[])?[]>")]
+    [InlineData(typeof(Generic<((int, int), Foo)>), "Generic<((int, int), Foo)>")]
+    // C# has no other way to write a tuple with one element.
+    [InlineData(typeof(Generic<ValueTuple<int>>), "Generic<ValueTuple<int>>")]
+    // .NET keeps the elements from the eighth on in another tuple.
+    [InlineData(
+        typeof(Generic<(int, int, int, int, int, int, int, string)>),
+        "Generic<(int, int, int, int, int, int, int, string)>"
+    )]
+    [InlineData(
+        typeof(Generic<(int, int, int, int, int, int, int, string, Foo)>),
+        "Generic<(int, int, int, int, int, int, int, string, Foo)>"
+    )]
     [InlineData(typeof(Generic<>), "Generic<>")]
     [InlineData(typeof(Dictionary<,>), "Dictionary<,>")]
     [InlineData(typeof(Generic<>.GenericNested<>), "Generic<>.GenericNested<>")]

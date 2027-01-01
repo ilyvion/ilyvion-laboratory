@@ -1,5 +1,7 @@
 // OtherModMembers.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
+
+using ilyvion.Laboratory.Extensions;
 
 namespace ilyvion.Laboratory;
 
@@ -80,7 +82,7 @@ public sealed class OtherModMembers
                     "method",
                     parameters == null
                         ? name
-                        : $"{name}({string.Join(", ", parameters.Select(p => p.Name))})"
+                        : $"{name}({string.Join(", ", parameters.Select(ReadableNameExtensions.GetArgumentName))})"
                 )
             );
     }

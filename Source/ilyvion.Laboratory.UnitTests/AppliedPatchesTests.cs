@@ -136,7 +136,17 @@ public sealed class AppliedPatchesTests : IDisposable
         ) => _ = (number, optional, list, array, value);
     }
 
-    private static void TakeReference(ref int number) => number++;
+    private static void TakeReferences(
+        ref int changed,
+        in float? read,
+        out List<string>[] made,
+        ref (int, string) pair
+    )
+    {
+        changed++;
+        made = [];
+        pair = ((int)(read ?? 0), "");
+    }
 
     [Fact]
     public void TheTypesInTheNameOfAMethodAreWrittenAsInCode()
@@ -154,8 +164,8 @@ public sealed class AppliedPatchesTests : IDisposable
             )
         );
         Assert.Equal(
-            $"{ClassName}.TakeReference(int&)",
-            AppliedPatches.NameOf(Method(nameof(TakeReference)))
+            $"{ClassName}.TakeReferences(ref int, in float?, out List<string>[], ref (int, string))",
+            AppliedPatches.NameOf(Method(nameof(TakeReferences)))
         );
     }
 

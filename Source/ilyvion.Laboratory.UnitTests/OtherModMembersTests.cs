@@ -1,5 +1,5 @@
 // OtherModMembersTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory.UnitTests;
 
@@ -93,10 +93,14 @@ public sealed class OtherModMembersTests
                 .Message
         );
         Assert.Equal(
-            $"Other mod: {TraderName} has no method named Trade(Int32, String)",
+            $"Other mod: {TraderName} has no method named Trade(int, List<string>)",
             Assert
                 .Throws<MissingMethodException>(() =>
-                    _members.RequireMethod(typeof(Trader), "Trade", [typeof(int), typeof(string)])
+                    _members.RequireMethod(
+                        typeof(Trader),
+                        "Trade",
+                        [typeof(int), typeof(List<string>)]
+                    )
                 )
                 .Message
         );

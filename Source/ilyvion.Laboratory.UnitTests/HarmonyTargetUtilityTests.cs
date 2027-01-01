@@ -1,5 +1,5 @@
 // HarmonyTargetUtilityTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory.UnitTests;
 
@@ -142,6 +142,35 @@ public sealed class HarmonyTargetUtilityTests
         );
         Assert.True(errors[0].Contains(".InnerTarget", StringComparison.Ordinal));
         Assert.True(errors[0].Contains(".InnerOther", StringComparison.Ordinal));
+    }
+
+    private static class Generic<T>
+    {
+        internal static Type First() => typeof(T);
+
+        internal static Type Second() => typeof(T);
+    }
+
+    [Fact]
+    public static void ExpectSingleNamesTheTypesOfSeveralMethodsAsInCode()
+    {
+        List<string> errors = [];
+
+        _ = HarmonyTargetUtility.ExpectSingle(
+            [
+                ((Func<Type>)Generic<int>.First).Method,
+                ((Func<Type>)Generic<List<string>>.Second).Method,
+            ],
+            "patch Generic",
+            errors.Add
+        );
+
+        const string className = "ilyvion.Laboratory.UnitTests.HarmonyTargetUtilityTests";
+        Assert.Equal(
+            "Could not patch Generic, expected exactly one target method but found 2: "
+                + $"{className}.Generic<int>.First, {className}.Generic<List<string>>.Second",
+            Assert.Single(errors)
+        );
     }
 
     [Fact]

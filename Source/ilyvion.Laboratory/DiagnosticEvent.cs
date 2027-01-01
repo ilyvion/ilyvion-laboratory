@@ -1,6 +1,8 @@
 // DiagnosticEvent.cs
 // Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
+using ilyvion.Laboratory.Extensions;
+
 namespace ilyvion.Laboratory;
 
 /// <summary>
@@ -168,7 +170,11 @@ internal sealed class SkippedPatchEvent(
 
     private readonly string _names = string.Join(
         ", ",
-        methods.Select(m => $"{m.DeclaringType?.FullDescription()}.{m.Name}")
+        methods.Select(m =>
+            m.DeclaringType is { } type
+                ? $"{ReadableNameExtensions.GetFullTypeName(type)}.{m.Name}"
+                : m.Name
+        )
     );
 
     internal override string ReportText =>

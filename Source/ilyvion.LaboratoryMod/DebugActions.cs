@@ -1,8 +1,9 @@
 // DebugActions.cs
-// Copyright (c) 2024–2026 Alexander Krivács Schrøder
+// Copyright (c) 2024–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory;
 using ilyvion.Laboratory.Coroutines;
+using ilyvion.Laboratory.Extensions;
 #if !v1_3 && !v1_4
 using LudeonTK;
 #endif
@@ -96,7 +97,9 @@ internal static class DebugActions
         {
             return awaited;
         }
-        var description = snapshot.ResumeConditionType?.Name ?? "";
+        var description = snapshot.ResumeConditionType is { } condition
+            ? ReadableNameExtensions.GetReadableTypeName(condition)
+            : "";
         var details = snapshot.PredicateName ?? string.Join(", ", snapshot.AwaitedDebugHandles);
         return details.Length == 0 ? description : $"{description} ({details})";
     }

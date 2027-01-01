@@ -148,16 +148,76 @@ public static class ReadableNameExtensions
 
     /// <summary>
     /// Gets the name of a type the way that it is written in C# as a type argument or the type of a
-    /// parameter, such as 'int', 'Foo?' or 'List&lt;string&gt;'.
+    /// parameter, such as 'int', 'Foo?', '(int, string)' or 'List&lt;string&gt;'. A reference, which
+    /// only <see cref="GetParameterTypeName"/> can name as in C#, is like 'int&amp;'.
     /// </summary>
-    internal static string GetArgumentName(Type argument) =>
-        argument.GetElementType() is { } element
-            // The name of an array is that of its element type with brackets behind it.
-            ? GetArgumentName(element) + argument.Name[element.Name.Length..]
-        : argument.IsGenericParameter ? argument.Name
-        : Nullable.GetUnderlyingType(argument) is { } underlying ? $"{GetArgumentName(underlying)}?"
-        : _keywords.TryGetValue(argument, out var keyword) ? keyword
-        : GetReadableTypeName(argument);
+    internal static string GetArgumentName(Type argument)
+    {
+        // The name of an array is that of its element type with brackets behind it. C# has the
+        // brackets of the outer array first, but .NET those of the inner one.
+        var brackets = "";
+        while (argument.IsArray && argument.GetElementType() is { } item)
+        {
+            brackets += argument.Name[item.Name.Length..];
+            argument = item;
+        }
+
+        var name =
+            argument.GetElementType() is { } element
+                ? GetArgumentName(element) + argument.Name[element.Name.Length..]
+            : argument.IsGenericParameter ? argument.Name
+            : Nullable.GetUnderlyingType(argument) is { } underlying
+                ? $"{GetArgumentName(underlying)}?"
+            : _keywords.TryGetValue(argument, out var keyword) ? keyword
+            : GetTupleElements(argument) is { Count: > 1 } elements && elements.TrueForAll(IsKnown)
+                ? $"({string.Join(", ", elements.Select(GetArgumentName))})"
+            : GetReadableTypeName(argument);
+        return name + brackets;
+    }
+
+    /// <summary>
+    /// Gets the name of the type of a parameter the way that it is written in C#, such as 'int' or
+    /// 'ref int'.
+    /// </summary>
+    internal static string GetParameterTypeName(ParameterInfo parameter)
+    {
+        var type = parameter.ParameterType;
+        if (!type.IsByRef || type.GetElementType() is not { } referenced)
+        {
+            return GetArgumentName(type);
+        }
+
+        var keyword = (parameter.IsIn, parameter.IsOut) switch
+        {
+            (true, false) => "in",
+            (false, true) => "out",
+            _ => "ref",
+        };
+        return $"{keyword} {GetArgumentName(referenced)}";
+    }
+
+    /// <summary>
+    /// The types of the elements of a tuple, or an empty list if <paramref name="type"/> isn't one.
+    /// </summary>
+    private static List<Type> GetTupleElements(Type type)
+    {
+        const int MaxOwnElements = 7;
+        if (
+            type.Namespace != nameof(System)
+            || !type.Name.StartsWith("ValueTuple`", StringComparison.Ordinal)
+        )
+        {
+            return [];
+        }
+
+        // The elements that don't fit are in another tuple, which is the last type argument.
+        var arguments = ArgumentsOf(type);
+        return
+            arguments.Length > MaxOwnElements
+            && GetTupleElements(arguments[MaxOwnElements]) is { Count: > 0 } rest
+            ? [.. arguments.Take(MaxOwnElements), .. rest]
+            : [.. arguments];
+    }
 
     /// <summary>The types that C# has a keyword for, which .NET has no list of.</summary>
     private static readonly Dictionary<Type, string> _keywords = new()
