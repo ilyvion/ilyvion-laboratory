@@ -1,5 +1,5 @@
 // DisplayTextTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using DevTools.Testing;
 using ilyvion.LaboratoryMod;
@@ -90,6 +90,8 @@ internal sealed class DisplayTextTests
         [
             .. Enum.GetValues<CoroutinePart>()
                 .Select(part => new CoroutineFailedEvent(Name, part, _exception, [])),
+            .. Enum.GetValues<DelayedCallFailure>()
+                .Select(failure => new DelayedCallFailedEvent(Name, failure, _exception, [])),
             .. Enum.GetValues<RecurringCallbackFailure>()
                 .Select(failure => new RecurringCallbackFailedEvent(Name, failure, _exception, [])),
             new FeatureFailedEvent(Name, _exception, isTurnedOff: false, []),

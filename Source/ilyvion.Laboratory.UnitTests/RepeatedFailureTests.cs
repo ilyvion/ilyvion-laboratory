@@ -356,8 +356,8 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
 
     [Fact]
     [WarningsExpected(
-        $@"{BodyLog} Generic<Int32>\.Throws:",
-        $@"{BodyLog} Generic<String>\.Throws:"
+        @"A delayed call of Generic<Int32>\.Throws threw an exception:",
+        @"A delayed call of Generic<String>\.Throws threw an exception:"
     )]
     public void AGenericCallbackThatRunsLaterIsOneProblemForAllItsTypes() =>
         WithScheduler(scheduler =>
@@ -368,7 +368,7 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
             scheduler.Tick();
 
             Assert.Equal(
-                ["Coroutine Generic<String>.Throws failed (2 times, this is the latest):"],
+                ["A delayed call of Generic<String>.Throws failed (2 times, this is the latest):"],
                 FirstLines()
             );
         });
@@ -539,8 +539,8 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
 
     [Fact]
     [WarningsExpected(
-        $@"{BodyLog} RepeatedFailureTests\.{nameof(LambdasOfTheSameMethodThatRunLaterAreDifferentProblems)}:",
-        $@"{BodyLog} RepeatedFailureTests\.{nameof(LambdasOfTheSameMethodThatRunLaterAreDifferentProblems)} #2:"
+        $@"A delayed call of RepeatedFailureTests\.{nameof(LambdasOfTheSameMethodThatRunLaterAreDifferentProblems)} threw",
+        $@"A delayed call of RepeatedFailureTests\.{nameof(LambdasOfTheSameMethodThatRunLaterAreDifferentProblems)} #2 threw"
     )]
     public void LambdasOfTheSameMethodThatRunLaterAreDifferentProblems() =>
         WithScheduler(scheduler =>

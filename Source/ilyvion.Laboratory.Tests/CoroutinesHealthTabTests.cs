@@ -170,6 +170,40 @@ internal sealed class CoroutinesHealthTabTests
         ]);
     }
 
+    private static void FailsLater() => throw new InvalidOperationException("expected");
+
+    // Regression guard: the window said that a coroutine had stopped, which nobody had started.
+    [Test]
+    [WarningsAllowed("A delayed call of CoroutinesHealthTabTests.FailsLater")]
+    [ErrorsAllowed("The failed callback of CoroutinesHealthTabTests.FailsLater")]
+    public static IEnumerator AFailedDelayedCallIsNotShownAsACoroutine()
+    {
+        using var restorer = PinState();
+        var scheduler = PinScheduler(restorer);
+        restorer.Set(() => CacheClock.CurrentTick, v => CacheClock.CurrentTick = v, () => 0);
+        _ = CoroutineScheduler.RunAfter(
+            1,
+            FailsLater,
+            null,
+            _ => throw new InvalidOperationException("again"),
+            false
+        );
+        scheduler.Tick();
+        scheduler.Tick();
+        const string Name = $"{nameof(CoroutinesHealthTabTests)}.{nameof(FailsLater)}";
+
+        yield return Draw(new HealthWindow());
+
+        Expect.AreEqual(Translated(HealthKeys + "Tab.Coroutines"), string.Join(",", _tabs));
+        ExpectDetails(
+            Laboratory.Name,
+            Translated(DiagnosticsKeys + "DelayedCallFailed.Failed", Name, 1, "expected"),
+            Translated(DiagnosticsKeys + "DelayedCallFailed.FailedCallback", Name, 1, "again"),
+            // The tab's title is drawn after its contents.
+            Translated(HealthKeys + "Tab.Coroutines")
+        );
+    }
+
     // Regression guard: the window said that a coroutine had stopped, also while the callback was
     // still called.
     [Test]

@@ -1,5 +1,5 @@
 // FeaturesHealthTabTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using DevTools.Testing;
 using ilyvion.LaboratoryMod;
@@ -121,6 +121,8 @@ internal sealed class FeaturesHealthTabTests
         [
             .. Enum.GetValues<CoroutinePart>()
                 .Select(part => new CoroutineFailedEvent("Some.Name", part, exception, [])),
+            .. Enum.GetValues<DelayedCallFailure>()
+                .Select(failure => new DelayedCallFailedEvent("Some.Name", failure, exception, [])),
             .. Enum.GetValues<RecurringCallbackFailure>()
                 .Select(failure => new RecurringCallbackFailedEvent(
                     "Some.Name",

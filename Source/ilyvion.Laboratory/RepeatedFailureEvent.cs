@@ -128,6 +128,50 @@ internal sealed class CoroutineFailedEvent(
         LanguageData.Diagnostics.CoroutineFailed(part, name, Count, messages);
 }
 
+/// <summary>What failed of a call that is made once after a delay.</summary>
+internal enum DelayedCallFailure
+{
+    /// <summary>The callback itself.</summary>
+    Failed,
+
+    /// <summary>The callback for when the call has failed.</summary>
+    FailedCallback,
+}
+
+/// <summary>
+/// A callback for <see cref="Coroutines.TickCallbacks.RunAfter"/> that failed, or whose failed
+/// callback did.
+/// </summary>
+/// <param name="name">The readable name of the callback.</param>
+/// <param name="failure">What failed.</param>
+/// <param name="exception">What was thrown.</param>
+/// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
+/// <param name="code"><inheritdoc cref="DiagnosticEvent" path="/param[@name='code']"/></param>
+internal sealed class DelayedCallFailedEvent(
+    CodeName name,
+    DelayedCallFailure failure,
+    Exception exception,
+    IEnumerable<Assembly> sources,
+    MemberInfo? code = null
+) : RepeatedFailureEvent($"{failure} of {name.ForAllTypes}", exception, sources, code)
+{
+    internal override HealthStatus Status => HealthStatus.Broken;
+
+    protected override string ReportIntroduction =>
+        failure switch
+        {
+            DelayedCallFailure.Failed => $"A delayed call of {Numbered(name.WithTypes)} failed",
+            DelayedCallFailure.FailedCallback =>
+                $"The failed callback of {Numbered(name.WithTypes)} failed",
+            _ => throw new InvalidOperationException($"Unknown failure {failure}"),
+        };
+
+    protected override string Name => name.WithTypes;
+
+    protected override string GetDisplayDescription(string name, string messages) =>
+        LanguageData.Diagnostics.DelayedCallFailed(failure, name, Count, messages);
+}
+
 /// <summary>What happened to a callback that is called again and again.</summary>
 internal enum RecurringCallbackFailure
 {

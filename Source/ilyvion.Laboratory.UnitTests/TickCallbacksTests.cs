@@ -1,5 +1,5 @@
 // TickCallbacksTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory.UnitTests;
 
@@ -184,7 +184,7 @@ public sealed class TickCallbacksTests : CoroutineTestBase
         });
 
     [Fact]
-    [WarningsExpected("MoveNext caused exception.*TickCallbacksTests")]
+    [WarningsExpected("A delayed call of TickCallbacksTests.* threw an exception:")]
     public void AFailingDelayedCallbackIsReportedForItsModAndDoesNotStopOthers() =>
         WithScheduler(scheduler =>
         {
@@ -531,7 +531,7 @@ public sealed class TickCallbacksTests : CoroutineTestBase
         });
 
     [Fact]
-    [WarningsExpected("MoveNext caused exception")]
+    [WarningsExpected("A delayed call of .* threw an exception:")]
     public void ADelayedCallbackTellsItsFailedCallbackAboutTheException() =>
         WithScheduler(scheduler =>
         {
@@ -542,6 +542,57 @@ public sealed class TickCallbacksTests : CoroutineTestBase
             Tick(scheduler, 3);
 
             Assert.Equal(["Expected"], messages);
+        });
+
+    // Regression guard: the log and the report said that a coroutine had failed, which the mod's
+    // author never started.
+    [Fact]
+    [WarningsExpected(@"A delayed call of TickCallbacksTests\.Throw threw an exception:")]
+    [ErrorsExpected(@"The failed callback of TickCallbacksTests\.Throw threw an exception:")]
+    public void AFailedDelayedCallbackIsNotReportedAsACoroutine() =>
+        WithScheduler(scheduler =>
+        {
+            const string Name = $"{nameof(TickCallbacksTests)}.{nameof(Throw)}";
+            for (var i = 0; i < 2; i++)
+            {
+                _ = RunAfter(
+                    1,
+                    Throw,
+                    failedCallback: _ => throw new InvalidOperationException("Again")
+                );
+            }
+
+            Tick(scheduler);
+
+            Assert.Equal(
+                [
+                    $"A delayed call of {Name} failed (2 times, this is the latest):",
+                    $"The failed callback of {Name} failed (2 times, this is the latest):",
+                ],
+                ReportIntroductions()
+            );
+        });
+
+    [Fact]
+    [ErrorsExpected("A delayed call of .* threw an exception after it was cancelled:")]
+    public void ADelayedCallbackThatCancelsItselfAndFailsIsNotReportedAsACoroutine() =>
+        WithScheduler(scheduler =>
+        {
+            CoroutineHandle? handle = null;
+            void CancelsItself()
+            {
+                handle!.Cancel();
+                Throw();
+            }
+            handle = RunAfter(1, CancelsItself);
+
+            Tick(scheduler);
+
+            Assert.StartsWith(
+                "A delayed call of ",
+                Assert.Single(ReportIntroductions()),
+                StringComparison.Ordinal
+            );
         });
 
     // Continuing forever is allowed, and must not log an error for every call.

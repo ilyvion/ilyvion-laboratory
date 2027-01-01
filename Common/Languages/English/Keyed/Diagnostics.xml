@@ -41,6 +41,14 @@
     <!-- params: {0}: name, {1}: count, {2}: detail -->
     <ilyvion.Laboratory.Diagnostics.CoroutineFailed.Cleanup>There was an error while the coroutine {0} cleaned up after itself. Times this has happened since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.CoroutineFailed.Cleanup>
 
+    <!-- An error in code that a mod runs once, some time after it asked for it. {0}: the name of the code, such as 'StockCounter.CountItems', {1}: how many times it has happened, {2}: the error messages, in English -->
+    <!-- group: ilyvion.Laboratory.Diagnostics.DelayedCallFailed.{failure: Laboratory.DelayedCallFailure} -->
+    <!-- params: {0}: name, {1}: count, {2}: detail -->
+    <ilyvion.Laboratory.Diagnostics.DelayedCallFailed.Failed>There was an error in {0}, which the mod runs once after a delay. Times this has happened since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.DelayedCallFailed.Failed>
+    <!-- The error was in the code that runs after an error in the delayed code -->
+    <!-- params: {0}: name, {1}: count, {2}: detail -->
+    <ilyvion.Laboratory.Diagnostics.DelayedCallFailed.FailedCallback>There was an error in what the mod does after an error in {0}, which it runs once after a delay. Times this has happened since the game was started: {1}.\nLatest error: {2}</ilyvion.Laboratory.Diagnostics.DelayedCallFailed.FailedCallback>
+
     <!-- An error in code that a mod runs at a regular interval. {0}: the name of the code, such as 'StockCounter.CountItems', {1}: how many times it has happened, {2}: the error messages, in English -->
     <!-- group: ilyvion.Laboratory.Diagnostics.RecurringCallbackFailed.{failure: Laboratory.RecurringCallbackFailure} -->
     <!-- params: {0}: name, {1}: count, {2}: detail -->
