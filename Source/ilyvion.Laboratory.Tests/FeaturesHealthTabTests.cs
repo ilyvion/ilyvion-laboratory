@@ -202,6 +202,51 @@ internal sealed class FeaturesHealthTabTests
         Expect.AreEqual(2, text.Split(["(author: lower-case mod)"], default).Length - 1, text);
     }
 
+    private static bool ReplacingPrefix()
+    {
+        ThrowInPrefix();
+        return false;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ThrowInPrefix() => throw new InvalidOperationException("expected");
+
+    [Test]
+    public static void OnlyAModThatAlwaysReplacesAMethodInTheStackTraceIsCalledALikelierCause()
+    {
+        // In lower case, to check that it is shown unchanged.
+        const string replacingId = "ilyvion.laboratory.tests.replacing";
+        using var restorer = PinState();
+        // Without mod names, patches are shown with their Harmony ids, which tell the two apart.
+        restorer.Set(
+            () => InvolvedPatches.NameOfMod,
+            v => InvolvedPatches.NameOfMod = v,
+            _ => null
+        );
+        Harmony harmony = new(replacingId);
+        restorer.OnDispose(() => harmony.UnpatchAll(replacingId));
+        _ = harmony.Patch(
+            AccessTools.Method(typeof(FeaturesHealthTabTests), nameof(Throws))!,
+            prefix: new HarmonyMethod(typeof(FeaturesHealthTabTests), nameof(ReplacingPrefix))
+        );
+
+        var lines = FailInAPatchedMethod().DisplayText.Split('\n');
+
+        Expect.AreEqual(
+            Translated(EventKeys + "ReplacingMods", "NAMES")
+                .Replace("NAMES", replacingId, StringComparison.Ordinal),
+            lines[^1]
+        );
+        // The mod with the other patch is only named as one that may be involved.
+        var involved = Translated(EventKeys + "InvolvedMods", "NAMES").Split(["NAMES"], default);
+        Expect.IsTrue(
+            lines[^2].StartsWith(involved[0], StringComparison.Ordinal)
+                && lines[^2].Contains(replacingId, StringComparison.Ordinal)
+                && lines[^2].Contains(", ", StringComparison.Ordinal),
+            lines[^2]
+        );
+    }
+
     [Test]
     public static void ModsWithMethodsOrPatchesInTheStackTraceAreNamed()
     {

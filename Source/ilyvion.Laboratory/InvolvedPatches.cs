@@ -13,7 +13,12 @@ namespace ilyvion.Laboratory;
 /// <param name="exception">What was thrown.</param>
 internal sealed class InvolvedPatches(Exception exception)
 {
-    private sealed record InvolvedPatch(string? ModName, string HarmonyId, string PatchedMethod);
+    private sealed record InvolvedPatch(
+        string? ModName,
+        string HarmonyId,
+        string PatchedMethod,
+        bool AlwaysReplaces
+    );
 
     private sealed record InvolvedMod(string Name, string Method);
 
@@ -104,6 +109,12 @@ internal sealed class InvolvedPatches(Exception exception)
         {
             var names = details.Add(NamesOfPatchingMods(patches));
             displayText += "\n" + details.InsertInto(LanguageData.Diagnostics.InvolvedMods(names));
+        }
+        var replacing = patches.FindAll(patch => patch.AlwaysReplaces);
+        if (replacing.Count > 0)
+        {
+            var names = details.Add(NamesOfPatchingMods(replacing));
+            displayText += "\n" + details.InsertInto(LanguageData.Diagnostics.ReplacingMods(names));
         }
         return displayText;
     }
@@ -207,7 +218,8 @@ internal sealed class InvolvedPatches(Exception exception)
                 .Select(patch => new InvolvedPatch(
                     patch.Assembly == null ? null : NameOfMod(patch.Assembly),
                     patch.HarmonyId,
-                    patch.Text
+                    patch.Text,
+                    patch.AlwaysReplace
                 ))
                 .Where(patch => patch.ModName == null || patch.ModName != ownName)
                 .Distinct(),

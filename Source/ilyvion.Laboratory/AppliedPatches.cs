@@ -167,26 +167,27 @@ internal static class AppliedPatches
     /// </summary>
     /// <param name="method">The patched method.</param>
     /// <param name="readPrefixes">
-    /// Whether to say which patches always replace the method. Reads the code of its prefixes.
+    /// Whether to find out which patches always replace the method. Reads the code of its prefixes.
+    /// Without it, <c>AlwaysReplace</c> is <see langword="false"/> for all of them.
     /// </param>
     internal static IEnumerable<(
         Assembly? Assembly,
         string HarmonyId,
-        string Text
+        string Text,
+        bool AlwaysReplace
     )> DescribePatchesOf(MethodBase method, bool readPrefixes) =>
         PatchesByOwner(method)
             .Select(patches =>
-                (
+            {
+                var alwaysReplace = readPrefixes && patches.Any(AlwaysReplaces);
+                return (
                     patches.Key.Assembly,
                     patches.Key.HarmonyId,
                     $"{NameOf(method)}: {KindsOf(patches)}"
-                        + (
-                            readPrefixes && patches.Any(AlwaysReplaces)
-                                ? "; a prefix always returns false"
-                                : ""
-                        )
-                )
-            );
+                        + (alwaysReplace ? "; a prefix always returns false" : ""),
+                    alwaysReplace
+                );
+            });
 
     private static IEnumerable<
         IGrouping<(Assembly? Assembly, string HarmonyId), (string Kind, Patch Patch)>

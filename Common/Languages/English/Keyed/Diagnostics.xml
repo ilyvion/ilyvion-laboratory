@@ -79,6 +79,9 @@
     <!-- Shown below an error, when other mods patch methods in its stack trace. {0}: the names of the mods -->
     <!-- params: {0}: mods -->
     <ilyvion.Laboratory.Diagnostics.InvolvedMods>Other mods ({0}) change the code in which this happened, and may be involved.</ilyvion.Laboratory.Diagnostics.InvolvedMods>
+    <!-- Shown below InvolvedMods, when some of these mods, or all of them, always keep a whole method in the error's stack trace from running. {0}: the names of those mods, which can be just one -->
+    <!-- params: {0}: mods -->
+    <ilyvion.Laboratory.Diagnostics.ReplacingMods>More likely to be the cause, because a whole method in which this happened is always replaced by: {0}</ilyvion.Laboratory.Diagnostics.ReplacingMods>
 
     <!-- An injected field is a field that a mod adds to a class of the game or of another mod. {0}: the name of the field and what is wrong with it, in English -->
     <!-- params: {0}: detail -->
