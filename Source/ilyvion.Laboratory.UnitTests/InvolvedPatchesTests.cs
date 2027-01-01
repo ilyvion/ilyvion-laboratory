@@ -262,6 +262,60 @@ public sealed class InvolvedPatchesTests : IDisposable
     }
 
     [Fact]
+    public void ThePatchesOfAMethodAreOnlyReadAgainForTheLogWhenTheyChange()
+    {
+        const string otherId = HarmonyId + ".other";
+        Harmony other = new(otherId);
+        var method = AccessTools.Method(typeof(InvolvedPatchesTests), nameof(Throws))!;
+        var before = AppliedPatches.DescribePatchesOf(method, readPrefixes: false);
+        Assert.Same(before, AppliedPatches.DescribePatchesOf(method, readPrefixes: false));
+
+        try
+        {
+            _ = other.Patch(method, postfix: new(typeof(InvolvedPatchesTests), nameof(Patch)));
+
+            Assert.Equal(
+                [HarmonyId, otherId],
+                AppliedPatches
+                    .DescribePatchesOf(method, readPrefixes: false)
+                    .Select(patches => patches.HarmonyId)
+            );
+        }
+        finally
+        {
+            other.Unpatch(method, HarmonyPatchType.All, otherId);
+        }
+
+        Assert.Equal(before, AppliedPatches.DescribePatchesOf(method, readPrefixes: false));
+    }
+
+    private static string LogText() =>
+        InvolvedPatches.AddToLogText("text", Catch(Throws), _failingAssembly);
+
+    [Fact]
+    public void TheLogNamesPatchesThatWereAppliedAfterAnEarlierError()
+    {
+        InvolvedPatches.NameOfMod = _ => null;
+        const string otherId = HarmonyId + ".other";
+        Harmony other = new(otherId);
+        var method = AccessTools.Method(typeof(InvolvedPatchesTests), nameof(Throws))!;
+        Assert.Equal($"text{LogPatchesHeading}{HarmonyId}", LogText());
+
+        try
+        {
+            _ = other.Patch(method, postfix: new(typeof(InvolvedPatchesTests), nameof(Patch)));
+
+            Assert.Equal($"text{LogPatchesHeading}{HarmonyId}, {otherId}", LogText());
+        }
+        finally
+        {
+            other.Unpatch(method, HarmonyPatchType.All, otherId);
+        }
+
+        Assert.Equal($"text{LogPatchesHeading}{HarmonyId}", LogText());
+    }
+
+    [Fact]
     public void AnErrorWhileFindingTheNamesLeavesTheLoggedTextAsItIs()
     {
         InvolvedPatches.NameOfMod = _ => throw new InvalidOperationException("no names");

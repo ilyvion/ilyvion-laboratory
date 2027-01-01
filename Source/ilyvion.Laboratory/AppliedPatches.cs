@@ -1,6 +1,7 @@
 // AppliedPatches.cs
 // Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
+using System.Collections.Concurrent;
 using ilyvion.Laboratory.Extensions;
 
 namespace ilyvion.Laboratory;
@@ -69,11 +70,35 @@ internal sealed record PatchesOnMethod(
 );
 
 /// <summary>
+/// The patches on a method that come from the same assembly and have the same Harmony id, described
+/// for an error that passed through the method.
+/// </summary>
+/// <param name="Assembly"><inheritdoc cref="PatchesOnMethod" path="/param[@name='Assembly']"/></param>
+/// <param name="HarmonyId"><inheritdoc cref="PatchesOnMethod" path="/param[@name='HarmonyId']"/></param>
+/// <param name="Text">The method's name and the kinds of patches.</param>
+/// <param name="AlwaysReplace">
+/// <inheritdoc cref="PatchesOnMethod" path="/param[@name='AlwaysReplace']"/>
+/// </param>
+internal sealed record DescribedPatches(
+    Assembly? Assembly,
+    string HarmonyId,
+    string Text,
+    bool AlwaysReplace
+);
+
+/// <summary>
 /// Finds the patches that are in place in the running game.
 /// </summary>
 internal static class AppliedPatches
 {
     private const string PrefixKind = "prefix";
+
+    // Kept, since Harmony deserializes all patches of a method each time it is asked for them, which
+    // is slow for errors that are logged every tick. Errors can be logged on any thread.
+    private static readonly ConcurrentDictionary<
+        MethodBase,
+        (byte[] State, DescribedPatches[] Patches)
+    > _describedPatches = new();
 
     /// <summary>
     /// Finds each method patched by one of <paramref name="patchSets"/>, by patch set. Goes
@@ -165,31 +190,80 @@ internal static class AppliedPatches
 
     /// <summary>
     /// Describes the patches on <paramref name="method"/>, one for each assembly and Harmony id that
-    /// has any. The assembly is <see langword="null"/> if the patch method can't be found.
+    /// has any.
     /// </summary>
     /// <param name="method">The patched method.</param>
     /// <param name="readPrefixes">
-    /// Whether to find out which patches always replace the method. Reads the code of its prefixes.
-    /// Without it, <c>AlwaysReplace</c> is <see langword="false"/> for all of them.
+    /// Whether to find out which patches always replace the method. Reads the code of its prefixes
+    /// each time. Without it, <see cref="DescribedPatches.AlwaysReplace"/> is
+    /// <see langword="false"/> for all of them, and the result is kept until the patches change.
     /// </param>
-    internal static IEnumerable<(
-        Assembly? Assembly,
-        string HarmonyId,
-        string Text,
-        bool AlwaysReplace
-    )> DescribePatchesOf(MethodBase method, bool readPrefixes) =>
-        PatchesByOwner(method)
-            .Select(patches =>
-            {
-                var alwaysReplace = readPrefixes && patches.Any(AlwaysReplaces);
-                return (
-                    patches.Key.Assembly,
-                    patches.Key.HarmonyId,
-                    $"{NameOf(method)}: {KindsOf(patches)}"
-                        + (alwaysReplace ? "; a prefix always returns false" : ""),
-                    alwaysReplace
-                );
-            });
+    internal static IReadOnlyList<DescribedPatches> DescribePatchesOf(
+        MethodBase method,
+        bool readPrefixes
+    )
+    {
+        if (readPrefixes)
+        {
+            return ReadPatchesOf(method, readPrefixes: true);
+        }
+
+        byte[]? state;
+        try
+        {
+            state = HarmonyStateOf(method);
+        }
+#pragma warning disable CA1031 // Do not catch general exception types - another version of Harmony may not have its private state there, which must not hide the patches
+        catch (Exception)
+        {
+            return ReadPatchesOf(method, readPrefixes: false);
+        }
+#pragma warning restore CA1031
+        if (state == null)
+        {
+            return [];
+        }
+        if (
+            !_describedPatches.TryGetValue(method, out var described)
+            || !ReferenceEquals(described.State, state)
+        )
+        {
+            // If the patches change meanwhile, the state is already outdated the next time.
+            described = (state, ReadPatchesOf(method, readPrefixes: false));
+            _describedPatches[method] = described;
+        }
+        return described.Patches;
+    }
+
+    /// <summary>
+    /// The serialized patches of <paramref name="method"/>, or <see langword="null"/> if it never
+    /// had any. Harmony stores a new array each time they change.
+    /// </summary>
+    // Not inlined, so that a missing field throws where the caller can catch it.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static byte[]? HarmonyStateOf(MethodBase method)
+    {
+        lock (HarmonySharedState.state)
+        {
+            return HarmonySharedState.state.TryGetValue(method, out var state) ? state : null;
+        }
+    }
+
+    private static DescribedPatches[] ReadPatchesOf(MethodBase method, bool readPrefixes) =>
+        [
+            .. PatchesByOwner(method)
+                .Select(patches =>
+                {
+                    var alwaysReplace = readPrefixes && patches.Any(AlwaysReplaces);
+                    return new DescribedPatches(
+                        patches.Key.Assembly,
+                        patches.Key.HarmonyId,
+                        $"{NameOf(method)}: {KindsOf(patches)}"
+                            + (alwaysReplace ? "; a prefix always returns false" : ""),
+                        alwaysReplace
+                    );
+                }),
+        ];
 
     private static IEnumerable<
         IGrouping<(Assembly? Assembly, string HarmonyId), (string Kind, Patch Patch)>

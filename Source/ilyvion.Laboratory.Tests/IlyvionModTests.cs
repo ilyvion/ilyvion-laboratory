@@ -1,5 +1,5 @@
 // IlyvionModTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using DevTools.Testing;
 
@@ -962,6 +962,80 @@ internal sealed class IlyvionModTests
             );
         }
     }
+
+#if v1_6_OR_GREATER
+#pragma warning disable CA1032, CA1064 // Only this test uses the exception, and nothing catches it
+    private sealed class CountingException : Exception
+    {
+        public int TextsMade { get; private set; }
+
+        public override string ToString()
+        {
+            TextsMade++;
+            return base.ToString();
+        }
+    }
+#pragma warning restore CA1032, CA1064
+
+    private sealed class ModWithOwnErrorLog(ModContentPack content) : IlyvionMod(content)
+    {
+        public List<string> Errors { get; } = [];
+
+        public override void LogError(string msg) => Errors.Add(msg);
+    }
+
+    [Test]
+    public static void AnExceptionCostsNothingWhileTheGameLogsNothing()
+    {
+        var mod = CreateMod();
+        CountingException exception = new();
+
+        using (Log.LockMessages())
+        {
+            mod.LogException("not logged", exception);
+        }
+
+        Expect.AreEqual(0, exception.TextsMade, "Times the text of the exception was made");
+    }
+
+    [Test]
+    public static void AModWithItsOwnErrorLogGetsTheWholeTextWhileTheGameLogsNothing()
+    {
+        ModWithOwnErrorLog mod = new(CreateMod().Content);
+        // Stands in for the other mod.
+        var throwingAssembly = typeof(CancellationToken).Assembly;
+        using var restorer = new StateRestorer();
+        restorer.Set(
+            () => InvolvedPatches.NameOfMod,
+            v => InvolvedPatches.NameOfMod = v,
+            assembly => assembly == throwingAssembly ? "Throwing mod" : mod.Content.Name
+        );
+
+        using (Log.LockMessages())
+        {
+            try
+            {
+                new CancellationToken(canceled: true).ThrowIfCancellationRequested();
+            }
+            catch (OperationCanceledException e)
+            {
+                mod.LogException("own log", e);
+            }
+        }
+
+        Expect.AreEqual(1, mod.Errors.Count, "Errors in the mod's own log");
+        Expect.IsTrue(
+            mod.Errors[0]
+                .StartsWith(
+                    $"own log\n{typeof(OperationCanceledException).FullName}: ",
+                    StringComparison.Ordinal
+                )
+                && mod.Errors[0]
+                    .EndsWith("may be involved: Throwing mod", StringComparison.Ordinal),
+            mod.Errors[0]
+        );
+    }
+#endif
 
     [Test]
     public static void LoggerLogVerboseFollowsVerboseLoggingAndNotDevMode()

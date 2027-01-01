@@ -525,19 +525,42 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     /// For code that can fail every tick, use <see cref="LogExceptionThrottled"/> or
     /// <see cref="LogExceptionOnce"/>, which only do the work below when they log something.
     /// <para>
-    /// The names are looked up each time, also once the game has stopped logging because of too many
-    /// messages. That takes less than 0.1 ms for a stack trace of 30 methods without patches, and
-    /// about 0.1 ms on RimWorld 1.7 and 0.6 ms on 1.6 more for each method that is patched. The
-    /// Harmony mod takes about as long again to add the patches to the text of the exception.
-    /// Logging an error takes about 0.3 to 1.3 ms by itself. These are measurements from one
-    /// computer.
+    /// The names are looked up each time, which takes less than 0.1 ms. The patches on a method are
+    /// kept until they change. The Harmony mod adds the patches to the text of the exception, which
+    /// takes about 0.2 ms on RimWorld 1.7 and 0.7 ms on 1.6 for each method that is patched. Logging
+    /// an error takes about 0.3 to 1.3 ms by itself. These are measurements from one computer.
+    /// </para>
+    /// <para>
+    /// Once the game has stopped logging because of too many messages, this does nothing, unless the
+    /// mod overrides <see cref="LogError"/>, which then still gets the whole text.
     /// </para>
     /// </remarks>
     /// <param name="msg">The message to put before the exception.</param>
     /// <param name="e">The exception.</param>
     [SinceVersion(0, 2, 0)]
-    public virtual void LogException(string msg, Exception e) =>
+    public virtual void LogException(string msg, Exception e)
+    {
+        if (IsGameLogOff && !HasOwnLogError)
+        {
+            return;
+        }
         LogError(InvolvedPatches.AddToLogText($"{msg}\n{e}", e, GetType().Assembly));
+    }
+
+    private static bool IsGameLogOff =>
+#if v1_6_OR_GREATER
+        Log.PreventLogging;
+#else
+        Log.ReachedMaxMessagesLimit;
+#endif
+
+    private bool? _hasOwnLogError;
+
+    // A mod's own LogError may write somewhere else than to the game's log.
+    private bool HasOwnLogError =>
+        _hasOwnLogError ??=
+            GetType().GetMethod(nameof(LogError), [typeof(string)])?.DeclaringType
+            != typeof(IlyvionMod);
 
     [SinceVersion(0, 18, 0)]
     public virtual void LogMessageOnce(string msg, ref bool hasLogged)
