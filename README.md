@@ -29,7 +29,7 @@ The test projects are only built in the Debug configuration, and additionally ne
 Then build with the .NET SDK (targets `net481` for RimWorld 1.3 through 1.6, `net10.0` for RimWorld 1.7):
 
 ```sh
-dotnet build --configuration Release --property RimWorldVersion=1.7 ilyvion.Laboratory.sln
+dotnet build --configuration Release --property RimWorldVersion=1.7 ilyvion.Laboratory.slnx
 ```
 
 Or use `scripts/build.sh`, which builds and copies the mod's files into your RimWorld `Mods` folder (see `.vscode/build_config.sh` for the target path).

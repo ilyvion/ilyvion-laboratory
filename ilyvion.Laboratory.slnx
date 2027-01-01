@@ -1,0 +1,17 @@
+<Solution>
+  <Project Path="Source/ilyvion.Laboratory.BridgeTools/ilyvion.Laboratory.BridgeTools.csproj">
+    <Build Solution="Release|*" Project="false" />
+  </Project>
+  <Project Path="Source/ilyvion.Laboratory.Tests/ilyvion.Laboratory.Tests.csproj">
+    <Build Solution="Release|*" Project="false" />
+  </Project>
+  <Project Path="Source/ilyvion.Laboratory.UnitTests/ilyvion.Laboratory.UnitTests.csproj">
+    <Build Solution="Release|*" Project="false" />
+  </Project>
+  <Project Path="Source/ilyvion.Laboratory/ilyvion.Laboratory.csproj" />
+  <Project Path="Source/ilyvion.LaboratoryMod.TabulaRasa.Tests/ilyvion.LaboratoryMod.TabulaRasa.Tests.csproj">
+    <Build Solution="Release|*" Project="false" />
+  </Project>
+  <Project Path="Source/ilyvion.LaboratoryMod.TabulaRasa/ilyvion.LaboratoryMod.TabulaRasa.csproj" />
+  <Project Path="Source/ilyvion.LaboratoryMod/ilyvion.LaboratoryMod.csproj" />
+</Solution>

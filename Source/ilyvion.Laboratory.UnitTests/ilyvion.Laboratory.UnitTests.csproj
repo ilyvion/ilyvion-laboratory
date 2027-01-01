@@ -5,8 +5,8 @@
         earlier versions, which run on Unity's fork of it. The game's reference assemblies can't be
         used at run time, so a test that needs a game type goes in ilyvion.Laboratory.Tests.
 
-        ilyvion.Laboratory.sln deliberately omits a Release|Any CPU.Build.0 line for this project's
-        GUID, so a Release build of the solution skips it.
+        ilyvion.Laboratory.slnx turns this project off for Release, so a Release build of the
+        solution skips it.
     -->
     <PropertyGroup>
         <RootNamespace>ilyvion.Laboratory.UnitTests</RootNamespace>
