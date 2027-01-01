@@ -1,5 +1,5 @@
 // HealthReportSchedule.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory;
 
@@ -16,18 +16,23 @@ internal sealed class HealthReportSchedule
     internal const float MinInterval = 60f;
 
     private int _savedVersion;
+    private long _savedRecordingNumber;
     private float? _outdatedSince;
     private float? _lastSaved;
 
     /// <summary>
-    /// Whether to save the report now. The caller is expected to do so when this returns
+    /// Whether to save the report now. A known problem that happens again is no reason to, since
+    /// that can be in every tick. The caller is expected to save it when this returns
     /// <see langword="true"/>.
     /// </summary>
     /// <param name="problemVersion">
     /// The current <see cref="DiagnosticsRegistry.ProblemVersion"/>.
     /// </param>
+    /// <param name="recordingNumber">
+    /// The current <see cref="DiagnosticsRegistry.LastRecordingNumber"/>.
+    /// </param>
     /// <param name="now">The current time in seconds.</param>
-    internal bool IsDue(int problemVersion, float now)
+    internal bool IsDue(int problemVersion, long recordingNumber, float now)
     {
         if (problemVersion == _savedVersion)
         {
@@ -39,6 +44,7 @@ internal sealed class HealthReportSchedule
             return false;
         }
         _savedVersion = problemVersion;
+        _savedRecordingNumber = recordingNumber;
         _outdatedSince = null;
         _lastSaved = now;
         return true;
@@ -46,19 +52,23 @@ internal sealed class HealthReportSchedule
 
     /// <summary>
     /// Whether to save the report now that the game is closing: if there is a problem that isn't
-    /// saved yet, however recent it or the last report is. The caller is expected to do so when this
-    /// returns <see langword="true"/>.
+    /// saved yet, or a known one happened again, however recent it or the last report is. The caller
+    /// is expected to do so when this returns <see langword="true"/>.
     /// </summary>
     /// <param name="problemVersion">
     /// The current <see cref="DiagnosticsRegistry.ProblemVersion"/>.
     /// </param>
-    internal bool IsDueWhenQuitting(int problemVersion)
+    /// <param name="recordingNumber">
+    /// The current <see cref="DiagnosticsRegistry.LastRecordingNumber"/>.
+    /// </param>
+    internal bool IsDueWhenQuitting(int problemVersion, long recordingNumber)
     {
-        if (problemVersion == _savedVersion)
+        if (problemVersion == _savedVersion && recordingNumber == _savedRecordingNumber)
         {
             return false;
         }
         _savedVersion = problemVersion;
+        _savedRecordingNumber = recordingNumber;
         _outdatedSince = null;
         return true;
     }

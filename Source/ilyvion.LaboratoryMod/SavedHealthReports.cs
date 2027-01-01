@@ -1,5 +1,5 @@
 // SavedHealthReports.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory;
 
@@ -7,8 +7,9 @@ namespace ilyvion.LaboratoryMod;
 
 /// <summary>
 /// Saves the health report while the game runs and when it closes, whenever a mod has a new problem,
-/// so that there is still one after the game has crashed or was restarted. Sessions have no report if they have no
-/// problems, or only ones that were there from the start and are in the latest earlier report.
+/// so that there is still one after the game has crashed or was restarted. When the game closes, a
+/// known problem that happened again is enough. Sessions have no report if they have no problems, or
+/// only ones that were there from the start and are in the latest earlier report.
 /// </summary>
 /// <param name="archive">Where the reports are kept.</param>
 /// <param name="guard">Turns the saving off if it keeps failing.</param>
@@ -52,12 +53,17 @@ internal sealed class SavedHealthReports(HealthReportArchive archive, FailureGua
     internal void Update(float now) => SaveIf(() => IsDue(now));
 
     /// <summary>
-    /// Saves the report if there is a problem that isn't saved yet, without waiting for more. Must be
-    /// called on the main thread when the game is closing, and only if <see cref="CanSave"/>. Doesn't
-    /// throw.
+    /// Saves the report if there is a problem that isn't saved yet or a known one happened again,
+    /// without waiting for more. Must be called on the main thread when the game is closing, and only
+    /// if <see cref="CanSave"/>. Doesn't throw.
     /// </summary>
     internal void SaveWhenQuitting() =>
-        SaveIf(() => _schedule.IsDueWhenQuitting(DiagnosticsRegistry.Current.ProblemVersion));
+        SaveIf(() =>
+            _schedule.IsDueWhenQuitting(
+                DiagnosticsRegistry.Current.ProblemVersion,
+                DiagnosticsRegistry.Current.LastRecordingNumber
+            )
+        );
 
     private void SaveIf(Func<bool> isDue)
     {
@@ -87,7 +93,7 @@ internal sealed class SavedHealthReports(HealthReportArchive archive, FailureGua
     private bool IsDue(float now)
     {
         var problemVersion = DiagnosticsRegistry.Current.ProblemVersion;
-        if (_schedule.IsDue(problemVersion, now))
+        if (_schedule.IsDue(problemVersion, DiagnosticsRegistry.Current.LastRecordingNumber, now))
         {
             return true;
         }

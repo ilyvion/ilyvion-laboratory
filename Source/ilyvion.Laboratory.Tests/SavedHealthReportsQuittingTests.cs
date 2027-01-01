@@ -1,5 +1,5 @@
 // SavedHealthReportsQuittingTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using DevTools.Testing;
 using ilyvion.LaboratoryMod;
@@ -41,6 +41,45 @@ internal sealed class SavedHealthReportsQuittingTests
         var saved = ReportsIn(folder).Single().Text;
         Expect.IsTrue(saved.Contains("patch Saved.Method", StringComparison.Ordinal), saved);
         Expect.IsTrue(saved.Contains("patch Last.Method", StringComparison.Ordinal), saved);
+    }
+
+    private static void RecordFailure(string message) =>
+        DiagnosticsRegistry.Current.Record(
+            new FeatureFailedEvent(
+                "Radar",
+                new InvalidOperationException(message),
+                isTurnedOff: false,
+                []
+            )
+        );
+
+    // Regression guard: the report kept the first error and said that it happened once.
+    [Test]
+    public static void AKnownErrorThatHappenedAgainIsSavedWithItsCountWhenQuitting()
+    {
+        using var restorer = PinState();
+        var folder = UseTempFolder(restorer);
+        var session = Session(folder, _start);
+        SavedHealthReports.Current = session;
+        RecordFailure("first error");
+        session.Update(0f);
+        session.Update(HealthReportSchedule.Delay);
+
+        RecordFailure("second error");
+        RecordFailure("third error");
+        session.Update(1000f);
+        session.Update(2000f);
+        var whileRunning = ReportsIn(folder).Single().Text;
+        Expect.IsTrue(
+            whileRunning.Contains("first error", StringComparison.Ordinal),
+            $"Saved while the game runs: {whileRunning}"
+        );
+
+        GameLifecycleQuittingTests.SimulateQuitting();
+
+        var saved = ReportsIn(folder).Single().Text;
+        Expect.IsTrue(saved.Contains("(3 times", StringComparison.Ordinal), saved);
+        Expect.IsTrue(saved.Contains("third error", StringComparison.Ordinal), saved);
     }
 
     private static void FailWhenQuitting() =>

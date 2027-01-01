@@ -1,5 +1,5 @@
 // DiagnosticsRegistryTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using System.Reflection.Emit;
 
@@ -69,6 +69,18 @@ public sealed class DiagnosticsRegistryTests : IDisposable
 
         _registry.Record(FeatureFailure("Sonar", isTurnedOff: false));
         Assert.NotEqual(turnedOff, _registry.ProblemVersion);
+    }
+
+    [Fact]
+    public void TheLastRecordingNumberChangesEachTimeAKnownFailureHappensAgain()
+    {
+        Assert.Equal(0, _registry.LastRecordingNumber);
+
+        _registry.Record(FeatureFailure("Radar", isTurnedOff: false));
+        Assert.Equal(1, _registry.LastRecordingNumber);
+
+        _registry.Record(FeatureFailure("Radar", isTurnedOff: false));
+        Assert.Equal(2, _registry.LastRecordingNumber);
     }
 
     [Fact]

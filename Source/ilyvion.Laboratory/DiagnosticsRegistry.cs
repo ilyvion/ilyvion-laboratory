@@ -1,5 +1,5 @@
 // DiagnosticsRegistry.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory;
 
@@ -29,6 +29,12 @@ internal sealed class DiagnosticsRegistry
     /// before, but not when a known one just happens again. It is 0 until the first problem.
     /// </summary>
     internal int ProblemVersion => Volatile.Read(ref _problemVersion);
+
+    /// <summary>
+    /// How many failures that can happen repeatedly were recorded, known ones included. Unlike
+    /// <see cref="ProblemVersion"/>, it changes each time one happens again.
+    /// </summary>
+    internal long LastRecordingNumber => Interlocked.Read(ref _lastRecordingNumber);
 
     private readonly Lock _gate = new();
     private readonly List<DiagnosticEvent> _events = [];
@@ -99,7 +105,7 @@ internal sealed class DiagnosticsRegistry
         {
             if (diagnosticEvent is RepeatedFailureEvent failure)
             {
-                failure.RecordingNumber = ++_lastRecordingNumber;
+                failure.RecordingNumber = Interlocked.Increment(ref _lastRecordingNumber);
             }
 
             var index = _events.FindIndex(diagnosticEvent.ReportsSameProblemAs);
