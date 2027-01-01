@@ -1,5 +1,5 @@
 // ProfilingHealthTabTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using System.Diagnostics;
 using DevTools.Testing;
@@ -106,6 +106,88 @@ internal sealed class ProfilingHealthTabTests
             "inner: 2.000 ms per frame, 2.00000 ms per call, 3.00000 ms at most (2 calls)",
             "outer: 3.000 ms per frame, 6.00000 ms per call, 6.00000 ms at most (1 calls)",
             "```\n"
+        );
+        Expect.IsTrue(report.Contains(expected, StringComparison.Ordinal), report);
+    }
+
+    /// <summary>
+    /// Has the Laboratory's mod begin a scope on another thread and one that it never disposes, and
+    /// lets enough frames pass for the latter to be noticed.
+    /// </summary>
+    private static void RunCodeThatIsNotMeasured(ProfilerMeter meter)
+    {
+        var assembly = typeof(IlyvionsLaboratoryMod).Assembly;
+        var thread = new Thread(() => meter.Begin(assembly, "threaded <a>").Dispose());
+        thread.Start();
+        thread.Join();
+        _ = meter.Begin(assembly, "forgotten <b>");
+        meter.AddFrame();
+        meter.AddFrame();
+    }
+
+    private static string OtherThreads =>
+        Translated(ProfilingKeys + "OtherThreads", "threaded <a>");
+
+    private static string Undisposed => Translated(ProfilingKeys + "Undisposed", "forgotten <b>");
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public static IEnumerator AModWithoutTimesIsShownWithTheReasons(bool allMods)
+    {
+        using var restorer = PinState();
+        var meter = new ProfilerMeter(() => 0);
+        restorer.OnDispose(meter.Stop);
+        meter.AddFrame();
+        RunCodeThatIsNotMeasured(meter);
+        var window = new HealthWindow();
+        window.Select(allMods, allMods ? null : HealthWindowTests.Laboratory);
+
+        yield return Draw(window);
+
+        Expect.IsTrue(_icons.All(status => status == HealthStatus.Healthy), "Everything is green");
+        ExpectDetails(OtherThreads, Undisposed, Translated(HealthKeys + "Tab.Profiling"));
+        Expect.IsFalse(_labels.Contains(Total(0d)), "A total of nothing is shown");
+    }
+
+    [Test]
+    public static IEnumerator TheReasonsAreShownBetweenTheTotalAndTheTimes()
+    {
+        using var restorer = PinState();
+        RunMeasuredCode(restorer);
+        RunCodeThatIsNotMeasured(ProfilerMeter.Current!);
+        var window = new HealthWindow();
+        window.Select(all: false, HealthWindowTests.Laboratory);
+
+        yield return Draw(window);
+
+        // Twice as many frames as without the code that isn't measured.
+        ExpectDetails(
+            Total(1.5d),
+            OtherThreads,
+            Undisposed,
+            "inner",
+            Details(1d, 2d, 3d, 2),
+            "outer",
+            Details(1.5d, 6d, 6d, 1),
+            Translated(HealthKeys + "Tab.Profiling")
+        );
+    }
+
+    [Test]
+    public static void TheReportSaysWhatIsNotMeasured()
+    {
+        using var restorer = PinState();
+        RunMeasuredCode(restorer);
+        RunCodeThatIsNotMeasured(ProfilerMeter.Current!);
+
+        var report = RunningHealthReport.Create(RunningModHealth.GetAll());
+
+        var expected = string.Join(
+            "\n  ",
+            "All measured code together: 1.500 ms per frame",
+            "Ran on another thread, which isn't measured: threaded <a>",
+            "Never disposed, so its times and those of all code together no longer change: forgotten <b>",
+            "inner: 1.000 ms per frame"
         );
         Expect.IsTrue(report.Contains(expected, StringComparison.Ordinal), report);
     }

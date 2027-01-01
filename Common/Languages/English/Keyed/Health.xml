@@ -134,6 +134,12 @@
     <!-- {0}: a time in milliseconds, such as 0.125 -->
     <!-- params: {0}: millisecondsPerFrame -->
     <ilyvion.Laboratory.Health.Profiling.Total>All measured code of this mod together, on average since this window was opened: {0} ms per frame</ilyvion.Laboratory.Health.Profiling.Total>
+    <!-- Mostly for the mod's author. A thread is a part of the game that runs at the same time as the rest. {0}: the names of parts of the code, such as 'Update prices, Find targets' -->
+    <!-- params: {0}: labels -->
+    <ilyvion.Laboratory.Health.Profiling.OtherThreads>Only code on the game's main thread is measured. This code also or only ran on another thread: {0}</ilyvion.Laboratory.Health.Profiling.OtherThreads>
+    <!-- Mostly for the mod's author. 'IlyvionMod.Profile' and 'using' are code. {0}: the names of parts of the code, such as 'Update prices, Find targets' -->
+    <!-- params: {0}: labels -->
+    <ilyvion.Laboratory.Health.Profiling.Undisposed>The measuring of this code was started but never ended, so its times and the time of all measured code together no longer change. The mod has to dispose what IlyvionMod.Profile returns, such as with 'using'. Affected code: {0}</ilyvion.Laboratory.Health.Profiling.Undisposed>
 
     <!-- Fields that a mod adds to classes of the game or of other mods. A field is bound once the mod's code can use it -->
     <ilyvion.Laboratory.Health.Tab.InjectedFields>Injected fields</ilyvion.Laboratory.Health.Tab.InjectedFields>

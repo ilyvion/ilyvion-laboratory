@@ -154,6 +154,63 @@ public sealed class ProfilerMeterTests : CoroutineTestBase
         Assert.Same(_meter, ProfilerMeter.Current);
     }
 
+    private void RunOnAnotherThread(string label, Assembly owner)
+    {
+        var thread = new Thread(() => _meter.Begin(owner, label).Dispose());
+        thread.Start();
+        thread.Join();
+    }
+
+    [Fact]
+    public void TheLabelsOfScopesOnOtherThreadsAreKeptOnceForEachMod()
+    {
+        Run("main", 1);
+        RunOnAnotherThread("other", Own);
+        RunOnAnotherThread("other", Own);
+        RunOnAnotherThread("other", Other);
+
+        var labels = _meter.GetOtherThreadLabels();
+
+        Assert.Equal(2, labels.Count);
+        Assert.Contains(new ProfiledLabel(Own, "other"), labels);
+        Assert.Contains(new ProfiledLabel(Other, "other"), labels);
+    }
+
+    [Fact]
+    public void AScopeThatIsNeverDisposedIsReportedEvenIfItsLabelRunsAgain()
+    {
+        _ = _meter.Begin(Own, "forgotten");
+        Run("disposed", 1);
+        Assert.Empty(_meter.GetUndisposedLabels());
+
+        for (var i = 0; i < 3; i++)
+        {
+            _meter.AddFrame();
+            Run("forgotten", 1);
+            Run("disposed", 1);
+        }
+
+        Assert.Equal([new ProfiledLabel(Own, "forgotten")], _meter.GetUndisposedLabels());
+    }
+
+    // Such as one around the code that draws the window.
+    [Fact]
+    public void AScopeThatIsOpenWhenAskedInEveryFrameIsNotReportedAsUndisposed()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            Run(
+                "around the window",
+                1,
+                () =>
+                {
+                    _meter.AddFrame();
+                    Assert.Empty(_meter.GetUndisposedLabels());
+                }
+            );
+        }
+    }
+
     // The game can throw the window away without closing it.
     [Fact]
     public void TheMeasuringEndsWhenNoMoreFramesAreAdded()

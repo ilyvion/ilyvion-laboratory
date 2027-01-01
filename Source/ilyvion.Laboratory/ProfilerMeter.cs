@@ -1,9 +1,15 @@
 // ProfilerMeter.cs
 // Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
+using System.Collections.Concurrent;
 using System.Diagnostics;
 
 namespace ilyvion.Laboratory;
+
+/// <summary>The scopes with one label.</summary>
+/// <param name="Owner">The assembly of the mod that the scopes belong to.</param>
+/// <param name="Label">The label of the scopes.</param>
+internal readonly record struct ProfiledLabel(Assembly Owner, string Label);
 
 /// <summary>How long the scopes with one label have taken.</summary>
 /// <param name="Owner">The assembly of the mod that the scopes belong to.</param>
@@ -24,7 +30,7 @@ internal sealed record ProfiledCode(
 /// <summary>
 /// Measures how long the code in each <see cref="ProfilerScope"/> takes, from when it is created.
 /// Scopes of the same assembly with the same label are counted together. It only measures the thread
-/// it is created on, and ignores scopes on other threads.
+/// it is created on, and only keeps the labels of scopes on other threads.
 /// </summary>
 /// <remarks>
 /// The time of a scope includes the scopes inside it. Time is counted once in each total, however
@@ -45,13 +51,29 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
     {
         private int _openScopes;
 
+        // The value of Frames when the outermost open scope began.
+        private int _openedInFrame;
+
         internal long Time { get; private set; }
 
         internal long LongestTime { get; private set; }
 
         internal int Calls { get; private set; }
 
-        internal void Begin() => _openScopes++;
+        internal void Begin(int frame)
+        {
+            if (_openScopes++ == 0)
+            {
+                _openedInFrame = frame;
+            }
+        }
+
+        /// <summary>
+        /// Whether a scope has been open for more than one frame, so that it can't be one around the
+        /// code that asks. A scope can't be kept from one frame to the next, so it will never end.
+        /// </summary>
+        internal bool HasUndisposedScope(int frame) =>
+            _openScopes > 0 && frame - _openedInFrame > 1;
 
         internal void End(long time)
         {
@@ -83,6 +105,9 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
 
     private readonly int _threadId = Environment.CurrentManagedThreadId;
     private readonly Dictionary<Assembly, OwnerTotal> _owners = [];
+
+    // Used as a set. The only field that other threads may use.
+    private readonly ConcurrentDictionary<ProfiledLabel, bool> _otherThreadLabels = new();
     private long _lastFrame;
 
     /// <summary>How many frames have been measured.</summary>
@@ -119,6 +144,12 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
     {
         if (Environment.CurrentManagedThreadId != _threadId)
         {
+            var key = new ProfiledLabel(owner, label);
+            // Checked first, since adding takes a lock even if the label is already there.
+            if (!_otherThreadLabels.ContainsKey(key))
+            {
+                _ = _otherThreadLabels.TryAdd(key, true);
+            }
             return default;
         }
         if (!_owners.TryGetValue(owner, out var ownerTotal))
@@ -137,8 +168,8 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
             Stop();
             return default;
         }
-        ownerTotal.Begin();
-        total.Begin();
+        ownerTotal.Begin(Frames);
+        total.Begin(Frames);
         return new ProfilerScope(total, start);
     }
 
@@ -163,6 +194,22 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
                         PerFrame(label.Value),
                         ToMilliseconds(label.Value.LongestTime)
                     ))
+            ),
+        ];
+
+    /// <summary>The labels of scopes that began on other threads, which aren't measured.</summary>
+    internal List<ProfiledLabel> GetOtherThreadLabels() => [.. _otherThreadLabels.Keys];
+
+    /// <summary>
+    /// The labels with a scope that was never disposed. Their times no longer change, and neither
+    /// does the total of their assembly.
+    /// </summary>
+    internal List<ProfiledLabel> GetUndisposedLabels() =>
+        [
+            .. _owners.SelectMany(owner =>
+                owner
+                    .Value.Labels.Where(label => label.Value.HasUndisposedScope(Frames))
+                    .Select(label => new ProfiledLabel(owner.Key, label.Key))
             ),
         ];
 

@@ -1,5 +1,5 @@
 // ProfilingHealthTab.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory;
 
@@ -20,6 +20,12 @@ internal sealed class ProfilingHealthTab : LiveHealthTab
         .Empty<double>()
         .ToLookup(_ => (ModContentPack?)null);
 
+    private ILookup<ModContentPack?, string> _otherThreadLabels = NoLabels;
+    private ILookup<ModContentPack?, string> _undisposedLabels = NoLabels;
+
+    private static ILookup<ModContentPack?, string> NoLabels =>
+        Enumerable.Empty<string>().ToLookup(_ => (ModContentPack?)null);
+
     public override string Title => LanguageData.Health.Tab.Profiling;
 
     protected override object? Source => ProfilerMeter.Current;
@@ -34,7 +40,9 @@ internal sealed class ProfilingHealthTab : LiveHealthTab
     }
 
     protected override bool HasContents(ModHealth<ModContentPack> health) =>
-        _times.Contains(health.Mod);
+        _times.Contains(health.Mod)
+        || _otherThreadLabels.Contains(health.Mod)
+        || _undisposedLabels.Contains(health.Mod);
 
     // By label, so that the lines don't change places while the times change.
     protected override void Refresh()
@@ -47,7 +55,16 @@ internal sealed class ProfilingHealthTab : LiveHealthTab
             ModOf,
             owner => meter!.GetMillisecondsPerFrame(owner)
         );
+        _otherThreadLabels = ByMod(meter?.GetOtherThreadLabels());
+        _undisposedLabels = ByMod(meter?.GetUndisposedLabels());
     }
+
+    private ILookup<ModContentPack?, string> ByMod(List<ProfiledLabel>? labels) =>
+        (labels ?? [])
+            .OrderBy(label => label.Label, StringComparer.Ordinal)
+            .ToLookup(label => ModOf(label.Owner), label => label.Label);
+
+    private static string Join(IEnumerable<string> labels) => string.Join(", ", labels);
 
     private static string FormatPerFrame(double milliseconds, CultureInfo culture) =>
         milliseconds.ToString("0.000", culture);
@@ -59,10 +76,16 @@ internal sealed class ProfilingHealthTab : LiveHealthTab
     protected override void DrawMod(ref Rect rect, ModHealth<ModContentPack> health)
     {
         var culture = CultureInfo.CurrentCulture;
-        HealthDisplay.DrawText(
-            ref rect,
-            LanguageData.Health.Profiling.Total(FormatPerFrame(_totals[health.Mod].Sum(), culture))
-        );
+        if (_times.Contains(health.Mod))
+        {
+            HealthDisplay.DrawText(
+                ref rect,
+                LanguageData.Health.Profiling.Total(
+                    FormatPerFrame(_totals[health.Mod].Sum(), culture)
+                )
+            );
+        }
+        DrawUnmeasured(ref rect, health.Mod);
         // With all mods selected, the lists would bury the problems of the mods further down.
         if (ShowsAllMods)
         {
@@ -85,22 +108,58 @@ internal sealed class ProfilingHealthTab : LiveHealthTab
         }
     }
 
+    // Without a status, since the mod works, and only its author can do something about it.
+    private void DrawUnmeasured(ref Rect rect, ModContentPack? mod)
+    {
+        VerbatimDetails details = new();
+        if (_otherThreadLabels.Contains(mod))
+        {
+            var labels = details.Add(Join(_otherThreadLabels[mod]));
+            HealthDisplay.DrawText(
+                ref rect,
+                details.InsertInto(LanguageData.Health.Profiling.OtherThreads(labels))
+            );
+        }
+        if (_undisposedLabels.Contains(mod))
+        {
+            var labels = details.Add(Join(_undisposedLabels[mod]));
+            HealthDisplay.DrawText(
+                ref rect,
+                details.InsertInto(LanguageData.Health.Profiling.Undisposed(labels))
+            );
+        }
+    }
+
     private string ReportItem(ModHealth<ModContentPack> health)
     {
         var culture = CultureInfo.InvariantCulture;
-        var total = FormatPerFrame(_totals[health.Mod].Sum(), culture);
-        return string.Join(
-            "\n",
-            [
-                health.Mod?.Name ?? "Unknown mod",
-                $"All measured code together: {total} ms per frame",
-                .. _times[health.Mod]
-                    .Select(code =>
-                        $"{code.Label}: {FormatPerFrame(code.MillisecondsPerFrame, culture)} ms per frame, "
-                        + $"{FormatPerCall(code.MillisecondsPerCall, culture)} ms per call, "
-                        + $"{FormatPerCall(code.LongestMilliseconds, culture)} ms at most ({code.Calls} calls)"
-                    ),
-            ]
+        List<string> lines = [health.Mod?.Name ?? "Unknown mod"];
+        if (_times.Contains(health.Mod))
+        {
+            var total = FormatPerFrame(_totals[health.Mod].Sum(), culture);
+            lines.Add($"All measured code together: {total} ms per frame");
+        }
+        if (_otherThreadLabels.Contains(health.Mod))
+        {
+            lines.Add(
+                $"Ran on another thread, which isn't measured: {Join(_otherThreadLabels[health.Mod])}"
+            );
+        }
+        if (_undisposedLabels.Contains(health.Mod))
+        {
+            lines.Add(
+                "Never disposed, so its times and those of all code together no longer change: "
+                    + Join(_undisposedLabels[health.Mod])
+            );
+        }
+        lines.AddRange(
+            _times[health.Mod]
+                .Select(code =>
+                    $"{code.Label}: {FormatPerFrame(code.MillisecondsPerFrame, culture)} ms per frame, "
+                    + $"{FormatPerCall(code.MillisecondsPerCall, culture)} ms per call, "
+                    + $"{FormatPerCall(code.LongestMilliseconds, culture)} ms at most ({code.Calls} calls)"
+                )
         );
+        return string.Join("\n", lines);
     }
 }

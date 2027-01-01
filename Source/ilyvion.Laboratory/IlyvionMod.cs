@@ -383,6 +383,11 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     /// measured. The time includes that of scopes inside this one, but the total of the mod counts
     /// it only once.
     /// <para>
+    /// The window and the report name the labels of code that ran on another thread, and of scopes
+    /// that were never disposed. Such a scope keeps the times of its label and the total of the mod
+    /// from changing.
+    /// </para>
+    /// <para>
     /// While the window is closed, a call costs about 2 to 3 ns on RimWorld 1.7 and 15 ns on 1.6, so
     /// 10,000 calls in a tick cost about 0.03 and 0.15 ms. While it is open, a call costs about 60 ns
     /// on 1.7 and 130 ns on 1.6. About 20 and 50 ns of that are in the time shown for the code
