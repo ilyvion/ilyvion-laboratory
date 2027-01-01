@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can add options with a check mark to float menus with FloatMenuToggleOption. The menu stays open when one is clicked, or chosen with Enter in a SearchableFloatMenu, so that players can change several things at once. The check mark always shows the current state.
 - Mods can divide float menus into groups with FloatMenuDivider, a line with or without a title. Dividers disappear while the player searches in a SearchableFloatMenu.
 - Mods can put the extra part of a float menu option, such as a button, at the left or right edge of the menu with AlignedFloatMenuOption, so that the extra parts of several options are below each other.
+- Durations in defs can be written as '2d 6h' or '1.5d' if a mod gives the field the type TickDuration. The units are y (60 days), d, h (2500 ticks) and s (60 ticks). A plain number of ticks works too, so existing defs and patches still load when a mod changes an int field to it. Errors name the def and the field.
 
 ### Changed
 
