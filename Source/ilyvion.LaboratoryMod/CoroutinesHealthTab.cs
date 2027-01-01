@@ -81,10 +81,15 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
         coroutine.ResumeConditionType is null
         || coroutine.ResumeConditionType == typeof(ResumeImmediately);
 
+    // While a delayed call is being made, it is running.
+    private static bool IsWaitingForDelay(CoroutineSnapshot coroutine) =>
+        coroutine.IsDelayedCall && !(coroutine.IsStarted && IsRunning(coroutine));
+
     private static string DescribeState(CoroutineSnapshot coroutine, VerbatimDetails details) =>
         coroutine is { IsPausedItself: false, PausedAncestorDebugHandle: { } ancestor }
             ? LanguageData.Health.Coroutines.State.PausedAlongWith(details.Add(ancestor))
         : coroutine.IsPaused ? LanguageData.Health.Coroutines.State.Paused
+        : IsWaitingForDelay(coroutine) ? LanguageData.Health.Coroutines.State.Delayed
         : !coroutine.IsStarted ? LanguageData.Health.Coroutines.State.NotStarted
         : IsRunning(coroutine) ? LanguageData.Health.Coroutines.State.Running
         : LanguageData.Health.Coroutines.State.Waiting(
@@ -96,13 +101,15 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
         VerbatimDetails details = new();
         var state = DescribeState(coroutine, details);
         return details.InsertInto(
-            coroutine.AverageMilliseconds is { } average
+            coroutine.IsDelayedCall
+                ? LanguageData.Health.Coroutines.DetailsDelayedCall(state, coroutine.TicksAlive)
+            : coroutine.AverageMilliseconds is { } average
                 ? LanguageData.Health.Coroutines.Details(
                     state,
                     coroutine.TicksAlive,
                     Format(average, CultureInfo.CurrentCulture)
                 )
-                : LanguageData.Health.Coroutines.DetailsNotRun(state, coroutine.TicksAlive)
+            : LanguageData.Health.Coroutines.DetailsNotRun(state, coroutine.TicksAlive)
         );
     }
 
@@ -147,7 +154,9 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
             DrawButton(
                 ref nameRect,
                 LanguageData.Health.Coroutines.Cancel.Self,
-                LanguageData.Health.Coroutines.Cancel.Tip(startedCount)
+                coroutine.IsDelayedCall
+                    ? LanguageData.Health.Coroutines.Cancel.TipDelayedCall
+                    : LanguageData.Health.Coroutines.Cancel.Tip(startedCount)
             )
         )
         {
@@ -187,6 +196,10 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
 
     private string DescribePausing(CoroutineHandle handle, int startedCount)
     {
+        if (handle.IsDelayedCall)
+        {
+            return LanguageData.Health.Coroutines.Pause.TipDelayedCall;
+        }
         string text = LanguageData.Health.Coroutines.Pause.Tip(startedCount);
         if (_callbackNames.TryGetValue(handle, out var names))
         {
@@ -202,6 +215,11 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
 
     private static string DescribeUnpausing(CoroutineSnapshot coroutine, int startedCount)
     {
+        // No coroutine starts a delayed call, so it is never paused along with one.
+        if (coroutine.IsDelayedCall)
+        {
+            return LanguageData.Health.Coroutines.Unpause.TipDelayedCall;
+        }
         List<string> texts = [];
         if (coroutine.IsPausedItself)
         {
@@ -235,9 +253,10 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
     private void ConfirmCancelling(CoroutineHandle handle)
     {
         VerbatimDetails details = new();
-        string text = LanguageData.Health.Coroutines.Cancel.Confirm(
-            details.Add(handle.DebugHandle)
-        );
+        var name = details.Add(handle.DebugHandle);
+        string text = handle.IsDelayedCall
+            ? LanguageData.Health.Coroutines.Cancel.ConfirmDelayedCall(name)
+            : LanguageData.Health.Coroutines.Cancel.Confirm(name);
         if (JoinCallbackNames(handle) is { } callbacks)
         {
             var names = details.Add(callbacks);
@@ -304,9 +323,14 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
             coroutine is { IsPausedItself: false, PausedAncestorDebugHandle: { } ancestor }
                 ? $"paused along with {ancestor}"
             : coroutine.IsPaused ? "paused"
+            : IsWaitingForDelay(coroutine) ? "waiting for the delay to end"
             : !coroutine.IsStarted ? "waiting for its first run"
             : IsRunning(coroutine) ? "running"
             : $"waiting for {DebugActions.DescribeWait(coroutine)}";
+        if (coroutine.IsDelayedCall)
+        {
+            return $"{coroutine.DebugHandle}: delayed call, {state}, asked for {coroutine.TicksAlive} ticks ago";
+        }
         var average = coroutine.AverageMilliseconds is { } milliseconds
             ? $", {Format(milliseconds, CultureInfo.InvariantCulture)} ms per run"
             : "";

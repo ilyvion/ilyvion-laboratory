@@ -1,5 +1,5 @@
 // CoroutineSnapshot.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory.Extensions;
 
@@ -75,6 +75,9 @@ public sealed class CoroutineSnapshot
     /// </summary>
     internal string? PausedAncestorDebugHandle { get; }
 
+    /// <inheritdoc cref="CoroutineHandle.IsDelayedCall"/>
+    internal bool IsDelayedCall { get; }
+
     /// <inheritdoc cref="CoroutineHandle.OwnerAssembly"/>
     internal Assembly OwnerAssembly { get; }
 
@@ -95,6 +98,7 @@ public sealed class CoroutineSnapshot
         Handle = handle;
         IsPausedItself = handle.IsPausedItself;
         PausedAncestorDebugHandle = handle.PausedAncestor?.DebugHandle;
+        IsDelayedCall = handle.IsDelayedCall;
         OwnerAssembly = handle.OwnerAssembly;
         TicksAlive = scheduler.TickCount - handle.StartTick;
         AverageMilliseconds = scheduler.CostMeter?.GetAverageMilliseconds(handle);

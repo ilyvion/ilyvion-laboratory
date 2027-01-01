@@ -204,6 +204,117 @@ internal sealed class CoroutinesHealthTabTests
         );
     }
 
+    private const string DelayedName = $"{nameof(CoroutinesHealthTabTests)}.{nameof(FailsLater)}";
+
+    private static CoroutineHandle StartDelayedCall() =>
+        CoroutineScheduler.RunAfter(10, FailsLater, null, null, false);
+
+    /// <summary>
+    /// Starts delayed calls that are waiting, paused and not yet counting down, in that order.
+    /// </summary>
+    private static void StartDelayedCalls(StateRestorer restorer)
+    {
+        var scheduler = PinScheduler(restorer);
+        scheduler.CostMeter = new CoroutineCostMeter(() => 0L);
+        restorer.Set(() => CacheClock.CurrentTick, v => CacheClock.CurrentTick = v, () => 0);
+        _ = StartDelayedCall();
+        StartDelayedCall().Pause();
+        scheduler.Tick();
+        scheduler.Tick();
+        _ = StartDelayedCall();
+    }
+
+    // Regression guard: a waiting call was listed like a coroutine that waits for ResumeAfterTicks,
+    // which nobody had started.
+    [Test]
+    public static IEnumerator WaitingDelayedCallsAreNotShownAsCoroutines()
+    {
+        using var restorer = PinState();
+        StartDelayedCalls(restorer);
+
+        yield return Draw(new HealthWindow());
+
+        ExpectDetails(
+            Laboratory.Name,
+            Translated(CoroutineKeys + "Total", Milliseconds(0d)),
+            DelayedName,
+            Details("Delayed", 2),
+            DelayedName,
+            Details("Paused", 2),
+            DelayedName,
+            Details("Delayed", 0),
+            // The tab's title is drawn after its contents.
+            Translated(HealthKeys + "Tab.Coroutines")
+        );
+
+        static string Details(string state, int ticks)
+        {
+            return Translated(
+                CoroutineKeys + "DetailsDelayedCall",
+                Translated(CoroutineKeys + "State." + state),
+                ticks
+            );
+        }
+    }
+
+    [Test]
+    public static void TheReportTellsWaitingDelayedCallsFromCoroutines()
+    {
+        using var restorer = PinState();
+        StartDelayedCalls(restorer);
+
+        var report = RunningHealthReport.Create(RunningModHealth.GetAll());
+
+        var expected = string.Join(
+            "\n  ",
+            "All coroutines together: 0.000 ms per tick",
+            DelayedName + ": delayed call, waiting for the delay to end, asked for 2 ticks ago",
+            DelayedName + ": delayed call, paused, asked for 2 ticks ago",
+            DelayedName + ": delayed call, waiting for the delay to end, asked for 0 ticks ago",
+            "```\n"
+        );
+        Expect.IsTrue(report.Contains(expected, StringComparison.Ordinal), report);
+    }
+
+    [Test]
+    public static IEnumerator PausingAndCancellingADelayedCallDoNotMentionCoroutines()
+    {
+        using var restorer = PinState();
+        _ = PinScheduler(restorer);
+        restorer.Set(() => CacheClock.CurrentTick, v => CacheClock.CurrentTick = v, () => 0);
+        var handle = StartDelayedCall();
+        Prefs.data.devMode = true;
+        CloseWindowsOpenedByTheTest(restorer);
+        var window = new HealthWindow();
+
+        yield return DrawWithButtons(window, click: 1);
+
+        Expect.IsTrue(handle.IsPausedItself, "The call is paused");
+        ExpectOnlyTooltipsOfDelayedCalls("Pause", "Unpause", "Cancel");
+
+        yield return DrawWithButtons(window, click: 0);
+
+        ExpectOnlyTooltipsOfDelayedCalls("Unpause", "Cancel");
+        var dialog = Find.WindowStack.Windows.OfType<Dialog_MessageBox>().Last();
+        Expect.AreEqual(
+            Translated(CoroutineKeys + "Cancel.ConfirmDelayedCall", DelayedName),
+            dialog.text.ToString()
+        );
+        dialog.buttonAAction();
+        Expect.IsTrue(handle.IsCancelled, "The call is cancelled");
+
+        static void ExpectOnlyTooltipsOfDelayedCalls(params string[] buttons)
+        {
+            var all = string.Join("\n---\n", _tooltips);
+            foreach (var button in buttons)
+            {
+                var key = $"{CoroutineKeys}{button}.Tip";
+                Expect.IsTrue(_tooltips.Contains(Translated(key + "DelayedCall")), all);
+                Expect.IsFalse(_tooltips.Contains(Translated(key, 0)), all);
+            }
+        }
+    }
+
     // Regression guard: the window said that a coroutine had stopped, also while the callback was
     // still called.
     [Test]

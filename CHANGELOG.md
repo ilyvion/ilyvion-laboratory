@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When a callback that a mod runs once with TickCallbacks.RunAfter fails, the log, the mod health window and the copied health report say that it was a delayed call. Before, they said that a coroutine had failed, although the mod's author never started one.
 - In the 'Earlier reports' tab of the mod health window, the report of a session could say that an error happened once when it happened many times, and show its first exception. When RimWorld closes, the report now gets the number of times and the latest exception.
 - In the warning about mods that are missing, load too early or have the wrong version, the list of warnings you turned off, and the question before settings are pasted, names of mods and settings were shown with a capital letter that they don't have, such as 'Ilyvion's Laboratory'. Anything in angle brackets was missing from them.
+- In the 'Coroutines' tab of the mod health window and in the copied health report, a callback that waits to be run once with TickCallbacks.RunAfter is listed as a delayed call, and the texts for pausing and cancelling it say so too. Before, it looked like a coroutine waiting for 'ResumeAfterTicks', although the mod's author never started one.
 
 ## [0.39.0] - 2026-12-30
 

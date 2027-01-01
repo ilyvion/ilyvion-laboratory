@@ -85,6 +85,11 @@
     <ilyvion.Laboratory.Health.Coroutines.Details>{0}. Ticks since it was started: {1}. Average time per run: {2} ms.</ilyvion.Laboratory.Health.Coroutines.Details>
     <!-- params: {0}: state, {1}: ticksAlive -->
     <ilyvion.Laboratory.Health.Coroutines.DetailsNotRun>{0}. Ticks since it was started: {1}. It hasn't run since this window was opened.</ilyvion.Laboratory.Health.Coroutines.DetailsNotRun>
+    <!-- A delayed call is code that a mod runs once after a number of ticks. The first text is used as {0} in the second one, where 'Paused' from above can also be -->
+    <ilyvion.Laboratory.Health.Coroutines.State.Delayed>Waiting for the delay to end</ilyvion.Laboratory.Health.Coroutines.State.Delayed>
+    <!-- {0}: what the call is doing, {1}: a number of game ticks -->
+    <!-- params: {0}: state, {1}: ticksAlive -->
+    <ilyvion.Laboratory.Health.Coroutines.DetailsDelayedCall>Delayed call, which runs once. {0}. Ticks since the mod asked for it: {1}.</ilyvion.Laboratory.Health.Coroutines.DetailsDelayedCall>
     <!-- {0}: a time in milliseconds, such as 0.125 -->
     <!-- params: {0}: millisecondsPerTick -->
     <ilyvion.Laboratory.Health.Coroutines.Total>All coroutines of this mod together, on average since this window was opened: {0} ms per tick</ilyvion.Laboratory.Health.Coroutines.Total>
@@ -95,15 +100,24 @@
     <!-- Shown below the text above. {0}: the names of the pieces of code, one per line, such as Building_Example.CheckPower ×12 -->
     <!-- params: {0}: callbacks -->
     <ilyvion.Laboratory.Health.Coroutines.Pause.TipCallbacks>This coroutine regularly runs the mod's code listed below. None of it runs while the coroutine is paused:\n{0}</ilyvion.Laboratory.Health.Coroutines.Pause.TipCallbacks>
+    <!-- Shown for a delayed call, which is code that a mod runs once after a number of ticks -->
+    <ilyvion.Laboratory.Health.Coroutines.Pause.TipDelayedCall>Pause this delayed call. Its delay doesn't continue while it is paused.</ilyvion.Laboratory.Health.Coroutines.Pause.TipDelayedCall>
     <ilyvion.Laboratory.Health.Coroutines.Unpause>Unpause</ilyvion.Laboratory.Health.Coroutines.Unpause>
     <!-- params: {0}: startedCount -->
     <ilyvion.Laboratory.Health.Coroutines.Unpause.Tip>Let this coroutine and the coroutines it started continue. Those that were paused on their own stay paused.\n\nUnfinished coroutines it started: {0}</ilyvion.Laboratory.Health.Coroutines.Unpause.Tip>
     <!-- {0}: the name of the coroutine that started this one -->
     <!-- params: {0}: pausedCoroutine -->
     <ilyvion.Laboratory.Health.Coroutines.Unpause.PausedAlongWith>This coroutine was started by {0}, which is paused. It can't continue until {0} is unpaused.</ilyvion.Laboratory.Health.Coroutines.Unpause.PausedAlongWith>
+    <!-- Shown for a delayed call, which is code that a mod runs once after a number of ticks -->
+    <ilyvion.Laboratory.Health.Coroutines.Unpause.TipDelayedCall>Let the delay of this delayed call continue.</ilyvion.Laboratory.Health.Coroutines.Unpause.TipDelayedCall>
     <ilyvion.Laboratory.Health.Coroutines.Cancel>Cancel</ilyvion.Laboratory.Health.Coroutines.Cancel>
     <!-- params: {0}: startedCount -->
     <ilyvion.Laboratory.Health.Coroutines.Cancel.Tip>Stop this coroutine and the coroutines it started for good.\n\nUnfinished coroutines it started: {0}</ilyvion.Laboratory.Health.Coroutines.Cancel.Tip>
+    <!-- Shown for a delayed call, which is code that a mod runs once after a number of ticks -->
+    <ilyvion.Laboratory.Health.Coroutines.Cancel.TipDelayedCall>Cancel this delayed call, so that the mod's code never runs.</ilyvion.Laboratory.Health.Coroutines.Cancel.TipDelayedCall>
+    <!-- The question asked before cancelling a delayed call. {0}: the name of the code, such as Building_Example.CheckPower -->
+    <!-- params: {0}: callback -->
+    <ilyvion.Laboratory.Health.Coroutines.Cancel.ConfirmDelayedCall>Cancel the delayed call of {0}?\n\nIt can't be continued afterwards. The mod isn't told that its code won't run, so the mod may stop working properly until you load the game again.</ilyvion.Laboratory.Health.Coroutines.Cancel.ConfirmDelayedCall>
     <!-- The question asked before cancelling. {0}: the name of the coroutine -->
     <!-- params: {0}: coroutine -->
     <ilyvion.Laboratory.Health.Coroutines.Cancel.Confirm>Cancel the coroutine {0}?\n\nIt can't be continued afterwards. The mod that started it isn't told that it has ended, so the mod may stop working properly until you load the game again.</ilyvion.Laboratory.Health.Coroutines.Cancel.Confirm>

@@ -938,8 +938,11 @@ public class CoroutineHandle
     // The method or generated type whose code the coroutine runs, since names aren't unique.
     private readonly MemberInfo _code;
 
-    // Whether the coroutine only makes a mod's delayed call, which the mod doesn't know as a coroutine.
-    private readonly bool _isDelayedCall;
+    /// <summary>
+    /// Whether the coroutine only makes a mod's delayed call, which the mod doesn't know as a
+    /// coroutine.
+    /// </summary>
+    internal bool IsDelayedCall { get; }
 
     /// <summary>
     /// The resume condition the coroutine is suspended on, or <see langword="null"/> if it hasn't
@@ -982,7 +985,7 @@ public class CoroutineHandle
     {
         _coroutine = coroutine;
         _code = (MemberInfo?)delayedMethod ?? coroutine.GetType();
-        _isDelayedCall = delayedMethod != null;
+        IsDelayedCall = delayedMethod != null;
         OwnerAssembly = ownerAssembly;
         Parent = parent;
         parent?.Children.Add(this);
@@ -1076,7 +1079,7 @@ public class CoroutineHandle
             if (exception != null)
             {
                 var name = RecordFailure(CoroutinePart.Body, exception);
-                var subject = _isDelayedCall ? "A delayed call of" : "Coroutine";
+                var subject = IsDelayedCall ? "A delayed call of" : "Coroutine";
                 Logger.LogError(
                     $"{subject} {name} threw an exception after it was cancelled:\n{exception}"
                 );
@@ -1090,7 +1093,7 @@ public class CoroutineHandle
             {
                 var name = RecordFailure(CoroutinePart.Body, exception);
                 Logger.LogWarning(
-                    _isDelayedCall
+                    IsDelayedCall
                         ? $"A delayed call of {name} threw an exception:\n{exception}"
                         : $"MoveNext caused exception on coroutine {name}:\n{exception}"
                 );
@@ -1142,7 +1145,7 @@ public class CoroutineHandle
         var callbackSources = callback == null ? [] : DiagnosticEvent.SourcesOf(callback);
         var sources = callbackSources.Append(OwnerAssembly);
         var code = callback?.Method ?? _code;
-        RepeatedFailureEvent failure = _isDelayedCall
+        RepeatedFailureEvent failure = IsDelayedCall
             ? new DelayedCallFailedEvent(
                 Name,
                 part == CoroutinePart.FailedCallback
@@ -1177,7 +1180,7 @@ public class CoroutineHandle
                 callbackException,
                 _coroutineFailedCallback
             );
-            var subject = _isDelayedCall ? name : $"coroutine {name}";
+            var subject = IsDelayedCall ? name : $"coroutine {name}";
             Logger.LogError(
                 $"The failed callback of {subject} threw an exception:\n{callbackException}"
             );
