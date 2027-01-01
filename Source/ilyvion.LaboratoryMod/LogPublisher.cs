@@ -1,5 +1,5 @@
 // LogPublisher.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory;
 
@@ -35,6 +35,24 @@ internal sealed record LogPublisher(string ModName, Action ShowPrompt)
     internal string? PreviousLogOptionKey { get; init; }
 
     /// <summary>
+    /// The translation key of the name of the other mod's option that hides its other options while it
+    /// is on, or <see langword="null"/> if it isn't known.
+    /// </summary>
+    internal string? RecommendedSettingsOptionKey { get; init; }
+
+    /// <summary>
+    /// The translation key of the name of the other mod's option to upload more than
+    /// <see cref="UploadedLogLimit.MaxLines"/> lines, or <see langword="null"/> if it isn't known.
+    /// </summary>
+    internal string? UnlimitedSizeOptionKey { get; init; }
+
+    /// <summary>
+    /// The translation key of the name of the other mod's option to upload to another service, for
+    /// which the log is always cut off, or <see langword="null"/> if it has no such option.
+    /// </summary>
+    internal string? OtherServiceOptionKey { get; init; }
+
+    /// <summary>
     /// The one to use, or <see langword="null"/> if no supported mod is active.
     /// </summary>
     internal static LogPublisher? Current { get; set; }
@@ -53,6 +71,29 @@ internal sealed record LogPublisher(string ModName, Action ShowPrompt)
 #else
         () => true;
 #endif
+
+    /// <summary>
+    /// Opens the log file of this session, or returns <see langword="null"/> if there is none. Tests
+    /// substitute it.
+    /// </summary>
+    internal static Func<TextReader?> OpenLogFile { get; set; } =
+        () => OpenShared(Application.consoleLogPath);
+
+    /// <summary>
+    /// Opens a file that the game may have open for writing, or returns <see langword="null"/> if it
+    /// doesn't exist.
+    /// </summary>
+    internal static TextReader? OpenShared(string path) =>
+        File.Exists(path)
+            ? new StreamReader(
+                new FileStream(
+                    path,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete
+                )
+            )
+            : null;
 
     /// <summary>
     /// Finds the first supported mod that is active and has the expected members. Only works after
@@ -74,11 +115,19 @@ internal sealed record LogPublisher(string ModName, Action ShowPrompt)
             var integration = integrate(packageId, members => showPrompt = findPrompt(members));
             if (integration.Status == ModIntegrationStatus.Active && showPrompt != null)
             {
-                return new(integration.ModName, showPrompt)
-                {
-                    PreviousLogOptionKey =
-                        packageId == StandalonePackageId ? "HugsLogPublisher.usePreviousLog" : null,
-                };
+                return packageId == StandalonePackageId
+                    ? new(integration.ModName, showPrompt)
+                    {
+                        PreviousLogOptionKey = "HugsLogPublisher.usePreviousLog",
+                        RecommendedSettingsOptionKey = "HugsLogPublisher.useRecommendedSettings",
+                        UnlimitedSizeOptionKey = "HugsLogPublisher.unlimitedLogSize",
+                        OtherServiceOptionKey = "HugsLogPublisher.alternativePlatform",
+                    }
+                    : new(integration.ModName, showPrompt)
+                    {
+                        RecommendedSettingsOptionKey = "HugsLib_logs_useRecommendedSettings",
+                        UnlimitedSizeOptionKey = "HugsLib_logs_unlimitedLogSize",
+                    };
             }
         }
         return null;
@@ -128,7 +177,8 @@ internal sealed record LogPublisher(string ModName, Action ShowPrompt)
 
     /// <summary>
     /// Writes a health report to the game's log, which is all that the other mod uploads, and opens
-    /// the other mod's window.
+    /// the other mod's window. If the log is so long that the other mod would leave out the report,
+    /// the player has to confirm a warning first.
     /// </summary>
     internal void Share(string report) =>
         Share("The player shares this mod health report:", report);
@@ -151,11 +201,76 @@ internal sealed record LogPublisher(string ModName, Action ShowPrompt)
 
     private void Share(string intro, string report)
     {
+        var message = $"{intro}\n\n{report}";
+        if (IsCutOff(message))
+        {
+            Verse.Find.WindowStack.Add(
+                Dialog_MessageBox.CreateConfirmation(LongLogWarning(), () => LogAndPrompt(message))
+            );
+        }
+        else
+        {
+            LogAndPrompt(message);
+        }
+    }
+
+    private static bool IsCutOff(string message)
+    {
+        try
+        {
+            using var log = OpenLogFile();
+            return log != null && UploadedLogLimit.CutsOff(message, log);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Without knowing the length, the button's tooltip still warns about long logs.
+            IlyvionsLaboratoryMod._mod.LogException("Could not read the length of the log file", e);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Tells the player that the report would be left out, and which options prevent that, as far as
+    /// their names are known.
+    /// </summary>
+    internal string LongLogWarning()
+    {
+        string warning = LanguageData.Health.Settings.Share.LongLog(
+            ModName,
+            UploadedLogLimit.MaxLines.ToString("N0", CultureInfo.CurrentCulture)
+        );
+        if (
+            RecommendedSettingsOptionKey is { } recommended
+            && recommended.CanTranslate()
+            && UnlimitedSizeOptionKey is { } unlimited
+            && unlimited.CanTranslate()
+        )
+        {
+            warning +=
+                "\n\n"
+                + LanguageData.Health.Settings.Share.LongLogOptions(
+                    (string)recommended.Translate(),
+                    (string)unlimited.Translate()
+                );
+        }
+        if (OtherServiceOptionKey is { } otherService && otherService.CanTranslate())
+        {
+            warning +=
+                "\n\n"
+                + LanguageData.Health.Settings.Share.LongLogOtherService(
+                    (string)otherService.Translate()
+                );
+        }
+        return warning;
+    }
+
+    private void LogAndPrompt(string message)
+    {
         var mod = IlyvionsLaboratoryMod._mod;
 
         // The game stops logging after too many messages, until the count is reset.
         Log.ResetMessageCount();
-        mod.LogMessage($"{intro}\n\n{report}");
+        mod.LogMessage(message);
         try
         {
             ShowPrompt();

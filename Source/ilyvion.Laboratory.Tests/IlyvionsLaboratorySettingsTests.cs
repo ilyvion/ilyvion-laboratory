@@ -1,5 +1,5 @@
 // IlyvionsLaboratorySettingsTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using DevTools.Testing;
 using ilyvion.LaboratoryMod;
@@ -318,6 +318,7 @@ internal sealed class IlyvionsLaboratorySettingsTests
             v => LogPublisher.IsLogFileWritten = v,
             () => true
         );
+        restorer.Set(() => LogPublisher.OpenLogFile, v => LogPublisher.OpenLogFile = v, () => null);
         restorer.OnDispose(UpdateNotifications.InvalidateAllUpdatesCache);
         return restorer;
     }
@@ -874,13 +875,14 @@ internal sealed class IlyvionsLaboratorySettingsTests
         );
 
         var recorded = DiagnosticsRegistry.Current.GetEvents().Single();
+        // Translating would capitalize the detail, which is shown exactly as it is.
+        string expected = (DiagnosticsKeys + "FeatureUnavailable").Translate(
+            "reverse patch Some.Method",
+            "DETAIL",
+            nameof(CustomStreamScribeSaver)
+        );
         Expect.AreEqual(
-            (string)
-                (DiagnosticsKeys + "FeatureUnavailable").Translate(
-                    "reverse patch Some.Method",
-                    "something not found.",
-                    nameof(CustomStreamScribeSaver)
-                ),
+            expected.Replace("DETAIL", "something not found.", StringComparison.Ordinal),
             recorded.DisplayText
         );
         Expect.IsTrue(

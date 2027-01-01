@@ -1,5 +1,5 @@
 // HealthState.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.LaboratoryMod;
 
@@ -28,6 +28,7 @@ internal static class HealthState
             v => LogPublisher.IsLogFileWritten = v,
             () => true
         );
+        restorer.Set(() => LogPublisher.OpenLogFile, v => LogPublisher.OpenLogFile = v, () => null);
         restorer.Set(() => FakePatchProblems.Shown, v => FakePatchProblems.Shown = v, null);
         restorer.Set(() => RunningVersionChecks.All, v => RunningVersionChecks.All = v, []);
         restorer.Set(() => RunningLoadOrder.All, v => RunningLoadOrder.All = v, []);

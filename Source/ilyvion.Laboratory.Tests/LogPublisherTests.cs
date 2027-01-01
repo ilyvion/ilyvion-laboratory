@@ -1,5 +1,5 @@
 // LogPublisherTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using DevTools.Testing;
 using ilyvion.LaboratoryMod;
@@ -78,5 +78,29 @@ internal sealed class LogPublisherTests
 
         Expect.AreEqual(hasOption, key != null, "Has the option");
         Expect.IsTrue(key == null || key.CanTranslate(), $"{key} is translated");
+    }
+
+    [Test]
+    public static void TheOptionsForTheSizeOfTheLogAreKnownByName()
+    {
+        var hasOtherService = Utils.FindActiveMod(LogPublisher.StandalonePackageId) != null;
+        var publisher = LogPublisher.Current!;
+
+        foreach (
+            var key in new[]
+            {
+                publisher.RecommendedSettingsOptionKey,
+                publisher.UnlimitedSizeOptionKey,
+            }
+        )
+        {
+            Expect.IsTrue(key != null && key.CanTranslate(), $"{key} is translated");
+        }
+        var otherService = publisher.OtherServiceOptionKey;
+        Expect.AreEqual(hasOtherService, otherService != null, "Has another service");
+        Expect.IsTrue(
+            otherService == null || otherService.CanTranslate(),
+            $"{otherService} is translated"
+        );
     }
 }

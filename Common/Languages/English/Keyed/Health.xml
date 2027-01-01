@@ -235,6 +235,15 @@
     <!-- In place of the button's tooltip, while the button can't be used -->
     <!-- params: {0}: modName -->
     <ilyvion.Laboratory.Health.Settings.Share.NoLogFile>The game isn't writing its log to a file, so {0} would upload the log of an earlier session, without the health report.\n\nThis is usually because the game was started with -NoFileLog. To upload the log, remove that from the game's launch options and restart the game.\n\nYou can still copy the health report with the button above.</ilyvion.Laboratory.Health.Settings.Share.NoLogFile>
+    <!-- A warning that the player has to confirm before the window of {0} opens, also after clicking 'Upload with log' in the 'Earlier reports' tab. {1}: a number, such as '10,000' -->
+    <!-- params: {0}: modName, {1}: lineCount -->
+    <ilyvion.Laboratory.Health.Settings.Share.LongLog>The game's log is very long. Unless you allow an unlimited log size, {0} only uploads the first {1} lines. The health report is added at the end of the log, so it would probably be missing or incomplete.</ilyvion.Laboratory.Health.Settings.Share.LongLog>
+    <!-- Comes after the warning above. {0}, {1}: the names of two options, such as 'Use recommended settings' and 'Allow unlimited log size'. The second one is only shown while the first one is off -->
+    <!-- params: {0}: recommendedSettings, {1}: unlimitedSize -->
+    <ilyvion.Laboratory.Health.Settings.Share.LongLogOptions>In the next window, turn '{0}' off and '{1}' on before you upload the log.</ilyvion.Laboratory.Health.Settings.Share.LongLogOptions>
+    <!-- Comes after the two texts above. {0}: the name of an option, such as 'Use alternative sharing service' -->
+    <!-- params: {0}: optionName -->
+    <ilyvion.Laboratory.Health.Settings.Share.LongLogOtherService>Leave '{0}' off. With it, the end of a long log is always left out.</ilyvion.Laboratory.Health.Settings.Share.LongLogOtherService>
     <!-- params: {0}: modName -->
     <ilyvion.Laboratory.Health.Settings.Share.Failed>Could not open the window of {0}. The health report is in the game's log, with the error.</ilyvion.Laboratory.Health.Settings.Share.Failed>
 </LanguageData>
