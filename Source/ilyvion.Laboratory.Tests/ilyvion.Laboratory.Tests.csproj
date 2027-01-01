@@ -78,6 +78,7 @@
         <Publicize Include="Assembly-CSharp:Verse.Game.maps" />
         <Publicize Include="Assembly-CSharp:Verse.FloatMenu.options" />
         <Publicize Include="Assembly-CSharp:Verse.FloatMenu.baseColor" />
+        <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.sizeMode" />
         <Publicize Include="Assembly-CSharp:Verse.Messages.liveMessages" />
         <Publicize Include="Assembly-CSharp:Verse.WindowStack.focusedWindow" />
     </ItemGroup>

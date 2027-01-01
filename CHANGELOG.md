@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In the 'Timings' tab of the mod health window and in the copied health report, the times of a piece of code and of all measured code of the mod together stopped changing until the window was opened again, if the mod once didn't dispose what IlyvionMod.Profile returned. Now only the runs that were never ended are missing.
 - In the tooltips of graphs and of settings that depend on another setting, and where a chosen def isn't loaded, names and units were shown with a capital letter that they don't have if it came after a colon or the end of a sentence. Anything in angle brackets was missing from most of them.
 - The dev mode debug action 'List coroutines' marks callbacks that wait to be run once with TickCallbacks.RunAfter as delayed calls, and says that they wait for the delay to end. Before, they looked like coroutines waiting for 'ResumeAfterTicks', although the mod's author never started one.
+- In a SearchableFloatMenu with more than 60 options, the text stayed tiny when the search left only a few. It now gets its normal size when 60 or fewer options are left, as in any other float menu.
 
 ## [0.39.0] - 2026-12-30
 

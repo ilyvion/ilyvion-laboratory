@@ -1,5 +1,5 @@
 // SearchableFloatMenuTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using DevTools.Testing;
 using ilyvion.Laboratory.UI;
@@ -121,6 +121,69 @@ internal sealed class SearchableFloatMenuTests
             menu.windowRect.height
         );
         Expect.IsTrue(menu.windowRect.height < full.height);
+
+        yield return Type("");
+        Expect.AreEqual(full, menu.windowRect);
+    }
+
+    [Test]
+    public static IEnumerator TinyTextGrowsWhenTheSearchLeavesFewOptions()
+    {
+        var menu = Open([
+            .. Enumerable.Range(1, 60).Select(i => Option($"Option {i}")),
+            Option("Lonely option with a long text"),
+        ]);
+        yield return WaitForRepaint();
+        var full = menu.windowRect;
+        var fullFieldWidth = menu.options[0].RequiredWidth;
+        ExpectSizeMode(FloatMenuSizeMode.Tiny, menu);
+
+        yield return Type("Lonely");
+        ExpectSizeMode(FloatMenuSizeMode.Normal, menu);
+        // The search field is as wide as the options below it.
+        Expect.AreEqual(menu.windowRect.width, menu.options[0].RequiredWidth);
+        Expect.IsTrue(menu.options[0].RequiredWidth >= Mathf.Floor(menu.options[1].RequiredWidth));
+        Expect.AreEqual(
+            Mathf.Round(menu.options.Sum(option => option.RequiredHeight - 1f) + 1f),
+            menu.windowRect.height
+        );
+
+        yield return Type("");
+        ExpectSizeMode(FloatMenuSizeMode.Tiny, menu);
+        Expect.AreEqual(fullFieldWidth, menu.options[0].RequiredWidth);
+        Expect.AreEqual(full, menu.windowRect);
+    }
+
+    [Test]
+    public static IEnumerator SearchFieldDoesNotCountAsAnOptionForTheTextSize()
+    {
+        // The most options that the game shows with text of the normal size.
+        var menu = Open([.. Enumerable.Range(1, 60).Select(i => Option($"Option {i}"))]);
+        yield return WaitForRepaint();
+        ExpectSizeMode(FloatMenuSizeMode.Normal, menu);
+
+        yield return Type("Option");
+        Expect.AreEqual(61, menu.options.Count);
+        ExpectSizeMode(FloatMenuSizeMode.Normal, menu);
+
+        yield return Type("");
+        ExpectSizeMode(FloatMenuSizeMode.Normal, menu);
+    }
+
+    [Test]
+    public static IEnumerator MenuThatGrowsWithItsTextStaysOnTheScreenAndMovesBackAfterwards()
+    {
+        var menu = Open([
+            .. Enumerable.Range(1, 60).Select(i => Option($"Option number {i}")),
+            Option("Lonely"),
+        ]);
+        menu.windowRect.x = Verse.UI.screenWidth - menu.windowRect.width;
+        yield return WaitForRepaint();
+        var full = menu.windowRect;
+
+        yield return Type("Option");
+        Expect.IsTrue(menu.windowRect.width > full.width, "The menu got wider");
+        Expect.IsTrue(menu.windowRect.xMax <= Verse.UI.screenWidth, "The menu is on the screen");
 
         yield return Type("");
         Expect.AreEqual(full, menu.windowRect);
@@ -542,6 +605,14 @@ internal sealed class SearchableFloatMenuTests
     /// <summary>The labels of the options below the search field.</summary>
     private static string Shown(SearchableFloatMenu menu) =>
         string.Join(",", menu.options.Skip(1).Select(option => option.Label));
+
+    private static void ExpectSizeMode(FloatMenuSizeMode expected, SearchableFloatMenu menu)
+    {
+        foreach (var option in menu.options.Skip(1))
+        {
+            Expect.AreEqual(expected, option.sizeMode, option.Label);
+        }
+    }
 
     /// <summary>The submenu that was opened last.</summary>
     private static FloatSubMenu.SubMenuWindow LastSubmenu() =>

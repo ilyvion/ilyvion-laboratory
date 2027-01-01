@@ -1,5 +1,5 @@
 // SearchableFloatMenu.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory.UI;
 
@@ -31,8 +31,14 @@ public class SearchableFloatMenu : FloatMenu
     private readonly List<FloatMenuOption> allOptions;
     private readonly SearchFieldSpace fieldSpace;
 
+    /// <summary>The size of the text of all options, also those that the search hides.</summary>
+    private FloatMenuSizeMode sizeMode;
+
     private bool isFocusPending;
     private bool isResizePending;
+
+    /// <summary>How far the menu was moved to keep it on the screen after it grew.</summary>
+    private Vector2 screenShift;
 
     /// <summary>The menu's own settings, while the search overrides them.</summary>
     private bool? ownVanishSetting;
@@ -53,13 +59,8 @@ public class SearchableFloatMenu : FloatMenu
         : base(options, title, needSelection)
     {
         allOptions = [.. this.options];
-
-        // As wide as the widest option, so that the menu's columns keep their width while searching.
-        var width = allOptions.Select(option => option.RequiredWidth).Append(MinWidth).Max();
-        fieldSpace = new SearchFieldSpace(
-            Mathf.Round(Mathf.Min(width, FloatMenuOption.MaxWidth)),
-            FieldHeight
-        );
+        sizeMode = SizeMode;
+        fieldSpace = new SearchFieldSpace(GetFieldWidth(), FieldHeight);
         this.options.Insert(0, fieldSpace);
     }
 
@@ -87,11 +88,10 @@ public class SearchableFloatMenu : FloatMenu
     /// <inheritdoc/>
     public override void WindowOnGUI()
     {
-        // The top left corner stays where it is, and with it the search field.
         if (isResizePending)
         {
             isResizePending = false;
-            windowRect.size = InitialSize;
+            Resize();
         }
         base.WindowOnGUI();
     }
@@ -122,9 +122,11 @@ public class SearchableFloatMenu : FloatMenu
         var isActive = Search.filter.Active;
         options =
         [
-            fieldSpace,
             .. isActive ? allOptions.Where(option => Matches(option, Search.filter)) : allOptions,
         ];
+        // The size goes by the number of options, so the space for the search field is added later.
+        UpdateSizeMode();
+        options.Insert(0, fieldSpace);
         Search.noResultsMatched = options.Count == 1;
         scrollPosition = Vector2.zero;
         isResizePending = true;
@@ -163,6 +165,48 @@ public class SearchableFloatMenu : FloatMenu
             TutorSystem.Notify_Event(option.tutorTag);
         }
         _ = Find.WindowStack.TryRemove(rootMenu);
+    }
+
+    /// <summary>Gives the text of the options the size that the game uses for this many.</summary>
+    private void UpdateSizeMode()
+    {
+        if (SizeMode == sizeMode)
+        {
+            return;
+        }
+
+        sizeMode = SizeMode;
+        foreach (var option in allOptions)
+        {
+            option.SetSizeMode(sizeMode);
+        }
+        fieldSpace.SetWidth(GetFieldWidth());
+    }
+
+    /// <summary>
+    /// As wide as the widest option, so that the menu's columns keep their width while searching, as
+    /// long as the size of the text stays the same.
+    /// </summary>
+    private float GetFieldWidth()
+    {
+        var width = allOptions.Select(option => option.RequiredWidth).Append(MinWidth).Max();
+        return Mathf.Round(Mathf.Min(width, FloatMenuOption.MaxWidth));
+    }
+
+    /// <summary>
+    /// Fits the menu to its options. Its top left corner stays where it is, and with it the search
+    /// field, unless the menu would reach over the edge of the screen.
+    /// </summary>
+    private void Resize()
+    {
+        var size = InitialSize;
+        var unshifted = windowRect.position - screenShift;
+        var position = new Vector2(
+            Mathf.Min(unshifted.x, Verse.UI.screenWidth - size.x),
+            Mathf.Min(unshifted.y, Verse.UI.screenHeight - size.y)
+        );
+        screenShift = position - unshifted;
+        windowRect = new Rect(position, size);
     }
 
     /// <summary>
@@ -278,6 +322,8 @@ public class SearchableFloatMenu : FloatMenu
             cachedRequiredWidth = width;
             cachedRequiredHeight = height;
         }
+
+        internal void SetWidth(float width) => cachedRequiredWidth = width;
 
         public override bool DoGUI(Rect rect, bool colonistOrdering, FloatMenu? floatMenu) => false;
     }
