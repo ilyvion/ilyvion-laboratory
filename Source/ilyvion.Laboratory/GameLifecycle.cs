@@ -121,7 +121,7 @@ public static class GameLifecycle
     /// <code>
     /// GameLifecycle.Quitting += () =>
     /// {
-    ///     // Task.Run uses a background thread, which doesn't keep the game open.
+    ///     // If it takes longer, the game closes without waiting for it.
     ///     if (!Task.Run(WriteStatistics).Wait(TimeSpan.FromSeconds(10)))
     ///     {
     ///         MyMod.Instance.LogWarning("Writing the statistics took too long.");

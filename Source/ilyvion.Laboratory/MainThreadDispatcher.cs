@@ -143,8 +143,9 @@ public static class MainThreadDispatcher
     /// <para>
     /// The main thread must never wait for the calling thread, such as with
     /// <see cref="Task.Wait()"/> or <see cref="Thread.Join()"/>, since the game then hangs. The same
-    /// goes for the action of an asynchronous long event. The wait also doesn't end when the game is
-    /// closed, so call this from a background thread, such as with <see cref="Task.Run(Action)"/>.
+    /// goes for the action of an asynchronous long event. When RimWorld closes, the wait doesn't end
+    /// either, and the waiting thread is ended together with the game, which it doesn't keep open.
+    /// Don't rely on code after the wait to save something; use <see cref="GameLifecycle.Quitting"/>.
     /// </para>
     /// <para>
     /// This only looks at which game is the current one when it is called. If the player may leave
