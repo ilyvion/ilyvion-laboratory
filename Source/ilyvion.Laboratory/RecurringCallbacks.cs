@@ -1,5 +1,5 @@
 // RecurringCallbacks.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using System.Diagnostics.CodeAnalysis;
 using ilyvion.Laboratory.Extensions;
@@ -248,17 +248,16 @@ internal sealed class RecurringCallbacks
             var name = entry.Callback.GetReadableName();
             entry.FailuresInARow++;
             var response = GetResponse(entry, name, exception, out var reason);
-            DiagnosticsRegistry.Current.Record(
-                new RecurringCallbackFailedEvent(
-                    name,
-                    response == FailureResponse.Stop
-                        ? RecurringCallbackFailure.Stopped
-                        : RecurringCallbackFailure.Failed,
-                    exception,
-                    [owner],
-                    entry.Callback.Method
-                )
+            RecurringCallbackFailedEvent failure = new(
+                name,
+                response == FailureResponse.Stop
+                    ? RecurringCallbackFailure.Stopped
+                    : RecurringCallbackFailure.Failed,
+                exception,
+                [owner],
+                entry.Callback.Method
             );
+            DiagnosticsRegistry.Current.Record(failure);
             // Either callback can have stopped the calls already.
             var isStopping = response == FailureResponse.Stop && !entry.IsStopped;
             if (isStopping)
@@ -271,8 +270,8 @@ internal sealed class RecurringCallbacks
             {
                 var consequence = isStopping ? $" It is no longer called, {reason}." : "";
                 Logger.LogError(
-                    $"{name}, which is called every {interval} ticks, threw an exception."
-                        + $"{consequence}\n{exception}"
+                    $"{failure.Numbered(name)}, which is called every {interval} ticks, threw an "
+                        + $"exception.{consequence}\n{exception}"
                 );
             }
         }
@@ -298,16 +297,17 @@ internal sealed class RecurringCallbacks
                 }
                 catch (Exception e)
                 {
-                    DiagnosticsRegistry.Current.Record(
-                        new RecurringCallbackFailedEvent(
-                            name,
-                            RecurringCallbackFailure.FailedCallback,
-                            e,
-                            DiagnosticEvent.SourcesOf(failedCallback).Append(owner),
-                            failedCallback.Method
-                        )
+                    RecurringCallbackFailedEvent failure = new(
+                        name,
+                        RecurringCallbackFailure.FailedCallback,
+                        e,
+                        DiagnosticEvent.SourcesOf(failedCallback).Append(owner),
+                        failedCallback.Method
                     );
-                    Logger.LogError($"The failed callback of {name} threw an exception:\n{e}");
+                    DiagnosticsRegistry.Current.Record(failure);
+                    Logger.LogError(
+                        $"The failed callback of {failure.Numbered(name)} threw an exception:\n{e}"
+                    );
                 }
 #pragma warning restore CA1031
             }

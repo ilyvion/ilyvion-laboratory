@@ -1,5 +1,5 @@
 // ReadableNameExtensionsTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using System.Reflection.Emit;
 using ilyvion.Laboratory.Extensions;
@@ -136,6 +136,43 @@ public sealed class ReadableNameExtensionsTests
             $"{nameof(Constructed)} static constructor",
             Constructed.FromStaticField.GetReadableName()
         );
+    }
+
+    private sealed class Generic<T>
+    {
+        internal Func<Type> FromConstructor { get; } = () => typeof(T);
+
+        internal static Type Method() => typeof(T);
+
+        internal static IEnumerable<T> Iterator()
+        {
+            yield break;
+        }
+
+        internal static Func<(Type, TOther)> Lambda<TOther>(TOther captured) =>
+            () => (typeof(T), captured);
+    }
+
+    // The names of generic classes have a suffix in .NET, such as 'Generic`1'.
+    [Fact]
+    public void GenericClassesAreNamedAsTheyAreWritten()
+    {
+        const string name = nameof(Generic<>);
+
+        Assert.Equal(
+            $"{name}.{nameof(Generic<>.Method)}",
+            ((Func<Type>)Generic<int>.Method).GetReadableName()
+        );
+        Assert.Equal(
+            $"{name}.{nameof(Generic<>.Iterator)}",
+            MoveNextOf(Generic<int>.Iterator()).GetReadableName()
+        );
+        Assert.Equal(
+            $"{name}.{nameof(Generic<>.Lambda)}",
+            Generic<int>.Lambda("captured").GetReadableName()
+        );
+        Assert.Equal($"{name} constructor", new Generic<int>().FromConstructor.GetReadableName());
+        Assert.Equal(name, ReadableNameExtensions.GetReadableTypeName(typeof(Generic<int>)));
     }
 
     [Fact]

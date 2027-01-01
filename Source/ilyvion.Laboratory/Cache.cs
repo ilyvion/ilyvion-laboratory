@@ -1,5 +1,5 @@
 // Cache.cs
-// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
+// Copyright (c) 2024, 2026–2027 Alexander Krivács Schrøder
 
 // Parts of the code:
 // Copyright Karel Kroeze, 2018-2020
@@ -665,28 +665,30 @@ public class MultiTickCachedValue<T>(
     // interval.
     private InvalidOperationException RecordFailure(InvalidOperationException failure)
     {
-        if (LastFailure == null)
-        {
-            Logger.LogWarning(
-                $"{failure.Message}; keeping its previous value, and not logging further "
-                    + $"failures until an update succeeds:\n{failure}"
-            );
-        }
+        var isFirstInARow = LastFailure == null;
+        // The event's status depends on it, so it has to be set before the event is recorded.
         LastFailure = failure;
-        if (failure.InnerException is CoroutineCancelledByPlayerException)
-        {
-            return failure;
-        }
         var updater = _updaterCoroutine.Method;
-        DiagnosticsRegistry.Current.Record(
-            new CacheUpdateFailedEvent(
+        var name = updater.GetReadableName();
+        if (failure.InnerException is not CoroutineCancelledByPlayerException)
+        {
+            CacheUpdateFailedEvent failedEvent = new(
                 this,
-                updater.GetReadableName(),
+                name,
                 failure,
                 [updater.Module.Assembly],
                 updater
-            )
-        );
+            );
+            DiagnosticsRegistry.Current.Record(failedEvent);
+            name = failedEvent.Numbered(name);
+        }
+        if (isFirstInARow)
+        {
+            Logger.LogWarning(
+                $"Updating the value from {name} failed; keeping its previous value, and not "
+                    + $"logging further failures until an update succeeds:\n{failure}"
+            );
+        }
         return failure;
     }
 

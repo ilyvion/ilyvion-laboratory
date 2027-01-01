@@ -1,5 +1,5 @@
 // CoroutineSnapshotTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory.UnitTests;
 
@@ -187,7 +187,7 @@ public sealed class CoroutineSnapshotTests : CoroutineTestBase
 
             ExpectName("CoroutineSnapshotTests.WaitsForever(", WaitsForever());
             ExpectName("CoroutineSnapshotTests.Local(", Local());
-            ExpectName("List`1(", Enumerable.Empty<IResumeCondition>().ToList());
+            ExpectName("List(", Enumerable.Empty<IResumeCondition>().ToList());
 
             static void ExpectName(string expectedStart, Coroutine coroutine)
             {

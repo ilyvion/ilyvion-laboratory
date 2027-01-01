@@ -1,5 +1,5 @@
 // DiagnosticEvent.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory;
 
@@ -41,9 +41,10 @@ internal abstract class DiagnosticEvent(
     internal int Number { get; set; } = 1;
 
     /// <summary>
-    /// Adds <see cref="Number"/> to <paramref name="name"/>, unless it is the first.
+    /// Adds <see cref="Number"/> to <paramref name="name"/>, unless it is the first. Text for the log
+    /// needs the event to be recorded before, since that is when it gets its number.
     /// </summary>
-    protected string Numbered(string name) => Number == 1 ? name : $"{name} #{Number}";
+    internal string Numbered(string name) => Number == 1 ? name : $"{name} #{Number}";
 
     internal IReadOnlyList<Assembly> Sources { get; } = [.. sources.Distinct()];
 

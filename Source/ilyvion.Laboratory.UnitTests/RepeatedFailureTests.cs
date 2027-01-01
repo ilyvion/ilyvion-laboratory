@@ -1,5 +1,5 @@
 // RepeatedFailureTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using System.Runtime.CompilerServices;
 
@@ -268,7 +268,9 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
     }
 
     [Fact]
-    [WarningsExpected(UpdateLog)]
+    [WarningsExpected(
+        $"Updating the value from RepeatedFailureTests.{nameof(AnUpdateThatWaitedForACoroutineThePlayerCancelledIsNotRecorded)} failed;"
+    )]
     public void AnUpdateThatWaitedForACoroutineThePlayerCancelledIsNotRecorded() =>
         WithScheduler(scheduler =>
         {
@@ -301,7 +303,10 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
 
     // They used to be shown as one problem with only the latest error.
     [Fact]
-    [WarningsExpected(BodyLog)]
+    [WarningsExpected(
+        $@"{BodyLog} Immediate RepeatedFailureTests\.Fails\(-?\d+\):",
+        $@"{BodyLog} Immediate RepeatedFailureTests\.Fails\(-?\d+\) #2:"
+    )]
     public void CoroutinesOfClassesWithTheSameNameAreDifferentProblems()
     {
         Fails().RunImmediatelyToCompletion(out _);
@@ -333,8 +338,78 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
         _ = Assert.Single(_registry.GetEvents());
     }
 
+    /// <summary>
+    /// Records a problem with other code in the same part of a coroutine called 'name', so that the
+    /// next one is the second with that name.
+    /// </summary>
+    private void RecordOtherFailure(CoroutinePart part) =>
+        _registry.Record(
+            new CoroutineFailedEvent(
+                "name",
+                part,
+                new InvalidOperationException("other"),
+                [_testAssembly]
+            )
+        );
+
+    // The log used to have the same name for both, unlike the mod health window.
     [Fact]
-    [ErrorsExpected("The finished callback of")]
+    [WarningsExpected("The resume condition of coroutine name #2 threw an exception:")]
+    [ErrorsExpected(
+        "The failed callback of coroutine name #2 threw an exception:",
+        "Disposing coroutine name #2 threw an exception:",
+        "Coroutine name #2 threw an exception after it was cancelled:"
+    )]
+    public void TheLogNumbersFailuresInAllPartsOfCoroutinesWithTheSameName()
+    {
+        CoroutineHandle? cancelled = null;
+
+        static Coroutine Waits()
+        {
+            yield return new ResumeWhenTrue(() => throw new InvalidOperationException("expected"));
+        }
+        static Coroutine CleansUp()
+        {
+            try
+            {
+                yield return new ResumeWhenTrue(() => false);
+            }
+            finally
+            {
+                ThrowExpected();
+            }
+        }
+        Coroutine CancelsItself()
+        {
+            cancelled!.Cancel();
+            ThrowExpected();
+            yield break;
+        }
+
+        RecordOtherFailure(CoroutinePart.ResumeCondition);
+        RecordOtherFailure(CoroutinePart.FailedCallback);
+        RecordOtherFailure(CoroutinePart.Cleanup);
+        RecordOtherFailure(CoroutinePart.Body);
+        WithScheduler(scheduler =>
+        {
+            _ = CoroutineScheduler.StartCoroutine(
+                Waits(),
+                coroutineFailedCallback: _ => throw new InvalidOperationException("failed"),
+                debugHandle: "name"
+            );
+            var cleansUp = CoroutineScheduler.StartCoroutine(CleansUp(), debugHandle: "name");
+            cancelled = CoroutineScheduler.StartCoroutine(CancelsItself(), debugHandle: "name");
+            scheduler.Tick();
+            scheduler.Tick();
+            cleansUp.Cancel();
+        });
+    }
+
+    [Fact]
+    [ErrorsExpected(
+        "The finished callback of coroutine name threw an exception:",
+        "The finished callback of coroutine name #2 threw an exception:"
+    )]
     public void DifferentCallbacksOfACoroutineAreDifferentProblems() =>
         WithScheduler(scheduler =>
         {
@@ -360,7 +435,10 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
         });
 
     [Fact]
-    [WarningsExpected(BodyLog)]
+    [WarningsExpected(
+        $@"{BodyLog} RepeatedFailureTests\.{nameof(LambdasOfTheSameMethodThatRunLaterAreDifferentProblems)}:",
+        $@"{BodyLog} RepeatedFailureTests\.{nameof(LambdasOfTheSameMethodThatRunLaterAreDifferentProblems)} #2:"
+    )]
     public void LambdasOfTheSameMethodThatRunLaterAreDifferentProblems() =>
         WithScheduler(scheduler =>
         {
@@ -385,7 +463,38 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
         });
 
     [Fact]
-    [ErrorsExpected("which is called every")]
+    [ErrorsExpected(
+        "RepeatedFailureTests.ThrowExpected, which is called every",
+        "The failed callback of RepeatedFailureTests.ThrowExpected threw an exception:",
+        "The failed callback of RepeatedFailureTests.ThrowExpected #2 threw an exception:"
+    )]
+    public void FailedCallbacksOfTheSameRegularCallAreDifferentProblems() =>
+        WithScheduler(scheduler =>
+        {
+            CoroutineScheduler.RunEvery(
+                1,
+                ThrowExpected,
+                null,
+                _ => throw new InvalidOperationException("first")
+            );
+            scheduler.Tick();
+            // Replaces the failed callback.
+            CoroutineScheduler.RunEvery(
+                1,
+                ThrowExpected,
+                null,
+                _ => throw new InvalidOperationException("second")
+            );
+            scheduler.Tick();
+
+            Assert.Equal(3, _registry.GetEvents().Count);
+        });
+
+    [Fact]
+    [ErrorsExpected(
+        $"RepeatedFailureTests.{nameof(LambdasOfTheSameMethodThatRunRegularlyAreDifferentProblems)}, which is called every",
+        $"RepeatedFailureTests.{nameof(LambdasOfTheSameMethodThatRunRegularlyAreDifferentProblems)} #2, which is called every"
+    )]
     public void LambdasOfTheSameMethodThatRunRegularlyAreDifferentProblems() =>
         WithScheduler(scheduler =>
         {
@@ -516,7 +625,11 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
     }
 
     [Fact]
-    [WarningsExpected(UpdateLog)]
+    [WarningsExpected(
+        $"Updating the value from RepeatedFailureTests.{nameof(CachesWithDifferentUpdatersInTheSameMethodAreDifferentProblems)} failed;",
+        $"Updating the value from RepeatedFailureTests.{nameof(CachesWithDifferentUpdatersInTheSameMethodAreDifferentProblems)} #2 failed;",
+        UpdateLog
+    )]
     public void CachesWithDifferentUpdatersInTheSameMethodAreDifferentProblems()
     {
         const string name =

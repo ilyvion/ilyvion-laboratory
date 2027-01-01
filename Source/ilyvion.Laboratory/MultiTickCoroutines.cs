@@ -1,5 +1,5 @@
 // MultiTickCoroutines.cs
-// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
+// Copyright (c) 2024, 2026–2027 Alexander Krivács Schrøder
 
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
@@ -665,7 +665,7 @@ internal sealed class CoroutineScheduler
                 GetOwner(coroutine, currentlyRunningCoroutine),
                 null,
                 GetSourceName(coroutine),
-                $"Immediate({coroutine.GetHashCode()})",
+                $"Immediate {GetDefaultDebugHandle(coroutine)}",
                 null,
                 null
             )
@@ -1071,11 +1071,10 @@ public class CoroutineHandle
         {
             if (exception != null)
             {
+                var name = RecordFailure(CoroutinePart.Body, exception);
                 Logger.LogError(
-                    $"Coroutine {DebugHandle} threw an exception after it was cancelled:\n"
-                        + exception
+                    $"Coroutine {name} threw an exception after it was cancelled:\n{exception}"
                 );
-                RecordFailure(CoroutinePart.Body, exception);
                 (exceptions ??= []).Add(exception);
             }
             DisposeCoroutine(coroutine, ref exceptions);
@@ -1084,10 +1083,8 @@ public class CoroutineHandle
         {
             if (!SuppressFailureWarnings)
             {
-                Logger.LogWarning(
-                    $"MoveNext caused exception on coroutine {DebugHandle}:\n{exception}"
-                );
-                RecordFailure(CoroutinePart.Body, exception);
+                var name = RecordFailure(CoroutinePart.Body, exception);
+                Logger.LogWarning($"MoveNext caused exception on coroutine {name}:\n{exception}");
             }
             Fail(exception, ref exceptions);
         }
@@ -1106,10 +1103,10 @@ public class CoroutineHandle
     {
         if (!SuppressFailureWarnings)
         {
+            var name = RecordFailure(CoroutinePart.ResumeCondition, exception);
             Logger.LogWarning(
-                $"The resume condition of coroutine {DebugHandle} threw an exception:\n{exception}"
+                $"The resume condition of coroutine {name} threw an exception:\n{exception}"
             );
-            RecordFailure(CoroutinePart.ResumeCondition, exception);
         }
         Fail(exception, ref exceptions);
     }
@@ -1123,22 +1120,26 @@ public class CoroutineHandle
     /// <param name="callback">
     /// The callback that threw it, if one did, which can be from another mod than the coroutine.
     /// </param>
-    private void RecordFailure(CoroutinePart part, Exception exception, Delegate? callback = null)
+    /// <returns>
+    /// <see cref="DebugHandle"/> for the log, with the number that tells the problem apart from
+    /// others with the same name.
+    /// </returns>
+    private string RecordFailure(CoroutinePart part, Exception exception, Delegate? callback = null)
     {
         if (exception is CoroutineCancelledByPlayerException)
         {
-            return;
+            return DebugHandle;
         }
         var callbackSources = callback == null ? [] : DiagnosticEvent.SourcesOf(callback);
-        DiagnosticsRegistry.Current.Record(
-            new CoroutineFailedEvent(
-                Name,
-                part,
-                exception,
-                callbackSources.Append(OwnerAssembly),
-                callback?.Method ?? _code
-            )
+        CoroutineFailedEvent failure = new(
+            Name,
+            part,
+            exception,
+            callbackSources.Append(OwnerAssembly),
+            callback?.Method ?? _code
         );
+        DiagnosticsRegistry.Current.Record(failure);
+        return failure.Numbered(DebugHandle);
     }
 
 #pragma warning disable CA1031
@@ -1156,12 +1157,15 @@ public class CoroutineHandle
         }
         catch (Exception callbackException)
         {
-            RecordFailure(
+            var name = RecordFailure(
                 CoroutinePart.FailedCallback,
                 callbackException,
                 _coroutineFailedCallback
             );
-            ReportCallbackException("failed", callbackException, ref exceptions);
+            Logger.LogError(
+                $"The failed callback of coroutine {name} threw an exception:\n{callbackException}"
+            );
+            (exceptions ??= []).Add(callbackException);
         }
 
         Finish(ref exceptions);
@@ -1180,29 +1184,19 @@ public class CoroutineHandle
         }
         catch (Exception callbackException)
         {
-            RecordFailure(
+            var name = RecordFailure(
                 CoroutinePart.FinishedCallback,
                 callbackException,
                 _coroutineFinishedCallback
             );
-            ReportCallbackException("finished", callbackException, ref exceptions);
+            Logger.LogError(
+                $"The finished callback of coroutine {name} threw an exception:\n{callbackException}"
+            );
+            (exceptions ??= []).Add(callbackException);
         }
         Cleanup(ref exceptions);
     }
 #pragma warning restore CA1031
-
-    private void ReportCallbackException(
-        string callbackName,
-        Exception exception,
-        ref List<Exception>? exceptions
-    )
-    {
-        Logger.LogError(
-            $"The {callbackName} callback of coroutine {DebugHandle} threw an exception:\n"
-                + exception
-        );
-        (exceptions ??= []).Add(exception);
-    }
 
     /// <summary>
     /// Pauses the coroutine and the coroutines it started or starts later, until
@@ -1331,10 +1325,8 @@ public class CoroutineHandle
         }
         catch (Exception disposeException)
         {
-            Logger.LogError(
-                $"Disposing coroutine {DebugHandle} threw an exception:\n{disposeException}"
-            );
-            RecordFailure(CoroutinePart.Cleanup, disposeException);
+            var name = RecordFailure(CoroutinePart.Cleanup, disposeException);
+            Logger.LogError($"Disposing coroutine {name} threw an exception:\n{disposeException}");
             (exceptions ??= []).Add(disposeException);
         }
 #pragma warning restore CA1031

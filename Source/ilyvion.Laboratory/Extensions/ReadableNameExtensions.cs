@@ -1,5 +1,5 @@
 // ReadableNameExtensions.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory.Extensions;
 
@@ -19,8 +19,9 @@ public static class ReadableNameExtensions
     /// iterator or async method the name of that method.
     /// <para>
     /// The name is only meant to be shown. It isn't unique: the lambdas in a method share its name,
-    /// as do overloads, and the namespace is left out. Its exact text can change between versions of
-    /// the library or the compiler, so don't compare it, save it or look anything up with it.
+    /// as do overloads, and the namespace and type parameters are left out. Its exact text can change
+    /// between versions of the library or the compiler, so don't compare it, save it or look anything
+    /// up with it.
     /// </para>
     /// </remarks>
     /// <param name="method">The method. One without a name gives an empty string.</param>
@@ -60,7 +61,15 @@ public static class ReadableNameExtensions
     /// code.
     /// </summary>
     internal static string GetReadableTypeName(Type type) =>
-        GetWrittenName(type.Name) is { } name ? Qualify(name, type.DeclaringType) : type.Name;
+        GetWrittenName(type.Name) is { } name
+            ? Qualify(name, type.DeclaringType)
+            : GetNameWithoutArity(type);
+
+    /// <summary>
+    /// Gets the name of a type without the number of type parameters that .NET adds to that of a
+    /// generic one, as in 'List`1'.
+    /// </summary>
+    private static string GetNameWithoutArity(Type type) => type.Name.Split('`')[0];
 
     /// <summary>
     /// Gets the name of a field, or that of the property that the compiler generated it for.
@@ -105,14 +114,18 @@ public static class ReadableNameExtensions
         {
             declaringType = declaringType.DeclaringType;
         }
-        return declaringType == null
-            ? name
-            : name switch
-            {
-                // The names of generated types have '-' in place of '.'.
-                ".ctor" or "-ctor" => $"{declaringType.Name} constructor",
-                ".cctor" or "-cctor" => $"{declaringType.Name} static constructor",
-                _ => $"{declaringType.Name}.{name}",
-            };
+        if (declaringType == null)
+        {
+            return name;
+        }
+
+        var typeName = GetNameWithoutArity(declaringType);
+        return name switch
+        {
+            // The names of generated types have '-' in place of '.'.
+            ".ctor" or "-ctor" => $"{typeName} constructor",
+            ".cctor" or "-cctor" => $"{typeName} static constructor",
+            _ => $"{typeName}.{name}",
+        };
     }
 }

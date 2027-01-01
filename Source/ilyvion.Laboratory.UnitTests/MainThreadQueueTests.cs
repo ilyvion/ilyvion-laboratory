@@ -1,5 +1,5 @@
 // MainThreadQueueTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory.UnitTests;
 
@@ -95,6 +95,19 @@ public sealed class MainThreadQueueTests : CoroutineTestBase
             Assert.Single(_registry.GetEvents()).Subject,
             StringComparison.Ordinal
         );
+    }
+
+    [Fact]
+    [ErrorsExpected(
+        $"The action MainThreadQueueTests.{nameof(TheLogTellsLambdasOfTheSameMethodApart)}, queued to run on the main thread, failed:\n.*first",
+        $"The action MainThreadQueueTests.{nameof(TheLogTellsLambdasOfTheSameMethodApart)} #2, queued to run on the main thread, failed:\n.*second"
+    )]
+    public void TheLogTellsLambdasOfTheSameMethodApart()
+    {
+        _queue.EnqueueAlways(() => throw new InvalidOperationException("first"));
+        _queue.EnqueueAlways(() => throw new InvalidOperationException("second"));
+
+        Drain();
     }
 
     [Fact]

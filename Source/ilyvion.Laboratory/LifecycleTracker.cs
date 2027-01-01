@@ -1,5 +1,5 @@
 // LifecycleTracker.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory.Extensions;
 
@@ -125,16 +125,15 @@ internal static class LifecycleCallbacks
 #pragma warning restore CA1031
             {
                 var name = $"{callback.GetReadableName()} ({occasion})";
-                DiagnosticsRegistry.Current.Record(
-                    new FeatureFailedEvent(
-                        name,
-                        e,
-                        isTurnedOff: false,
-                        DiagnosticEvent.SourcesOf(callback),
-                        code: callback.Method
-                    )
+                FeatureFailedEvent failure = new(
+                    name,
+                    e,
+                    isTurnedOff: false,
+                    DiagnosticEvent.SourcesOf(callback),
+                    code: callback.Method
                 );
-                Logger.LogError($"The callback {name} failed:\n{e}");
+                DiagnosticsRegistry.Current.Record(failure);
+                Logger.LogError($"The callback {failure.Numbered(name)} failed:\n{e}");
             }
         }
     }
