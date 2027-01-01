@@ -49,41 +49,14 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
 
     internal class Total
     {
-        private int _openScopes;
-
-        // The value of Frames when the outermost open scope began.
-        private int _openedInFrame;
-
         internal long Time { get; private set; }
 
-        internal long LongestTime { get; private set; }
-
-        internal int Calls { get; private set; }
-
-        internal void Begin(int frame)
-        {
-            if (_openScopes++ == 0)
-            {
-                _openedInFrame = frame;
-            }
-        }
-
         /// <summary>
-        /// Whether a scope has been open for more than one frame, so that it can't be one around the
-        /// code that asks. A scope can't be kept from one frame to the next, so it will never end.
+        /// Counts a scope that took <paramref name="time"/>. That includes the time of the scopes
+        /// inside it, which have been added since <paramref name="timeAtStart"/>, the value of
+        /// <see cref="Time"/> when it began.
         /// </summary>
-        internal bool HasUndisposedScope(int frame) =>
-            _openScopes > 0 && frame - _openedInFrame > 1;
-
-        internal void End(long time)
-        {
-            Calls++;
-            if (--_openScopes == 0)
-            {
-                Time += time;
-                LongestTime = Math.Max(LongestTime, time);
-            }
-        }
+        internal void End(long timeAtStart, long time) => Time = Math.Max(Time, timeAtStart + time);
     }
 
     private sealed class OwnerTotal : Total
@@ -95,6 +68,29 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
     {
         internal readonly ProfilerMeter Meter = meter;
         internal readonly Total Owner = owner;
+
+        internal long LongestTime { get; private set; }
+
+        internal int Calls { get; private set; }
+
+        /// <summary>Whether a scope was given up because it was never disposed.</summary>
+        internal bool HasUndisposedScope { get; set; }
+
+        internal void CountCall(long time)
+        {
+            Calls++;
+            LongestTime = Math.Max(LongestTime, time);
+        }
+    }
+
+    /// <summary>A scope that hasn't ended.</summary>
+    private struct OpenScope
+    {
+        internal LabelTotal Total;
+        internal long StartTimestamp;
+        internal long LabelTimeAtStart;
+        internal long OwnerTimeAtStart;
+        internal int Frame;
     }
 
     /// <summary>
@@ -109,6 +105,10 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
     // Used as a set. The only field that other threads may use.
     private readonly ConcurrentDictionary<ProfiledLabel, bool> _otherThreadLabels = new();
     private long _lastFrame;
+
+    // In the order in which they began.
+    private OpenScope[] _openScopes = new OpenScope[16];
+    private int _openScopeCount;
 
     /// <summary>How many frames have been measured.</summary>
     internal int Frames { get; private set; }
@@ -128,6 +128,29 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
         Frames++;
         _lastFrame = getTimestamp();
         Current = this;
+        GiveUpUndisposedScopes();
+    }
+
+    // A scope from before the last frame can't be one around the code that adds this frame, and
+    // can't be kept from one frame to the next either, so it will never end.
+    private void GiveUpUndisposedScopes()
+    {
+        var count = 0;
+        while (count < _openScopeCount && Frames - _openScopes[count].Frame > 1)
+        {
+            _openScopes[count].Total.HasUndisposedScope = true;
+            count++;
+        }
+        if (count > 0)
+        {
+            RemoveOpenScopes(0, count);
+        }
+    }
+
+    private void RemoveOpenScopes(int index, int count)
+    {
+        _openScopeCount -= count;
+        Array.Copy(_openScopes, index + count, _openScopes, index, _openScopeCount - index);
     }
 
     /// <summary>Stops the measuring, unless another meter has taken over.</summary>
@@ -168,16 +191,43 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
             Stop();
             return default;
         }
-        ownerTotal.Begin(Frames);
-        total.Begin(Frames);
+        if (_openScopeCount == _openScopes.Length)
+        {
+            Array.Resize(ref _openScopes, _openScopeCount * 2);
+        }
+        ref var scope = ref _openScopes[_openScopeCount++];
+        scope.Total = total;
+        scope.StartTimestamp = start;
+        scope.LabelTimeAtStart = total.Time;
+        scope.OwnerTimeAtStart = ownerTotal.Time;
+        scope.Frame = Frames;
         return new ProfilerScope(total, start);
     }
 
     internal void End(LabelTotal total, long startTimestamp)
     {
         var time = getTimestamp() - startTimestamp;
-        total.End(time);
-        total.Owner.End(time);
+        // The last one, unless scopes inside it weren't disposed, or not before it.
+        for (var i = _openScopeCount - 1; i >= 0; i--)
+        {
+            ref var scope = ref _openScopes[i];
+            if (scope.StartTimestamp != startTimestamp || scope.Total != total)
+            {
+                continue;
+            }
+            total.CountCall(time);
+            total.End(scope.LabelTimeAtStart, time);
+            total.Owner.End(scope.OwnerTimeAtStart, time);
+            if (i == _openScopeCount - 1)
+            {
+                _openScopeCount = i;
+            }
+            else
+            {
+                RemoveOpenScopes(i, 1);
+            }
+            return;
+        }
     }
 
     /// <summary>The times so far, for each label that has a scope which has ended.</summary>
@@ -201,14 +251,13 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
     internal List<ProfiledLabel> GetOtherThreadLabels() => [.. _otherThreadLabels.Keys];
 
     /// <summary>
-    /// The labels with a scope that was never disposed. Their times no longer change, and neither
-    /// does the total of their assembly.
+    /// The labels with a scope that was never disposed. No total includes the time of such a scope.
     /// </summary>
     internal List<ProfiledLabel> GetUndisposedLabels() =>
         [
             .. _owners.SelectMany(owner =>
                 owner
-                    .Value.Labels.Where(label => label.Value.HasUndisposedScope(Frames))
+                    .Value.Labels.Where(label => label.Value.HasUndisposedScope)
                     .Select(label => new ProfiledLabel(owner.Key, label.Key))
             ),
         ];

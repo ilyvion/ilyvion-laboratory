@@ -384,8 +384,8 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     /// it only once.
     /// <para>
     /// The window and the report name the labels of code that ran on another thread, and of scopes
-    /// that were never disposed. Such a scope keeps the times of its label and the total of the mod
-    /// from changing.
+    /// that were never disposed. The time of such a scope is missing from the times of its label and
+    /// the total of the mod.
     /// </para>
     /// <para>
     /// While the window is closed, a call costs about 2 to 3 ns on RimWorld 1.7 and 15 ns on 1.6, so

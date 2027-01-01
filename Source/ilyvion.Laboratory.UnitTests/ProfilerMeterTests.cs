@@ -193,6 +193,91 @@ public sealed class ProfilerMeterTests : CoroutineTestBase
         Assert.Equal([new ProfiledLabel(Own, "forgotten")], _meter.GetUndisposedLabels());
     }
 
+    [Fact]
+    public void TimesGoOnAfterAScopeThatIsNeverDisposed()
+    {
+        _ = _meter.Begin(Own, "forgotten");
+        _meter.AddFrame();
+        _meter.AddFrame();
+
+        Run("forgotten", 1, () => Run("disposed", 2));
+        _meter.AddFrame();
+
+        AssertTimes("forgotten", calls: 1, perCall: 3, perFrame: 0.75);
+        AssertTimes("disposed", calls: 1, perCall: 2, perFrame: 0.5);
+        Assert.Equal(0.75, _meter.GetMillisecondsPerFrame(Own), precision: 3);
+    }
+
+    // As with a missing 'using' in code that runs all the time.
+    [Fact]
+    public void TimesGoOnWhileAScopeIsForgottenInEveryFrame()
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            _ = _meter.Begin(Own, "forgotten");
+            Run("disposed", 1, () => _ = _meter.Begin(Own, "forgotten inside"));
+            Run("forgotten", 2);
+            _meter.AddFrame();
+        }
+
+        AssertTimes("disposed", calls: 4, perCall: 1, perFrame: 0.8);
+        AssertTimes("forgotten", calls: 4, perCall: 2, perFrame: 1.6);
+        Assert.Equal(2.4, _meter.GetMillisecondsPerFrame(Own), precision: 3);
+        Assert.Equal(
+            [new ProfiledLabel(Own, "forgotten"), new ProfiledLabel(Own, "forgotten inside")],
+            _meter.GetUndisposedLabels()
+        );
+    }
+
+    [Fact]
+    public void AScopeThatIsDisposedAfterItWasGivenUpDoesNotCount()
+    {
+        var late = _meter.Begin(Own, "late");
+        _meter.AddFrame();
+        _meter.AddFrame();
+        _milliseconds += 50;
+        late.Dispose();
+        Assert.Empty(_meter.GetTimes());
+
+        Run("late", 1, () => Run("late", 2));
+        _meter.AddFrame();
+
+        AssertTimes("late", calls: 2, perCall: 1.5, perFrame: 0.75);
+        AssertLongest("late", 3);
+        Assert.Equal(0.75, _meter.GetMillisecondsPerFrame(Own), precision: 3);
+    }
+
+    [Fact]
+    public void AScopeThatIsOpenWhileAnotherIsGivenUpIsStillMeasured()
+    {
+        _ = _meter.Begin(Own, "same");
+        _meter.AddFrame();
+
+        Run("same", 1, _meter.AddFrame);
+
+        Assert.Equal([new ProfiledLabel(Own, "same")], _meter.GetUndisposedLabels());
+        AssertTimes("same", calls: 1, perCall: 1, perFrame: 0.333);
+        Assert.Equal(0.333, _meter.GetMillisecondsPerFrame(Own), precision: 3);
+    }
+
+    [Fact]
+    public void ScopesThatEndInTheOrderTheyBeganAreBothMeasured()
+    {
+        var first = _meter.Begin(Own, "first");
+        _milliseconds += 1;
+        var second = _meter.Begin(Own, "second");
+        _milliseconds += 2;
+        first.Dispose();
+        _milliseconds += 4;
+        second.Dispose();
+
+        AssertTimes("first", calls: 1, perCall: 3, perFrame: 3);
+        AssertTimes("second", calls: 1, perCall: 6, perFrame: 6);
+        _meter.AddFrame();
+        _meter.AddFrame();
+        Assert.Empty(_meter.GetUndisposedLabels());
+    }
+
     // Such as one around the code that draws the window.
     [Fact]
     public void AScopeThatIsOpenWhenAskedInEveryFrameIsNotReportedAsUndisposed()

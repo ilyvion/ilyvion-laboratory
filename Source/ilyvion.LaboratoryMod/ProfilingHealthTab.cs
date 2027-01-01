@@ -148,7 +148,7 @@ internal sealed class ProfilingHealthTab : LiveHealthTab
         if (_undisposedLabels.Contains(health.Mod))
         {
             lines.Add(
-                "Never disposed, so its times and those of all code together no longer change: "
+                "Not always disposed, so its times and those of all code together lack some runs: "
                     + Join(_undisposedLabels[health.Mod])
             );
         }

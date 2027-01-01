@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Mods can lay out a grid with a Rect for each cell, such as for a small table. DivideIntoGrid divides a Rect into cells of equal size, and IlyvionWidgets.BuildGridRects makes a grid from the width of each column and the height of each row. Both can leave gaps between the columns and between the rows.
-- The 'Timings' tab of the mod health window and the copied health report tell mod authors why code that they measure with IlyvionMod.Profile has no times, or times that no longer change. They name the code that ran on another thread, which isn't measured, and the code whose measuring was never ended because the mod didn't dispose what Profile returned.
+- The 'Timings' tab of the mod health window and the copied health report tell mod authors why code that they measure with IlyvionMod.Profile has no times, or times that lack some runs. They name the code that ran on another thread, which isn't measured, and the code whose measuring was never ended because the mod didn't dispose what Profile returned.
 
 ### Changed
 
@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In the 'Earlier reports' tab of the mod health window, the report of a session could say that an error happened once when it happened many times, and show its first exception. When RimWorld closes, the report now gets the number of times and the latest exception.
 - In the warning about mods that are missing, load too early or have the wrong version, the list of warnings you turned off, and the question before settings are pasted, names of mods and settings were shown with a capital letter that they don't have, such as 'Ilyvion's Laboratory'. Anything in angle brackets was missing from them.
 - In the 'Coroutines' tab of the mod health window and in the copied health report, a callback that waits to be run once with TickCallbacks.RunAfter is listed as a delayed call, and the texts for pausing and cancelling it say so too. Before, it looked like a coroutine waiting for 'ResumeAfterTicks', although the mod's author never started one.
+- In the 'Timings' tab of the mod health window and in the copied health report, the times of a piece of code and of all measured code of the mod together stopped changing until the window was opened again, if the mod once didn't dispose what IlyvionMod.Profile returned. Now only the runs that were never ended are missing.
 - In the tooltips of graphs and of settings that depend on another setting, and where a chosen def isn't loaded, names and units were shown with a capital letter that they don't have if it came after a colon or the end of a sentence. Anything in angle brackets was missing from most of them.
 - The dev mode debug action 'List coroutines' marks callbacks that wait to be run once with TickCallbacks.RunAfter as delayed calls, and says that they wait for the delay to end. Before, they looked like coroutines waiting for 'ResumeAfterTicks', although the mod's author never started one.
 

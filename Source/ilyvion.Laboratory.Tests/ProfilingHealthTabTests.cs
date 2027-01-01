@@ -186,7 +186,7 @@ internal sealed class ProfilingHealthTabTests
             "\n  ",
             "All measured code together: 1.500 ms per frame",
             "Ran on another thread, which isn't measured: threaded <a>",
-            "Never disposed, so its times and those of all code together no longer change: forgotten <b>",
+            "Not always disposed, so its times and those of all code together lack some runs: forgotten <b>",
             "inner: 1.000 ms per frame"
         );
         Expect.IsTrue(report.Contains(expected, StringComparison.Ordinal), report);
