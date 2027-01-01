@@ -1,5 +1,5 @@
 // VersionCheckResult.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory;
 
@@ -219,57 +219,72 @@ internal sealed record VersionCheckResult(
     /// <summary>
     /// The translated description of a check without <see cref="Mismatches"/>.
     /// </summary>
-    internal string DisplayText =>
-        InstalledVersion != null
-            ? LanguageData.Health.Versions.Accepted(
-                RequiringModName,
-                TargetMod.Name,
-                AcceptedVersions,
-                InstalledVersionText
-            )
-        : InstalledVersionText.NullOrEmpty()
-            ? LanguageData.Health.Versions.Unknown(
-                RequiringModName,
-                TargetMod.Name,
-                AcceptedVersions
-            )
-        : LanguageData.Health.Versions.Unreadable(
-            RequiringModName,
-            TargetMod.Name,
-            AcceptedVersions,
-            InstalledVersionText
-        );
+    internal string DisplayText
+    {
+        get
+        {
+            VerbatimDetails details = new();
+            var requiringMod = details.Add(RequiringModName);
+            var targetMod = details.Add(TargetMod.Name);
+            var installed = details.Add(InstalledVersionText);
+            return details.InsertInto(
+                InstalledVersion != null
+                    ? LanguageData.Health.Versions.Accepted(
+                        requiringMod,
+                        targetMod,
+                        AcceptedVersions,
+                        installed
+                    )
+                : InstalledVersionText.NullOrEmpty()
+                    ? LanguageData.Health.Versions.Unknown(
+                        requiringMod,
+                        targetMod,
+                        AcceptedVersions
+                    )
+                : LanguageData.Health.Versions.Unreadable(
+                    requiringMod,
+                    targetMod,
+                    AcceptedVersions,
+                    installed
+                )
+            );
+        }
+    }
 
     /// <summary>
     /// The translated description of <paramref name="mismatch"/>, one of the
     /// <see cref="Mismatches"/>.
     /// </summary>
-    internal string DisplayTextOf(VersionMismatch mismatch) =>
-        mismatch.IsMissing && TargetMod.Installed == null
-            ? LanguageData.Health.Versions.NotInstalled(
-                RequiringModName,
-                TargetMod.Name,
-                AcceptedVersions
-            )
-        : mismatch.IsMissing
-            ? LanguageData.Health.Versions.NotActive(
-                RequiringModName,
-                TargetMod.Name,
-                AcceptedVersions
-            )
-        : mismatch.IsTooNew
-            ? LanguageData.Health.Versions.TooNew(
-                RequiringModName,
-                TargetMod.Name,
+    internal string DisplayTextOf(VersionMismatch mismatch)
+    {
+        VerbatimDetails details = new();
+        var requiringMod = details.Add(RequiringModName);
+        var targetMod = details.Add(TargetMod.Name);
+        var installed = details.Add(InstalledVersionText);
+        return details.InsertInto(
+            mismatch.IsMissing && TargetMod.Installed == null
+                ? LanguageData.Health.Versions.NotInstalled(
+                    requiringMod,
+                    targetMod,
+                    AcceptedVersions
+                )
+            : mismatch.IsMissing
+                ? LanguageData.Health.Versions.NotActive(requiringMod, targetMod, AcceptedVersions)
+            : mismatch.IsTooNew
+                ? LanguageData.Health.Versions.TooNew(
+                    requiringMod,
+                    targetMod,
+                    AcceptedVersions,
+                    installed
+                )
+            : LanguageData.Health.Versions.TooOld(
+                requiringMod,
+                targetMod,
                 AcceptedVersions,
-                InstalledVersionText
+                installed
             )
-        : LanguageData.Health.Versions.TooOld(
-            RequiringModName,
-            TargetMod.Name,
-            AcceptedVersions,
-            InstalledVersionText
         );
+    }
 
     private string AcceptedVersions =>
         MaxVersion == null ? LanguageData.Health.Versions.Range.Min($"{MinVersion}")

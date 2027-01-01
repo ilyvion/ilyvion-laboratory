@@ -1,6 +1,7 @@
 // VersionMismatchDialog.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
+using ilyvion.Laboratory;
 using ilyvion.Laboratory.UI;
 
 namespace ilyvion.LaboratoryMod;
@@ -47,6 +48,8 @@ internal sealed class VersionMismatchDialog : Window
 
     private static string Describe(List<VersionMismatch> mismatches)
     {
+        // The lines are translations inside another one, so the names are only inserted at the end.
+        VerbatimDetails details = new();
         var paragraphs = new List<string>();
 
         var missing = mismatches.Where(m => m.IsMissing).ToList();
@@ -59,12 +62,12 @@ internal sealed class VersionMismatchDialog : Window
                         m =>
                             m.TargetMod.Installed == null
                                 ? LanguageData.VersionCheck.Dialog.NotInstalled(
-                                    m.RequiringModName,
-                                    m.TargetMod.Name
+                                    details.Add(m.RequiringModName),
+                                    details.Add(m.TargetMod.Name)
                                 )
                                 : LanguageData.VersionCheck.Dialog.NotActive(
-                                    m.RequiringModName,
-                                    m.TargetMod.Name
+                                    details.Add(m.RequiringModName),
+                                    details.Add(m.TargetMod.Name)
                                 )
                     )
                 )
@@ -80,8 +83,8 @@ internal sealed class VersionMismatchDialog : Window
                         tooEarly,
                         m =>
                             LanguageData.VersionCheck.Dialog.LoadsTooEarly(
-                                m.RequiringModName,
-                                m.TargetMod.Name
+                                details.Add(m.RequiringModName),
+                                details.Add(m.TargetMod.Name)
                             )
                     )
                 )
@@ -99,10 +102,10 @@ internal sealed class VersionMismatchDialog : Window
                         tooOld,
                         m =>
                             LanguageData.VersionCheck.Dialog.Requirement(
-                                m.RequiringModName,
-                                m.TargetMod.Name,
+                                details.Add(m.RequiringModName),
+                                details.Add(m.TargetMod.Name),
                                 m.Limit.ToString(),
-                                m.ActualVersion
+                                details.Add(m.ActualVersion)
                             )
                     )
                 )
@@ -118,17 +121,17 @@ internal sealed class VersionMismatchDialog : Window
                         tooNew,
                         m =>
                             LanguageData.VersionCheck.Dialog.MaxVersion(
-                                m.RequiringModName,
-                                m.TargetMod.Name,
+                                details.Add(m.RequiringModName),
+                                details.Add(m.TargetMod.Name),
                                 m.Limit.ToString(),
-                                m.ActualVersion
+                                details.Add(m.ActualVersion)
                             )
                     )
                 )
             );
         }
 
-        return string.Join("\n\n", paragraphs);
+        return details.InsertInto(string.Join("\n\n", paragraphs));
     }
 
     private static string ToLines(

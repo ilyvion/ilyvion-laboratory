@@ -1,5 +1,5 @@
 // HealthTab.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory;
 using ilyvion.Laboratory.UI;
@@ -279,12 +279,17 @@ internal sealed class PatchesHealthTab : ModListHealthTab
         foreach (var result in Patches.IntegrationsOf(mod))
         {
             var integration = result.Integration;
+            VerbatimDetails details = new();
             if (integration.Status == ModIntegrationStatus.Active)
             {
                 HealthDisplay.DrawStatusText(
                     ref rect,
                     HealthStatus.Healthy,
-                    LanguageData.Health.Patches.IntegrationActive(integration.ModName)
+                    details.InsertInto(
+                        LanguageData.Health.Patches.IntegrationActive(
+                            details.Add(integration.ModName)
+                        )
+                    )
                 );
                 if (result.Patches == null)
                 {
@@ -304,7 +309,11 @@ internal sealed class PatchesHealthTab : ModListHealthTab
             {
                 HealthDisplay.DrawText(
                     ref rect,
-                    LanguageData.Health.Patches.IntegrationNotNeeded(integration.PackageId)
+                    details.InsertInto(
+                        LanguageData.Health.Patches.IntegrationNotNeeded(
+                            details.Add(integration.PackageId)
+                        )
+                    )
                 );
             }
         }
@@ -365,7 +374,11 @@ internal sealed class PatchesHealthTab : ModListHealthTab
         }
         foreach (var name in names.Distinct())
         {
-            HealthDisplay.DrawText(ref rect, LanguageData.Health.Patches.AlwaysReplaced(name));
+            VerbatimDetails details = new();
+            HealthDisplay.DrawText(
+                ref rect,
+                details.InsertInto(LanguageData.Health.Patches.AlwaysReplaced(details.Add(name)))
+            );
         }
     }
 

@@ -1,5 +1,5 @@
 // RunningLoadOrder.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory;
 
@@ -113,10 +113,14 @@ internal sealed class LoadedTooEarlyEvent(LoadedTooEarly problem)
     {
         get
         {
-            var laboratory = problem.Mismatch.TargetMod.Name;
-            string text = problem.HasUnloadedAssemblies
-                ? LanguageData.Health.LoadOrder.CodeNotLoaded(problem.Mod.Name, laboratory)
-                : LanguageData.Health.LoadOrder.TooEarly(problem.Mod.Name, laboratory);
+            VerbatimDetails details = new();
+            var mod = details.Add(problem.Mod.Name);
+            var laboratory = details.Add(problem.Mismatch.TargetMod.Name);
+            var text = details.InsertInto(
+                problem.HasUnloadedAssemblies
+                    ? LanguageData.Health.LoadOrder.CodeNotLoaded(mod, laboratory)
+                    : LanguageData.Health.LoadOrder.TooEarly(mod, laboratory)
+            );
             return IsTurnedOff ? $"{text}\n{LanguageData.Health.Versions.TurnedOff}" : text;
         }
     }

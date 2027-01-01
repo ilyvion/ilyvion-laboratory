@@ -1,5 +1,5 @@
 // SettingsClipboard.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using System.Xml;
 
@@ -55,18 +55,21 @@ internal static class SettingsClipboard
     /// <summary>The question to the player, with the settings whose copied values were lost.</summary>
     private static string ConfirmationText(DeclaredSettings pasted)
     {
+        VerbatimDetails details = new();
         List<string> paragraphs = [LanguageData.Settings.Paste.Confirm];
         var values = LabelsOf(pasted, SettingLoadLoss.Value);
         if (values.Count > 0)
         {
-            paragraphs.Add(LanguageData.Settings.Paste.LostValues(values.ToLineList("  - ")));
+            var list = details.Add(values.ToLineList("  - "));
+            paragraphs.Add(LanguageData.Settings.Paste.LostValues(list));
         }
         var items = LabelsOf(pasted, SettingLoadLoss.Items);
         if (items.Count > 0)
         {
-            paragraphs.Add(LanguageData.Settings.Paste.LostItems(items.ToLineList("  - ")));
+            var list = details.Add(items.ToLineList("  - "));
+            paragraphs.Add(LanguageData.Settings.Paste.LostItems(list));
         }
-        return string.Join("\n\n", paragraphs);
+        return details.InsertInto(string.Join("\n\n", paragraphs));
     }
 
     private static List<string> LabelsOf(DeclaredSettings settings, SettingLoadLoss loss) =>

@@ -1,5 +1,7 @@
 // AcknowledgedVersionMismatch.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
+
+using ilyvion.Laboratory;
 
 namespace ilyvion.LaboratoryMod;
 
@@ -45,23 +47,34 @@ internal sealed class AcknowledgedVersionMismatch : IExposable
 
     internal bool IsValid => !TargetModId.NullOrEmpty() && !Limit.NullOrEmpty();
 
-    internal string Description =>
-        LoadsTooEarly
-            ? LanguageData.VersionCheck.TurnedOff.LoadsTooEarly(RequiringModName, TargetModName)
-        : IsMissing ? LanguageData.VersionCheck.TurnedOff.Missing(RequiringModName, TargetModName)
-        : IsTooNew
-            ? LanguageData.VersionCheck.TurnedOff.MaxVersion(
-                RequiringModName,
-                TargetModName,
-                Limit,
-                ActualVersion
-            )
-        : LanguageData.VersionCheck.TurnedOff.Requirement(
-            RequiringModName,
-            TargetModName,
-            Limit,
-            ActualVersion
-        );
+    internal string Description
+    {
+        get
+        {
+            VerbatimDetails details = new();
+            var requiringMod = details.Add(RequiringModName);
+            var targetMod = details.Add(TargetModName);
+            var actualVersion = details.Add(ActualVersion);
+            return details.InsertInto(
+                LoadsTooEarly
+                    ? LanguageData.VersionCheck.TurnedOff.LoadsTooEarly(requiringMod, targetMod)
+                : IsMissing ? LanguageData.VersionCheck.TurnedOff.Missing(requiringMod, targetMod)
+                : IsTooNew
+                    ? LanguageData.VersionCheck.TurnedOff.MaxVersion(
+                        requiringMod,
+                        targetMod,
+                        Limit,
+                        actualVersion
+                    )
+                : LanguageData.VersionCheck.TurnedOff.Requirement(
+                    requiringMod,
+                    targetMod,
+                    Limit,
+                    actualVersion
+                )
+            );
+        }
+    }
 
     public void ExposeData()
     {

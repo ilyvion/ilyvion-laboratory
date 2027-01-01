@@ -1,5 +1,5 @@
 // BackCompatHealthTab.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory;
 
@@ -102,28 +102,37 @@ internal sealed class BackCompatHealthTab : ModListHealthTab
         rect.xMin -= Indent;
     }
 
-    private static string Describe(BackCompatConversion conversion) =>
-        CustomBackCompatibility.IsDummy(conversion.NewType)
-            ? LanguageData.Health.BackCompat.Dropped(conversion.ClassName, conversion.Count)
-            : LanguageData.Health.BackCompat.Replaced(
-                conversion.ClassName,
-                conversion.NewType.FullName,
-                conversion.Count
-            );
+    private static string Describe(BackCompatConversion conversion)
+    {
+        VerbatimDetails details = new();
+        var className = details.Add(conversion.ClassName);
+        return details.InsertInto(
+            CustomBackCompatibility.IsDummy(conversion.NewType)
+                ? LanguageData.Health.BackCompat.Dropped(className, conversion.Count)
+                : LanguageData.Health.BackCompat.Replaced(
+                    className,
+                    details.Add(conversion.NewType.FullName),
+                    conversion.Count
+                )
+        );
+    }
 
-    private static string Describe(DefConversion conversion) =>
-        conversion.NewName == null
-            ? LanguageData.Health.BackCompat.DefDropped(
-                conversion.OldName,
-                conversion.DefType.Name,
-                conversion.Count
-            )
-            : LanguageData.Health.BackCompat.DefReplaced(
-                conversion.OldName,
-                conversion.DefType.Name,
-                conversion.NewName,
-                conversion.Count
-            );
+    private static string Describe(DefConversion conversion)
+    {
+        VerbatimDetails details = new();
+        var oldName = details.Add(conversion.OldName);
+        var defType = details.Add(conversion.DefType.Name);
+        return details.InsertInto(
+            conversion.NewName == null
+                ? LanguageData.Health.BackCompat.DefDropped(oldName, defType, conversion.Count)
+                : LanguageData.Health.BackCompat.DefReplaced(
+                    oldName,
+                    defType,
+                    details.Add(conversion.NewName),
+                    conversion.Count
+                )
+        );
+    }
 
     private static string ReportLine(DefConversion conversion) =>
         $"{conversion.DefType.Name} {conversion.OldName} -> "

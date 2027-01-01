@@ -126,4 +126,212 @@ internal sealed class DisplayTextTests
             _messages
         );
     }
+
+    private const string VersionCheckKeys = "ilyvion.Laboratory.VersionCheck.";
+    private const string Version = "beta: lowerCase";
+
+    private static string Translated(string key, params NamedArgument[] args) =>
+        HealthWindowTests.Translated(key, args);
+
+    private static CheckedMod ActiveMod { get; } =
+        new("id", OtherName, null, IsActive: true, Dependency: null);
+
+    private static CheckedMod MissingMod { get; } = ActiveMod with { IsActive = false };
+
+    private static CheckedMod InactiveMod =>
+        MissingMod with
+        {
+            Installed = RunningLoadOrderTests.HarmonyMod.ModMetaData,
+        };
+
+    private static VersionMismatch Mismatch(CheckedMod targetMod, bool isTooNew = false) =>
+        new(Name, null, targetMod, new Version(1, 2), Version, isTooNew);
+
+    [Test]
+    public static void TheWarningAboutOtherModsShowsNamesUnchanged()
+    {
+        VersionMismatchDialog dialog = new(
+            [
+                Mismatch(MissingMod),
+                Mismatch(InactiveMod),
+                Mismatch(ActiveMod) with
+                {
+                    LoadsTooEarly = true,
+                },
+                Mismatch(ActiveMod),
+                Mismatch(ActiveMod, isTooNew: true),
+            ],
+            [],
+            _ => { }
+        );
+
+        foreach (
+            var key in new[]
+            {
+                "NotInstalled",
+                "NotActive",
+                "LoadsTooEarly",
+                "Requirement",
+                "MaxVersion",
+            }
+        )
+        {
+            var line = Translated(
+                $"{VersionCheckKeys}Dialog.{key}",
+                Name,
+                OtherName,
+                "1.2",
+                Version
+            );
+            Expect.IsTrue(
+                dialog.Text.Contains($"\n\t- {line}\n", StringComparison.Ordinal),
+                $"{key}: {dialog.Text}"
+            );
+        }
+    }
+
+    [Test]
+    public static void WarningsThatWereTurnedOffShowNamesUnchanged()
+    {
+        foreach (
+            var (key, mismatch) in new[]
+            {
+                ("Missing", Mismatch(MissingMod)),
+                ("LoadsTooEarly", Mismatch(ActiveMod) with { LoadsTooEarly = true }),
+                ("Requirement", Mismatch(ActiveMod)),
+                ("MaxVersion", Mismatch(ActiveMod, isTooNew: true)),
+            }
+        )
+        {
+            Expect.AreEqual(
+                Translated($"{VersionCheckKeys}TurnedOff.{key}", Name, OtherName, "1.2", Version),
+                AcknowledgedVersionMismatch.From(mismatch).Description
+            );
+        }
+    }
+
+    [Test]
+    public static void VersionChecksShowNamesUnchanged()
+    {
+        var accepted = Translated(HealthWindowTests.HealthKeys + "Versions.Range.Min", "1.2");
+
+        ExpectText("Accepted", Check(ActiveMod, Version, new Version(1, 2)).DisplayText);
+        ExpectText("Unknown", Check(ActiveMod, null, null).DisplayText);
+        ExpectText("Unreadable", Check(ActiveMod, Version, null).DisplayText);
+        ExpectText("NotInstalled", MismatchText(MissingMod, isTooNew: false));
+        ExpectText("NotActive", MismatchText(InactiveMod, isTooNew: false));
+        ExpectText("TooOld", MismatchText(ActiveMod, isTooNew: false));
+        ExpectText("TooNew", MismatchText(ActiveMod, isTooNew: true));
+
+        static VersionCheckResult Check(CheckedMod mod, string? versionText, Version? version)
+        {
+            return new(Name, null, mod, versionText, version, new Version(1, 2), null);
+        }
+
+        static string MismatchText(CheckedMod mod, bool isTooNew)
+        {
+            return Check(mod, Version, null).DisplayTextOf(Mismatch(mod, isTooNew));
+        }
+
+        void ExpectText(string key, string text)
+        {
+            Expect.AreEqual(
+                Translated(
+                    $"{HealthWindowTests.HealthKeys}Versions.{key}",
+                    Name,
+                    OtherName,
+                    accepted,
+                    Version
+                ),
+                text
+            );
+        }
+    }
+
+    [TestCase(false, "TooEarly")]
+    [TestCase(true, "CodeNotLoaded")]
+    public static void LoadOrderProblemsShowNamesUnchanged(bool hasUnloadedAssemblies, string key)
+    {
+        using var restorer = HealthWindowTests.PinState();
+        var mod = RunningLoadOrderTests.HarmonyMod;
+        restorer.Set(() => mod.nameInt, v => mod.nameInt = v, Name);
+
+        Expect.AreEqual(
+            Translated(
+                $"{HealthWindowTests.HealthKeys}LoadOrder.{key}",
+                Name,
+                HealthWindowTests.Laboratory.Name
+            ),
+            new LoadedTooEarlyEvent(new LoadedTooEarly(mod, hasUnloadedAssemblies)).DisplayText
+        );
+    }
+
+    private static IEnumerator ExpectDrawnForTheLaboratory(params string[] expected)
+    {
+        HealthWindow window = new();
+        window.Select(all: false, HealthWindowTests.Laboratory);
+
+        yield return HealthWindowTests.Draw(window);
+
+        foreach (var text in expected)
+        {
+            Expect.IsTrue(
+                HealthWindowTests._labels.Contains(text),
+                $"'{text}' in:\n{string.Join("\n", HealthWindowTests._labels)}"
+            );
+        }
+    }
+
+    [Test]
+    public static IEnumerator IntegrationsShowNamesUnchanged()
+    {
+        using var restorer = HealthWindowTests.PinState();
+        foreach (
+            var status in new[] { ModIntegrationStatus.Active, ModIntegrationStatus.ModNotActive }
+        )
+        {
+            DiagnosticsRegistry.Current.Record(
+                new IntegrationResult(
+                    typeof(DisplayTextTests).Assembly,
+                    new ModIntegration(OtherName, Name, status),
+                    null
+                )
+            );
+        }
+
+        yield return ExpectDrawnForTheLaboratory(
+            Translated(HealthWindowTests.HealthKeys + "Patches.IntegrationActive", Name),
+            Translated(HealthWindowTests.HealthKeys + "Patches.IntegrationNotNeeded", OtherName)
+        );
+    }
+
+    private sealed class Dummy;
+
+    [Test]
+    public static IEnumerator ConversionsInTheSaveShowNamesUnchanged()
+    {
+        const string tabKeys = HealthWindowTests.HealthKeys + "BackCompat.";
+        using var restorer = HealthWindowTests.PinState();
+        var packageId = HealthWindowTests.Laboratory.PackageId;
+        var conversions = BackCompatConversions.Current;
+        conversions.BeginLoading();
+        conversions.Record(Name, new TypeReplacement(typeof(Dummy), packageId));
+        conversions.Record(
+            typeof(ThingDef),
+            Name,
+            new DefMigration(OtherName, Exists: true, IsRemoved: false, packageId)
+        );
+        conversions.Record(
+            typeof(ThingDef),
+            OtherName,
+            new DefMigration(Name, Exists: false, IsRemoved: true, packageId)
+        );
+        conversions.EndLoading();
+
+        yield return ExpectDrawnForTheLaboratory(
+            Translated(tabKeys + "Replaced", Name, typeof(Dummy).FullName, 1),
+            Translated(tabKeys + "DefReplaced", Name, nameof(ThingDef), OtherName, 1),
+            Translated(tabKeys + "DefDropped", OtherName, nameof(ThingDef), 1)
+        );
+    }
 }

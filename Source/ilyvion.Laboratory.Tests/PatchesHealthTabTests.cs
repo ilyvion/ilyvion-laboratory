@@ -1,5 +1,5 @@
 // PatchesHealthTabTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using DevTools.Testing;
 using ilyvion.LaboratoryMod;
@@ -190,6 +190,25 @@ internal sealed class PatchesHealthTabTests
         Expect.AreEqual(2, _labels.Count(label => label == unknown), "Replaced by another mod");
         Expect.AreEqual(HealthWindowTests.PatchedMethod, _labels[_labels.IndexOf(unknown) - 1]);
         Expect.IsTrue(_icons.All(status => status == HealthStatus.Healthy), "Everything is green");
+    }
+
+    // Regression guard: the game capitalized what comes after a colon in the name, and removed what
+    // is in angle brackets.
+    [Test]
+    public static IEnumerator TheNameOfAModThatAlwaysReplacesAMethodIsShownUnchanged()
+    {
+        const string name = "author: lower-case <b>mod</b>";
+        using var restorer = PinState();
+        ApplyReplacingPrefixes(restorer);
+        var laboratory = HealthWindowTests.Laboratory;
+        restorer.Set(() => laboratory.nameInt, v => laboratory.nameInt = v, name);
+        var window = new HealthWindow();
+        window.Select(all: false, laboratory);
+
+        yield return Draw(window);
+
+        var expected = Translated(HealthKeys + "Patches.AlwaysReplaced", name);
+        Expect.IsTrue(_labels.Contains(expected), string.Join("\n", _labels));
     }
 
     [Test]

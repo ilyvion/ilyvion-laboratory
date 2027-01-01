@@ -1,5 +1,5 @@
 // SettingsClipboardTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using DevTools.Testing;
 
@@ -200,7 +200,7 @@ internal sealed class SettingsClipboardTests
         };
         public readonly Setting<IReadOnlyList<int>> Numbers = new("numbers", [1])
         {
-            Label = () => "Some numbers",
+            Label = () => "numbers: some <b>bold</b> ones",
         };
         public readonly Setting<int> Converted = new("converted", 1) { Label = () => "Converted" };
         public readonly Setting<int> Untranslated = new("untranslated", 1);
@@ -237,6 +237,7 @@ internal sealed class SettingsClipboardTests
         return Dialogs.Single().text.ToString();
     }
 
+    // Regression guard: the game capitalized each label, and removed what is in angle brackets.
     [Test]
     [WarningsAllowed("can't be read", "isn't valid")]
     public static void TheConfirmationListsTheSettingsWhoseValuesAreLost() =>
@@ -244,10 +245,14 @@ internal sealed class SettingsClipboardTests
             string.Join(
                 "\n\n",
                 LanguageData.Settings.Paste.Confirm,
-                LanguageData.Settings.Paste.LostValues(
+                HealthWindowTests.Translated(
+                    "ilyvion.Laboratory.Settings.Paste.LostValues",
                     "  - Unread\n  - Not valid\n  - untranslated"
                 ),
-                LanguageData.Settings.Paste.LostItems("  - Some numbers")
+                HealthWindowTests.Translated(
+                    "ilyvion.Laboratory.Settings.Paste.LostItems",
+                    "  - numbers: some <b>bold</b> ones"
+                )
             ),
             ConfirmationFor(
                 "<unreadable>x</unreadable><invalid>-1</invalid>"
