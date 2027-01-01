@@ -1,5 +1,5 @@
 // SampleDiagnosticsTools.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory.UI;
 using RimBridgeServer.Sdk;
@@ -12,6 +12,9 @@ public sealed class SampleDiagnosticsTools
     private const string OtherModId = "sample.othermod";
 
     private static readonly Dictionary<string, FailureGuard> guards = [];
+
+    /// <summary>The labels of the toggles in the sample float menu that are on.</summary>
+    private static readonly HashSet<string> toggledOptions = [];
     private static bool patched;
 
     /// <summary>Moves the pointer the game sees, without pressing a button.</summary>
@@ -64,7 +67,8 @@ public sealed class SampleDiagnosticsTools
     [Tool(
         "laboratory/open_sample_float_menu",
         Description = "Open a float menu at the pointer with plain options, a FloatSubMenu with a "
-            + "nested one, and a FloatSubMenu without options.",
+            + "nested one, a FloatSubMenu without options, dividers with and without a title, "
+            + "toggles with the check mark at each side, and aligned options with an info button.",
         ResultDescription = "Returns success and the menu's rectangle in UI units."
     )]
     public static object OpenSampleFloatMenu()
@@ -74,6 +78,39 @@ public sealed class SampleDiagnosticsTools
             return new(label, () => Log.Message($"[BridgeTools] chosen: {label}"));
         }
 
+        static FloatMenuToggleOption Toggle(string label, ExtraPartSide side)
+        {
+            return new(
+                label,
+                () => toggledOptions.Contains(label),
+                () =>
+                {
+                    if (!toggledOptions.Add(label))
+                    {
+                        _ = toggledOptions.Remove(label);
+                    }
+                },
+                side
+            );
+        }
+        static AlignedFloatMenuOption WithButton(string label, ExtraPartSide side)
+        {
+            return new(
+                label,
+                () => Log.Message($"[BridgeTools] chosen: {label}"),
+                extraPartWidth: 30f,
+                rect =>
+                {
+                    if (Widgets.ButtonText(rect.ContractedBy(4f), "i"))
+                    {
+                        Log.Message($"[BridgeTools] button of: {label}");
+                    }
+                    return false;
+                },
+                side
+            );
+        }
+
         var menu = new FloatMenu([
             Option("A plain option"),
             new FloatSubMenu(
@@ -81,11 +118,21 @@ public sealed class SampleDiagnosticsTools
                 [
                     Option("First in the submenu"),
                     new FloatSubMenu("A nested submenu", [Option("Deep one"), Option("Deep two")]),
+                    new FloatMenuDivider(),
+                    Toggle("A toggle in the submenu", ExtraPartSide.Right),
                     Option("Last in the submenu"),
                 ]
             ),
             new FloatSubMenu("A submenu without options", []),
             Option("Another plain option"),
+            new FloatMenuDivider("Toggles"),
+            Toggle("Right", ExtraPartSide.Right),
+            Toggle("A longer one", ExtraPartSide.Right),
+            Toggle("Left", ExtraPartSide.Left),
+            new FloatMenuDivider(),
+            WithButton("Button at the right", ExtraPartSide.Right),
+            WithButton("Right", ExtraPartSide.Right),
+            WithButton("Button at the left", ExtraPartSide.Left),
         ]);
         Find.WindowStack.Add(menu);
         return new

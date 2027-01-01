@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mods can lay out a grid with a Rect for each cell, such as for a small table. DivideIntoGrid divides a Rect into cells of equal size, and IlyvionWidgets.BuildGridRects makes a grid from the width of each column and the height of each row. Both can leave gaps between the columns and between the rows.
 - The 'Timings' tab of the mod health window and the copied health report tell mod authors why code that they measure with IlyvionMod.Profile has no times, or times that lack some runs. They name the code that ran on another thread, which isn't measured, and the code whose measuring was never ended because the mod didn't dispose what Profile returned.
 - Mods can ask which modifier keys are held with ModifierKeys. Its Control also counts Command on macOS, where Ctrl+click is usually a right click, and ControlName gives the translated name of the key, 'Cmd' or 'Ctrl', for texts such as 'Ctrl+click'.
+- Mods can add options with a check mark to float menus with FloatMenuToggleOption. The menu stays open when one is clicked, or chosen with Enter in a SearchableFloatMenu, so that players can change several things at once. The check mark always shows the current state.
+- Mods can divide float menus into groups with FloatMenuDivider, a line with or without a title. Dividers disappear while the player searches in a SearchableFloatMenu.
+- Mods can put the extra part of a float menu option, such as a button, at the left or right edge of the menu with AlignedFloatMenuOption, so that the extra parts of several options are below each other.
 
 ### Changed
 

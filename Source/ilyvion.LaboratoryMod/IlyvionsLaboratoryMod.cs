@@ -1,5 +1,5 @@
 // IlyvionsLaboratoryMod.cs
-// Copyright (c) 2024–2026 Alexander Krivács Schrøder
+// Copyright (c) 2024–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory;
 
@@ -47,6 +47,10 @@ internal sealed class IlyvionsLaboratoryMod : IlyvionMod
         // Harmony.DEBUG = true;
         Harmony = PatchAll();
         Verse_FloatMenu_UpdateBaseColor.Apply(Harmony, new("Fading of submenus", LogError, 1));
+        Verse_FloatMenuOption_SetSizeMode.Apply(
+            Harmony,
+            new("Size of dividers in menus", LogError, 1)
+        );
         // Harmony.DEBUG = false;
 
         // Inject reverse patch method pointers where they are needed

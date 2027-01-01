@@ -9,6 +9,7 @@ namespace ilyvion.Laboratory.UI;
 /// </summary>
 /// <remarks>
 /// When only one option matches, Enter chooses it, or opens it if it is a <see cref="FloatSubMenu"/>.
+/// After choosing a <see cref="FloatMenuToggleOption"/>, the menu stays open.
 /// <para>
 /// A <see cref="FloatSubMenu"/> also stays when an option inside it matches. It then opens with only
 /// the options that match, and Enter chooses among them in the same way. If the text of the submenu
@@ -133,10 +134,15 @@ public class SearchableFloatMenu : FloatMenu
         Override(ref vanishIfMouseDistant, ref ownVanishSetting, isActive, value: false);
     }
 
-    /// <summary>Whether the option or, for a submenu, an option inside it matches.</summary>
+    /// <summary>
+    /// Whether the option or, for a submenu, an option inside it matches. A divider never does.
+    /// </summary>
     internal static bool Matches(FloatMenuOption option, QuickSearchFilter filter) =>
-        filter.Matches(option.Label)
-        || (option is FloatSubMenu subMenu && subMenu.Options.Any(o => Matches(o, filter)));
+        option is not FloatMenuDivider
+        && (
+            filter.Matches(option.Label)
+            || (option is FloatSubMenu subMenu && subMenu.Options.Any(o => Matches(o, filter)))
+        );
 
     /// <summary>Does what a click on the option does, if there is one and it isn't disabled.</summary>
     /// <param name="option">The option to choose.</param>
@@ -163,6 +169,11 @@ public class SearchableFloatMenu : FloatMenu
         if (option.tutorTag != null)
         {
             TutorSystem.Notify_Event(option.tutorTag);
+        }
+        // The menu can find the option to be no longer valid, and disable it when it is chosen.
+        if (option is FloatMenuToggleOption { Disabled: false })
+        {
+            return;
         }
         _ = Find.WindowStack.TryRemove(rootMenu);
     }

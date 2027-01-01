@@ -531,6 +531,87 @@ internal sealed class SearchableFloatMenuTests
     }
 
     [Test]
+    public static IEnumerator EnterSwitchesAToggleAndKeepsTheMenuOpen()
+    {
+        var on = false;
+        var menu = Open(
+            new FloatMenuToggleOption("Apple", () => on, () => on = !on),
+            Option("Banana")
+        );
+        yield return Type("apple");
+
+        yield return PressEnter();
+        Expect.IsTrue(on);
+        Expect.IsTrue(menu.IsOpen);
+        Expect.IsTrue(_isEnterUsed);
+
+        yield return PressEnter();
+        Expect.IsFalse(on);
+        Expect.IsTrue(menu.IsOpen);
+    }
+
+    [Test]
+    public static IEnumerator EnterSwitchesAToggleInASubmenuAndKeepsAllMenusOpen()
+    {
+        var on = false;
+        var subMenu = new FloatSubMenu(
+            "Sub",
+            [new FloatMenuToggleOption("Treasure", () => on, () => on = !on), Option("Stone")]
+        );
+        var menu = Open(subMenu, Option("Plain"));
+        yield return Type("treasure");
+        yield return PressEnter();
+        yield return WaitForRepaint();
+
+        yield return PressEnter();
+
+        Expect.IsTrue(on);
+        Expect.IsTrue(menu.IsOpen);
+        Expect.IsTrue(subMenu.IsSubMenuOpen);
+    }
+
+    [Test]
+    public static IEnumerator DividersDisappearWhileSearching()
+    {
+        var subMenu = new FloatSubMenu(
+            "Sub",
+            [Option("Treasure"), new FloatMenuDivider("Treasure too"), Option("Stone")]
+        );
+        var menu = Open(subMenu, new FloatMenuDivider("Treasure title"), Option("Plain"));
+        yield return WaitForRepaint();
+        Expect.AreEqual("Sub,Treasure title,Plain", Shown(menu));
+
+        yield return Type("treasure");
+        Expect.AreEqual("Sub", Shown(menu));
+        yield return PressEnter();
+        yield return WaitForRepaint();
+        Expect.AreEqual("Treasure", ShownInLastSubmenu());
+
+        yield return Type("");
+        Expect.AreEqual("Sub,Treasure title,Plain", Shown(menu));
+    }
+
+    [Test]
+    public static IEnumerator EnterChoosesTheOnlyOptionBesideADividerInASubmenuThatMatchesItself()
+    {
+        var chosen = 0;
+        var subMenu = new FloatSubMenu(
+            "Treasure",
+            [new FloatMenuDivider("Title"), new FloatMenuOption("Gold", () => chosen++)]
+        );
+        var menu = Open(subMenu, Option("Plain"));
+        yield return Type("treasure");
+        yield return PressEnter();
+        yield return WaitForRepaint();
+        Expect.AreEqual("Title,Gold", ShownInLastSubmenu());
+
+        yield return PressEnter();
+
+        Expect.AreEqual(1, chosen);
+        Expect.IsFalse(menu.IsOpen);
+    }
+
+    [Test]
     public IEnumerator SearchFieldFadesWithTheMenu()
     {
         Hook(
@@ -655,11 +736,26 @@ internal sealed class SearchableFloatMenuTests
 
     private static IEnumerator SendMouseDown(SearchableFloatMenu menu, Vector2 position) =>
         DrawingWindow.RunOnce(() =>
-            WithEvent(
-                new Event { type = EventType.MouseDown, mousePosition = position },
-                () => menu.DoWindowContents(menu.windowRect.AtZero())
-            )
-        );
+        {
+            // Without one, 1.7 ignores clicks while the real mouse is outside of the window.
+            var hotControl = GUIUtility.hotControl;
+            GUIUtility.hotControl = int.MaxValue;
+            try
+            {
+                WithEvent(
+                    new Event { type = EventType.MouseDown, mousePosition = position },
+                    () =>
+                    {
+                        menu.DoWindowContents(menu.windowRect.AtZero());
+                        Expect.IsTrue(Event.current.type == EventType.Used, "The click is used");
+                    }
+                );
+            }
+            finally
+            {
+                GUIUtility.hotControl = hotControl;
+            }
+        });
 
     private static void WithEvent(Event e, Action action)
     {

@@ -1,5 +1,5 @@
 // IlyvionWidgets.cs
-// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
+// Copyright (c) 2024, 2026–2027 Alexander Krivács Schrøder
 
 // Parts of the code:
 // Copyright Karel Kroeze, 2017-2020
@@ -427,7 +427,7 @@ public static class IlyvionWidgets
     }
 
     /// <summary>Plays the sound of a toggle that was turned on or off.</summary>
-    private static void PlayToggleSound(bool on) =>
+    internal static void PlayToggleSound(bool on) =>
         (on ? SoundDefOf.Checkbox_TurnedOn : SoundDefOf.Checkbox_TurnedOff).PlayOneShotOnCamera();
 
     /// <summary>Draws a toggle, and returns whether it was clicked.</summary>

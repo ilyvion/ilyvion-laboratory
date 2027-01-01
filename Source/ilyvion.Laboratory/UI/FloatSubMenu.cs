@@ -1,5 +1,5 @@
 // FloatSubMenu.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory.UI;
 
@@ -8,7 +8,8 @@ namespace ilyvion.Laboratory.UI;
 /// over it or it is clicked. The options of that menu can be submenus too.
 /// </summary>
 /// <remarks>
-/// It works in any <see cref="FloatMenu"/>. Choosing an option in a submenu closes all of the menus.
+/// It works in any <see cref="FloatMenu"/>. Choosing an option in a submenu closes all of the menus,
+/// except for a <see cref="FloatMenuToggleOption"/>, which leaves them open.
 /// While a submenu is open, <see cref="FloatMenu.vanishIfMouseDistant"/> is off for the menu that it
 /// was opened from, and the menus fade and close together as the mouse moves away from all of them.
 /// <para>
@@ -299,7 +300,14 @@ public sealed class FloatSubMenu : FloatMenuOption
                     SubMenuWindow menu => menu.OnlyMatch,
                     _ => null,
                 };
-                return parentMatch == owner && options.Count == 1 ? options[0] : null;
+                if (parentMatch != owner)
+                {
+                    return null;
+                }
+
+                // Dividers are left when the text of the submenu itself matches.
+                var choices = options.Where(option => option is not FloatMenuDivider).ToList();
+                return choices.Count == 1 ? choices[0] : null;
             }
         }
 

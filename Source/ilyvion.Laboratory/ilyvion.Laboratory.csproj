@@ -22,6 +22,9 @@
         <Publicize Include="Assembly-CSharp:Verse.FloatMenu.scrollPosition" />
         <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.cachedRequiredHeight" />
         <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.cachedRequiredWidth" />
+        <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.CurrentFont" />
+        <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.HorizontalMargin" />
+        <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.sizeMode" />
         <Publicize Include="Assembly-CSharp:RimWorld.QuickSearchWidget.controlName" />
         <Publicize Include="Assembly-CSharp:Verse.LongEventHandler.eventThread" />
         <Publicize Include="Assembly-CSharp:Verse.Mod.modSettings" />
@@ -39,6 +42,10 @@
     </ItemGroup>
     <ItemGroup Condition="'$(RimWorldVersion)' == '1.3'">
         <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.ColorBGActive" />
+        <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.ColorBGActiveMouseover" />
+        <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.ColorBGDisabled" />
+        <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.ColorTextActive" />
+        <Publicize Include="Assembly-CSharp:Verse.FloatMenuOption.ColorTextDisabled" />
     </ItemGroup>
     <ItemGroup Condition="'$(RimWorldVersion)' != '1.3'">
         <Publicize Include="Assembly-CSharp:Verse.CameraDriver.panner" />
