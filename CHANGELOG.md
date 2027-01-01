@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In the 'Earlier reports' tab of the mod health window, the report of a session could say that an error happened once when it happened many times, and show its first exception. When RimWorld closes, the report now gets the number of times and the latest exception.
 - In the warning about mods that are missing, load too early or have the wrong version, the list of warnings you turned off, and the question before settings are pasted, names of mods and settings were shown with a capital letter that they don't have, such as 'Ilyvion's Laboratory'. Anything in angle brackets was missing from them.
 - In the 'Coroutines' tab of the mod health window and in the copied health report, a callback that waits to be run once with TickCallbacks.RunAfter is listed as a delayed call, and the texts for pausing and cancelling it say so too. Before, it looked like a coroutine waiting for 'ResumeAfterTicks', although the mod's author never started one.
+- In the tooltips of graphs and of settings that depend on another setting, and where a chosen def isn't loaded, names and units were shown with a capital letter that they don't have if it came after a colon or the end of a sentence. Anything in angle brackets was missing from most of them.
 
 ## [0.39.0] - 2026-12-30
 

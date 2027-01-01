@@ -1,5 +1,5 @@
 // GraphRendererTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using DevTools.Testing;
 using ilyvion.Laboratory.UI;
@@ -742,6 +742,95 @@ internal sealed class GraphRendererTests
                     labels.FirstOrDefault()?.TrimEnd()
                 );
             }
+        );
+
+    // The game used to capitalize what comes after a colon in these, and to remove what is in angle
+    // brackets.
+    private const string UnusualLabel = "Author: lowerCase.Name<Item>";
+    private const string UnusualUnit = "unit: lowerCase<Item>";
+    private static readonly int[] _valueAndTarget = [5, 9];
+
+    [Test]
+    public static IEnumerator TooltipsShowLabelsAndUnitsUnchanged() =>
+        RecordGraph(
+            new([new GraphSeries { Label = UnusualLabel, UnitLabel = UnusualUnit }]),
+            (renderer, _) =>
+            {
+                renderer.DrawTargetLine = true;
+                var mapping = new GraphMapping(100f, WidthUnit: 50f, HeightUnit: 10f, Bottom: 0f);
+                foreach (var value in _valueAndTarget)
+                {
+                    renderer.DoMouseOver(
+                        new Rect(0f, 0f, 200f, 100f),
+                        new Vector2(50f, mapping.Y(value)),
+                        renderer.Series,
+                        [
+                            [5, 5, 5],
+                        ],
+                        [
+                            [9, 9, 9],
+                        ],
+                        mapping,
+                        decimals: 0
+                    );
+                }
+            },
+            (_, _, labels) =>
+            {
+                Expect.AreEqual(2, labels.Count, "Labels drawn");
+                ExpectTooltip("ValueTooltip", 5, labels[0]);
+                ExpectTooltip("TargetTooltip", 9, labels[1]);
+            }
+        );
+
+    private static void ExpectTooltip(string key, int value, string tooltip) =>
+        Expect.AreEqual(
+            HealthWindowTests.Translated(
+                $"ilyvion.Laboratory.Graph.{key}",
+                UnusualLabel,
+                Utils.FormatCount(value, UnusualUnit, 0, threshold: 1000, unitSuffixes: null)
+            ),
+            tooltip
+        );
+
+    private static readonly List<string> _recordedTooltips = [];
+
+    private static void RecordTooltip(TipSignal tip) => _recordedTooltips.Add(tip.text);
+
+    [Test]
+    public static IEnumerator LegendTooltipOnlyChangesTheFirstLetterOfTheLabel() =>
+        RecordGraph(
+            new([new GraphSeries { Label = UnusualLabel }]),
+            (renderer, rect) =>
+            {
+                renderer.DrawInlineLegend = true;
+                renderer.Interactive = true;
+                _recordedTooltips.Clear();
+                using var hook = new ScopedMethodHook(
+                    AccessTools.Method(
+                        typeof(TooltipHandler),
+                        nameof(TooltipHandler.TipRegion),
+                        [typeof(Rect), typeof(TipSignal)]
+                    ),
+                    prefix: new HarmonyMethod(typeof(GraphRendererTests), nameof(RecordTooltip))
+                );
+                renderer.DrawGraph(
+                    rect,
+                    [
+                        [1, 5, 2],
+                    ],
+                    null
+                );
+            },
+            (_, _, _) =>
+                Expect.AreEqual(
+                    HealthWindowTests.Translated(
+                        "ilyvion.Laboratory.Graph.ClickToEnable",
+                        HealthWindowTests.Translated("ilyvion.Laboratory.Graph.Hide"),
+                        "author: lowerCase.Name<Item>"
+                    ),
+                    string.Join("\n---\n", _recordedTooltips)
+                )
         );
 
     [TestCase(10, 50f, ExpectedResult = 1)]

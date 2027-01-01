@@ -1,5 +1,5 @@
 // GraphRenderer.cs
-// Copyright (c) 2024–2026 Alexander Krivács Schrøder
+// Copyright (c) 2024–2027 Alexander Krivács Schrøder
 
 // Parts of the code:
 // Copyright Karel Kroeze, 2020-2020
@@ -273,9 +273,12 @@ public class GraphRenderer(GraphSeries[] series)
 
                 if (Interactive)
                 {
-                    var tooltip = LanguageData.Graph.ClickToEnable(
-                        isShown ? LanguageData.Graph.Hide : LanguageData.Graph.Show,
-                        series.Label.UncapitalizeFirst()
+                    VerbatimDetails details = new();
+                    var tooltip = details.InsertInto(
+                        LanguageData.Graph.ClickToEnable(
+                            isShown ? LanguageData.Graph.Hide : LanguageData.Graph.Show,
+                            details.Add(series.Label.UncapitalizeFirst())
+                        )
                     );
                     TooltipHandler.TipRegion(legendRect, tooltip);
                     Widgets.DrawHighlightIfMouseover(legendRect);
@@ -750,9 +753,14 @@ public class GraphRenderer(GraphSeries[] series)
                         : closestSeries.UnitLabel,
                     decimals
                 );
-                string tip = useValue
-                    ? LanguageData.Graph.ValueTooltip(closestSeries.Label, formattedValue)
-                    : LanguageData.Graph.TargetTooltip(closestSeries.Label, formattedValue);
+                VerbatimDetails details = new();
+                var label = details.Add(closestSeries.Label);
+                var shownValue = details.Add(formattedValue);
+                var tip = details.InsertInto(
+                    useValue
+                        ? LanguageData.Graph.ValueTooltip(label, shownValue)
+                        : LanguageData.Graph.TargetTooltip(label, shownValue)
+                );
                 if (XAxisLabelFormatter != null)
                 {
                     tip = $"{XAxisLabelFormatter(unitXPosition)}\n{tip}";

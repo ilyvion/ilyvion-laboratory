@@ -1,5 +1,5 @@
 // Setting.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory.UI;
 
@@ -497,7 +497,10 @@ public sealed class Setting<T> : ISetting
         {
             IDefReference { DefName: null } => "None".Translate(),
             IDefReference { Def: { } def } => def.label.NullOrEmpty() ? def.defName : def.LabelCap,
-            IDefReference { DefName: { } defName } => LanguageData.Settings.MissingDef(defName),
+            IDefReference { DefName: { } defName } => WithVerbatim(
+                defName,
+                name => LanguageData.Settings.MissingDef(name)
+            ),
             Enum => $"{TranslationKey}.{value}".Translate(),
             IFormattable number => number.ToString("0.###", CultureInfo.CurrentCulture),
             _ => _type.ToText(value),
@@ -617,9 +620,15 @@ public sealed class Setting<T> : ISetting
         DisabledReason?.Invoke()
         ?? (
             DependsOn is { Value: false } other
-                ? LanguageData.Settings.DependsOn(other.LabelText)
-                : (string?)null
+                ? WithVerbatim(other.LabelText, label => LanguageData.Settings.DependsOn(label))
+                : null
         );
+
+    private static string WithVerbatim(string detail, Func<string, string> translate)
+    {
+        VerbatimDetails details = new();
+        return details.InsertInto(translate(details.Add(detail)));
+    }
 
     bool ISetting.Matches(QuickSearchFilter filter) =>
         filter.Matches(LabelText) || filter.Matches(TooltipText);

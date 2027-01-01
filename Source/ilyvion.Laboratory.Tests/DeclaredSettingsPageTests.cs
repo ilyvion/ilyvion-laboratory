@@ -1,5 +1,5 @@
 // DeclaredSettingsPageTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using DevTools.Testing;
 using ilyvion.Laboratory.UI;
@@ -825,6 +825,26 @@ internal sealed class DeclaredSettingsPageTests
             Expect.IsFalse(_tooltips.Contains(reason));
         });
 
+    // The game used to capitalize what comes after a colon in the label, and to remove what is in
+    // angle brackets.
+    [Test]
+    public static IEnumerator TheReasonASettingIsDisabledShowsTheOtherLabelUnchanged() =>
+        DrawingWindow.RunOnce(() =>
+        {
+            const string label = "author: lowerCase.Name<Item>";
+            var settings = new PageSettings();
+            settings.Flag.Label = () => label;
+            settings.Slider.DependsOn = settings.Flag;
+
+            DrawPage(settings);
+
+            var reason = HealthWindowTests.Translated(
+                "ilyvion.Laboratory.Settings.DependsOn",
+                label
+            );
+            Expect.IsTrue(_tooltips.Contains(reason), string.Join("\n---\n", _tooltips));
+        });
+
     [Test]
     public static IEnumerator ASettingCanBeDisabledForAnyReason() =>
         DrawingWindow.RunOnce(() =>
@@ -958,6 +978,20 @@ internal sealed class DeclaredSettingsPageTests
                 )
             );
         });
+
+    // The game used to capitalize what comes after a colon in the name, and to remove what is in
+    // angle brackets.
+    [Test]
+    public static void TheNameOfADefThatIsNotLoadedIsShownUnchanged()
+    {
+        const string defName = "author: lowerCase.Name<Item>";
+        var material = new TypesSettings().Material;
+
+        Expect.AreEqual(
+            HealthWindowTests.Translated("ilyvion.Laboratory.Settings.MissingDef", defName),
+            material.ValueText(defName)
+        );
+    }
 
     [Test]
     public static IEnumerator ACollectionIsOnlyOnThePageIfTheModDrawsIt() =>
