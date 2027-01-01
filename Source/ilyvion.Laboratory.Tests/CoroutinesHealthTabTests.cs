@@ -1,5 +1,5 @@
 // CoroutinesHealthTabTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using DevTools.Testing;
 using ilyvion.LaboratoryMod;
@@ -473,6 +473,53 @@ internal sealed class CoroutinesHealthTabTests
 
         Expect.IsFalse(family[0].IsPaused, "The parent is unpaused");
         Expect.IsFalse(family[1].IsPaused, "The child is unpaused");
+    }
+
+    // The game removes what is in angle brackets from the arguments of translations.
+    [Test]
+    public static IEnumerator TheNamesOfOtherCoroutinesKeepTheirTypeArguments()
+    {
+        using var restorer = PinState();
+        var scheduler = PinScheduler(restorer);
+        CoroutineHandle? child = null;
+        var parent = CoroutineScheduler.StartCoroutine(
+            StartsChild(),
+            debugHandle: "Parent<Foo>.Run"
+        );
+        _ = CoroutineScheduler.StartCoroutine(WaitsFor(parent), debugHandle: "waiting");
+        scheduler.Tick();
+        parent.Pause();
+        Prefs.data.devMode = true;
+
+        yield return DrawWithButtons(new HealthWindow());
+
+        Expect.IsTrue(child!.IsPaused, "The child is paused through its parent");
+        ExpectNamed(_tooltips, "Unpause.PausedAlongWith");
+        ExpectNamed(_labels, "State.PausedAlongWith");
+        ExpectNamed(_labels, "State.Waiting");
+
+        static void ExpectNamed(IEnumerable<string> texts, string key)
+        {
+            var expected = Translated(CoroutineKeys + key, "NAME")
+                .Replace("NAME", "Parent<Foo>.Run", StringComparison.Ordinal);
+            Expect.IsTrue(
+                texts.Any(text => text.Contains(expected, StringComparison.Ordinal)),
+                $"{key}: {string.Join("\n---\n", texts)}"
+            );
+        }
+        static Coroutine WaitsFor(CoroutineHandle awaited)
+        {
+            yield return awaited.ResumeWhenOtherCoroutineIsCompleted();
+        }
+        static Coroutine Waits()
+        {
+            yield return new ResumeWhenTrue(() => false);
+        }
+        Coroutine StartsChild()
+        {
+            child = CoroutineScheduler.StartCoroutine(Waits(), debugHandle: "child");
+            yield return new ResumeWhenTrue(() => false);
+        }
     }
 
     [Test]

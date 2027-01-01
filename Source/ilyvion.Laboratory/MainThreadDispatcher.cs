@@ -2,7 +2,6 @@
 // Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using System.Collections.Concurrent;
-using ilyvion.Laboratory.Extensions;
 
 namespace ilyvion.Laboratory;
 
@@ -437,16 +436,18 @@ internal sealed class MainThreadQueue
         catch (Exception e)
 #pragma warning restore CA1031
         {
-            var name = action.GetReadableName();
+            var name = CodeName.Of(action);
             FeatureFailedEvent failure = new(
-                $"{name} ({origin})",
+                name.Append($" ({origin})"),
                 e,
                 isTurnedOff: false,
                 DiagnosticEvent.SourcesOf(action),
                 code: action.Method
             );
             DiagnosticsRegistry.Current.Record(failure);
-            Logger.LogError($"The action {failure.Numbered(name)}, {origin}, failed:\n{e}");
+            Logger.LogError(
+                $"The action {failure.Numbered(name.WithTypes)}, {origin}, failed:\n{e}"
+            );
         }
     }
 

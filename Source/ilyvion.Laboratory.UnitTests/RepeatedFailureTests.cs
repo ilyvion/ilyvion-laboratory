@@ -329,13 +329,116 @@ public sealed class RepeatedFailureTests : CoroutineTestBase
     }
 
     [Fact]
-    [WarningsExpected(BodyLog)]
+    [WarningsExpected(
+        $@"{BodyLog} Immediate RepeatedFailureTests\.FailsGeneric<Int32>\(-?\d+\):",
+        $@"{BodyLog} Immediate RepeatedFailureTests\.FailsGeneric<String>\(-?\d+\):"
+    )]
     public void AGenericCoroutineIsOneProblemForAllItsTypes()
     {
         FailsGeneric<int>().RunImmediatelyToCompletion(out _);
         FailsGeneric<string>().RunImmediatelyToCompletion(out _);
 
-        _ = Assert.Single(_registry.GetEvents());
+        Assert.Equal(
+            [
+                "Coroutine RepeatedFailureTests.FailsGeneric<String> failed (2 times, this is the latest):",
+            ],
+            FirstLines()
+        );
+    }
+
+    private sealed class Generic<T>
+    {
+        internal void Throws() => throw new InvalidOperationException(typeof(T).Name);
+
+        internal Coroutine Update(AnyBoxed<int> box) =>
+            throw new InvalidOperationException(typeof(T).Name);
+    }
+
+    [Fact]
+    [WarningsExpected(
+        $@"{BodyLog} Generic<Int32>\.Throws:",
+        $@"{BodyLog} Generic<String>\.Throws:"
+    )]
+    public void AGenericCallbackThatRunsLaterIsOneProblemForAllItsTypes() =>
+        WithScheduler(scheduler =>
+        {
+            _ = CoroutineScheduler.RunAfter(1, new Generic<int>().Throws, null, null, false);
+            _ = CoroutineScheduler.RunAfter(1, new Generic<string>().Throws, null, null, false);
+            scheduler.Tick();
+            scheduler.Tick();
+
+            Assert.Equal(
+                ["Coroutine Generic<String>.Throws failed (2 times, this is the latest):"],
+                FirstLines()
+            );
+        });
+
+    [Fact]
+    [ErrorsExpected(
+        @"Generic<Int32>\.Throws, which is called every",
+        @"Generic<String>\.Throws, which is called every"
+    )]
+    public void AGenericCallbackThatRunsRegularlyIsOneProblemForAllItsTypes() =>
+        WithScheduler(scheduler =>
+        {
+            CoroutineScheduler.RunEvery(1, new Generic<int>().Throws, null, null);
+            CoroutineScheduler.RunEvery(1, new Generic<string>().Throws, null, null);
+            var handle = Assert.Single(CoroutineScheduler.GetCoroutineSnapshots()).Handle;
+
+            Assert.Equal([("Generic<>.Throws", 2)], CoroutineScheduler.GetCallbackNames(handle));
+
+            scheduler.Tick();
+
+            Assert.Equal(
+                ["A regular call of Generic<String>.Throws failed (2 times, this is the latest):"],
+                FirstLines()
+            );
+        });
+
+    [Fact]
+    [ErrorsExpected(
+        @"The action Generic<Int32>\.Throws, for a test, failed",
+        @"The action Generic<String>\.Throws, for a test, failed",
+        @"The callback Generic<Int32>\.Throws \(Test\) failed"
+    )]
+    public void AGenericActionIsOneProblemForAllItsTypes()
+    {
+        MainThreadQueue.RunAndLogFailure(new Generic<int>().Throws, "for a test");
+        MainThreadQueue.RunAndLogFailure(new Generic<string>().Throws, "for a test");
+        LifecycleCallbacks.Run<Action>("Test", [new Generic<int>().Throws], run => run());
+
+        Assert.Equal(
+            [
+                "Generic<String>.Throws (for a test) failed (2 times, this is the latest):",
+                "Generic<Int32>.Throws (Test) failed:",
+            ],
+            FirstLines()
+        );
+    }
+
+    [Fact]
+    [WarningsExpected(
+        @"Updating the value from Generic<Int32>\.Update failed;",
+        @"Updating the value from Generic<String>\.Update failed;",
+        UpdateLog
+    )]
+    public void AGenericUpdaterIsOneProblemForAllItsTypes()
+    {
+        MultiTickCachedValue<int> first = new(1, new Generic<int>().Update);
+        MultiTickCachedValue<int> second = new(1, new Generic<string>().Update);
+        Update(first);
+        Update(second);
+
+        Assert.Equal(
+            [
+                "Updating the value from Generic<String>.Update fails, its previous value is kept "
+                    + "(2 times, this is the latest):",
+            ],
+            FirstLines()
+        );
+        // Caches that were garbage collected no longer count as failing.
+        GC.KeepAlive(first);
+        GC.KeepAlive(second);
     }
 
     /// <summary>

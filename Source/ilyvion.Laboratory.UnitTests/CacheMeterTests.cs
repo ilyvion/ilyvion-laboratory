@@ -1,5 +1,5 @@
 // CacheMeterTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using System.Runtime.CompilerServices;
 using ilyvion.Laboratory.Collections;
@@ -86,6 +86,36 @@ public sealed class CacheMeterTests : CoroutineTestBase
         });
 
         AssertCounted("CacheMeterTests.TryRead", hits: 1, updates: 1);
+    }
+
+    private static class Generic<T>
+    {
+        internal static int WorkOut() => typeof(T).Name.Length;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static int Read(CachedValue<int> cached) => cached.Value + typeof(T).Name.Length;
+    }
+
+    [Fact]
+    public void ValuesOfAGenericClassAreCountedTogetherForAllItsTypes()
+    {
+        CachedValue<int>[] updated = [new(Generic<int>.WorkOut), new(Generic<string>.WorkOut)];
+        CachedValue<int>[] read = [new(0, updated: true), new(0, updated: true)];
+
+        Measure(() =>
+        {
+            _ = updated.Sum(cached => cached.Value);
+            _ = Generic<int>.Read(read[0]);
+            _ = Generic<string>.Read(read[1]);
+        });
+
+        Assert.Equal(
+            [
+                new CacheUse(Own, "Generic<>.WorkOut", Hits: 0, Updates: 2),
+                new CacheUse(Own, "Generic<>.Read", Hits: 2, Updates: 0),
+            ],
+            _meter.GetUses()
+        );
     }
 
     [Fact]

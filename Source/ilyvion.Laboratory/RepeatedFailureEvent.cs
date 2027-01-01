@@ -1,5 +1,5 @@
 // RepeatedFailureEvent.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory;
 
@@ -43,7 +43,7 @@ internal abstract class RepeatedFailureEvent(
     protected abstract string GetDisplayDescription(string name, string messages);
 
     /// <summary>The name of what failed, without its <see cref="DiagnosticEvent.Number"/>.</summary>
-    protected virtual string Name => Subject;
+    protected abstract string Name { get; }
 
     internal sealed override string ReportText =>
         _involvedPatches.AddToReportText(
@@ -99,30 +99,30 @@ internal enum CoroutinePart
 /// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
 /// <param name="code"><inheritdoc cref="DiagnosticEvent" path="/param[@name='code']"/></param>
 internal sealed class CoroutineFailedEvent(
-    string name,
+    CodeName name,
     CoroutinePart part,
     Exception exception,
     IEnumerable<Assembly> sources,
     MemberInfo? code = null
-) : RepeatedFailureEvent($"{part} of {name}", exception, sources, code)
+) : RepeatedFailureEvent($"{part} of {name.ForAllTypes}", exception, sources, code)
 {
     internal override HealthStatus Status => HealthStatus.Broken;
 
     protected override string ReportIntroduction =>
         part switch
         {
-            CoroutinePart.Body => $"Coroutine {Numbered(name)} failed",
+            CoroutinePart.Body => $"Coroutine {Numbered(name.WithTypes)} failed",
             CoroutinePart.ResumeCondition =>
-                $"The resume condition of coroutine {Numbered(name)} failed",
+                $"The resume condition of coroutine {Numbered(name.WithTypes)} failed",
             CoroutinePart.FinishedCallback =>
-                $"The finished callback of coroutine {Numbered(name)} failed",
+                $"The finished callback of coroutine {Numbered(name.WithTypes)} failed",
             CoroutinePart.FailedCallback =>
-                $"The failed callback of coroutine {Numbered(name)} failed",
-            CoroutinePart.Cleanup => $"Disposing coroutine {Numbered(name)} failed",
+                $"The failed callback of coroutine {Numbered(name.WithTypes)} failed",
+            CoroutinePart.Cleanup => $"Disposing coroutine {Numbered(name.WithTypes)} failed",
             _ => throw new InvalidOperationException($"Unknown part {part}"),
         };
 
-    protected override string Name => name;
+    protected override string Name => name.WithTypes;
 
     protected override string GetDisplayDescription(string name, string messages) =>
         LanguageData.Diagnostics.CoroutineFailed(part, name, Count, messages);
@@ -152,14 +152,16 @@ internal enum RecurringCallbackFailure
 /// <param name="sources"><inheritdoc cref="DiagnosticEvent" path="/param[@name='sources']"/></param>
 /// <param name="code"><inheritdoc cref="DiagnosticEvent" path="/param[@name='code']"/></param>
 internal sealed class RecurringCallbackFailedEvent(
-    string name,
+    CodeName name,
     RecurringCallbackFailure failure,
     Exception exception,
     IEnumerable<Assembly> sources,
     MemberInfo? code = null
 )
     : RepeatedFailureEvent(
-        failure == RecurringCallbackFailure.FailedCallback ? $"failed callback of {name}" : name,
+        failure == RecurringCallbackFailure.FailedCallback
+            ? $"failed callback of {name.ForAllTypes}"
+            : name.ForAllTypes,
         exception,
         sources,
         code
@@ -172,15 +174,16 @@ internal sealed class RecurringCallbackFailedEvent(
     protected override string ReportIntroduction =>
         _failure switch
         {
-            RecurringCallbackFailure.Failed => $"A regular call of {Numbered(name)} failed",
+            RecurringCallbackFailure.Failed =>
+                $"A regular call of {Numbered(name.WithTypes)} failed",
             RecurringCallbackFailure.Stopped =>
-                $"The regular calls of {Numbered(name)} were stopped, because it failed",
+                $"The regular calls of {Numbered(name.WithTypes)} were stopped, because it failed",
             RecurringCallbackFailure.FailedCallback =>
-                $"The failed callback of {Numbered(name)} failed",
+                $"The failed callback of {Numbered(name.WithTypes)} failed",
             _ => throw new InvalidOperationException($"Unknown failure {_failure}"),
         };
 
-    protected override string Name => name;
+    protected override string Name => name.WithTypes;
 
     protected override string GetDisplayDescription(string name, string messages) =>
         LanguageData.Diagnostics.RecurringCallbackFailed(_failure, name, Count, messages);
@@ -212,13 +215,13 @@ internal sealed class RecurringCallbackFailedEvent(
 /// Whether a <see cref="FailureGuard"/> turns the feature off if it fails too often.
 /// </param>
 internal sealed class FeatureFailedEvent(
-    string name,
+    CodeName name,
     Exception exception,
     bool isTurnedOff,
     IEnumerable<Assembly> sources,
     bool hasGuard = false,
     MemberInfo? code = null
-) : RepeatedFailureEvent(name, exception, sources, code)
+) : RepeatedFailureEvent(name.ForAllTypes, exception, sources, code)
 {
     private bool _isTurnedOff = isTurnedOff;
 
@@ -228,8 +231,10 @@ internal sealed class FeatureFailedEvent(
 
     protected override string ReportIntroduction =>
         _isTurnedOff
-            ? $"{Numbered(Subject)} is turned off until the game is restarted, because it failed"
-            : $"{Numbered(Subject)} failed";
+            ? $"{Numbered(name.WithTypes)} is turned off until the game is restarted, because it failed"
+            : $"{Numbered(name.WithTypes)} failed";
+
+    protected override string Name => name.WithTypes;
 
     protected override string GetDisplayDescription(string name, string messages) =>
         _isTurnedOff ? LanguageData.Diagnostics.Feature.TurnedOff(name, Count, messages)
@@ -262,11 +267,11 @@ internal interface IFailableCache
 /// <param name="code"><inheritdoc cref="DiagnosticEvent" path="/param[@name='code']"/></param>
 internal sealed class CacheUpdateFailedEvent(
     IFailableCache cache,
-    string updaterName,
+    CodeName updaterName,
     Exception exception,
     IEnumerable<Assembly> sources,
     MemberInfo? code = null
-) : RepeatedFailureEvent($"update {updaterName}", exception, sources, code)
+) : RepeatedFailureEvent($"update {updaterName.ForAllTypes}", exception, sources, code)
 {
     // Weak, so that a cache that its mod has dropped goes away and no longer counts as failing.
     private readonly List<System.WeakReference<IFailableCache>> _caches = [new(cache)];
@@ -283,10 +288,10 @@ internal sealed class CacheUpdateFailedEvent(
 
     protected override string ReportIntroduction =>
         IsFailing
-            ? $"Updating the value from {Numbered(updaterName)} fails, its previous value is kept"
-            : $"Updating the value from {Numbered(updaterName)} failed, but no longer does";
+            ? $"Updating the value from {Numbered(updaterName.WithTypes)} fails, its previous value is kept"
+            : $"Updating the value from {Numbered(updaterName.WithTypes)} failed, but no longer does";
 
-    protected override string Name => updaterName;
+    protected override string Name => updaterName.WithTypes;
 
     protected override string GetDisplayDescription(string name, string messages) =>
         IsFailing

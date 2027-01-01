@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In the 'Earlier reports' tab of the mod health window, the report of a session was missing problems that came shortly before RimWorld was closed or while it was closing.
 - In the log, errors in different pieces of code with the same name, such as two lambdas in the same method, have the same number as in the mod health window and the copied health report, such as 'MyMod.Register #2'. This helps when a player only shares the log.
 - The warning in the log about a MultiTickCachedValue that could not be updated names the method that updates it, and errors in a coroutine that was run immediately name the coroutine.
-- Methods in generic classes are named without .NET's suffix for the type parameters in the log, the mod health window and the copied health report, such as 'MyCache.Update'. Before, the name was like 'MyCache`1.Update'.
+- Generic classes and methods are named with their types in the log, the mod health window and the copied health report, such as 'MyCache<Foo>.Update', so that you can see for which type something failed. Before, the name was like 'MyCache`1.Update'. Errors in the same code with different types are still counted as one problem, which shows the types of the latest error. Where the types aren't known, and where something is listed for all types together, such as in the 'Caches' tab, the name is 'MyCache<>.Update'. Mods get these names from GetReadableName too.
 
 ## [0.39.0] - 2026-12-30
 

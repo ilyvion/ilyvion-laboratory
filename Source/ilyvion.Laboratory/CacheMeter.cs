@@ -1,5 +1,5 @@
 // CacheMeter.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using System.Diagnostics;
 using ilyvion.Laboratory.Collections;
@@ -140,7 +140,12 @@ internal sealed class CacheMeter(Func<int> getMilliseconds)
         var method = cache.Updater ?? FindCallingMethod();
         var owner = (method?.Module ?? typeof(CacheMeter).Module).Assembly;
         var name =
-            cache.DebugName ?? (method != null ? method.GetReadableName() : cache.GetType().Name);
+            cache.DebugName
+            ?? (
+                method != null
+                    ? ReadableNameExtensions.GetNameForAllTypes(method)
+                    : cache.GetType().Name
+            );
         if (!_countsBySource.TryGetValue((owner, name), out var counts))
         {
             counts = new Counts(owner, name);

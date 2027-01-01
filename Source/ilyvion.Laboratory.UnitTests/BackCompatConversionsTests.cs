@@ -1,5 +1,5 @@
 // BackCompatConversionsTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory.UnitTests;
 
@@ -143,6 +143,40 @@ public sealed class BackCompatConversionsTests : IDisposable
         Assert.Contains(
             $"{nameof(LambdasInTheSameMethodThatFailAreDifferentProblems)} #2 for class '{ClassName}'",
             registry.GetEvents()[1].ReportText,
+            StringComparison.Ordinal
+        );
+    }
+
+    private sealed class Generic<T>
+    {
+        internal Type? Replace(Type baseType, string providedClassName, System.Xml.XmlNode node) =>
+            throw new InvalidOperationException(typeof(T).Name);
+    }
+
+    [Fact]
+    public void AGenericReplacementIsOneProblemForAllItsTypes()
+    {
+        DiagnosticsRegistry registry = new();
+        GetBackCompatibleType[] replacements =
+        [
+            new Generic<int>().Replace,
+            new Generic<string>().Replace,
+        ];
+        foreach (var replacement in replacements)
+        {
+            registry.Record(
+                new BackCompatFailedEvent(
+                    replacement,
+                    typeof(object),
+                    ClassName,
+                    new InvalidOperationException("expected")
+                )
+            );
+        }
+
+        Assert.StartsWith(
+            $"Error in the custom type replacement Generic<String>.Replace for class '{ClassName}'",
+            Assert.Single(registry.GetEvents()).ReportText,
             StringComparison.Ordinal
         );
     }

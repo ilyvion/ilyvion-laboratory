@@ -6,7 +6,6 @@
 
 using System.Diagnostics.CodeAnalysis;
 using ilyvion.Laboratory.Coroutines;
-using ilyvion.Laboratory.Extensions;
 
 namespace ilyvion.Laboratory;
 
@@ -669,12 +668,13 @@ public class MultiTickCachedValue<T>(
         // The event's status depends on it, so it has to be set before the event is recorded.
         LastFailure = failure;
         var updater = _updaterCoroutine.Method;
-        var name = updater.GetReadableName();
+        var updaterName = CodeName.Of(updater);
+        var name = updaterName.WithTypes;
         if (failure.InnerException is not CoroutineCancelledByPlayerException)
         {
             CacheUpdateFailedEvent failedEvent = new(
                 this,
-                name,
+                updaterName,
                 failure,
                 [updater.Module.Assembly],
                 updater

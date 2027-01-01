@@ -1,5 +1,5 @@
 // CoroutineResultTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory.UnitTests;
 
@@ -183,7 +183,7 @@ public sealed class CoroutineResultTests : CoroutineTestBase
             var handle = CoroutineScheduler.StartCoroutine<int>(result => Gives(result, 5));
 
             Assert.StartsWith(
-                $"{nameof(CoroutineResultTests)}.{nameof(Gives)}(",
+                $"{nameof(CoroutineResultTests)}.{nameof(Gives)}<Int32>(",
                 handle.DebugHandle,
                 StringComparison.Ordinal
             );

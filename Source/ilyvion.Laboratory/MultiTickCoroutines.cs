@@ -4,7 +4,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;
-using ilyvion.Laboratory.Extensions;
 
 namespace ilyvion.Laboratory.Coroutines;
 
@@ -142,7 +141,7 @@ internal sealed class CoroutineScheduler
             )
         ?? [];
 
-    private static readonly ConcurrentDictionary<Type, string> sourceNames = new();
+    private static readonly ConcurrentDictionary<Type, CodeName> sourceNames = new();
 
     private static CoroutineHandle? currentlyRunningCoroutine;
 
@@ -476,7 +475,7 @@ internal sealed class CoroutineScheduler
     /// <exception cref="InvalidOperationException">There is no game.</exception>
     internal static CoroutineHandle StartCoroutineInGame(
         IEnumerable<IResumeCondition> coroutine,
-        string debugHandle,
+        CodeName name,
         Assembly owner,
         bool runWhileGamePaused = false,
         Action<Exception>? coroutineFailedCallback = null,
@@ -487,8 +486,8 @@ internal sealed class CoroutineScheduler
             coroutine.GetEnumerator(),
             owner,
             null,
-            debugHandle,
-            debugHandle,
+            name,
+            name.WithTypes,
             null,
             coroutineFailedCallback,
             runWhileGamePaused: runWhileGamePaused,
@@ -519,7 +518,7 @@ internal sealed class CoroutineScheduler
 
         return StartCoroutineInGame(
             CallAfter(ticks, callback, isOwnerGone, CacheClock.CurrentTick()),
-            callback.GetReadableName(),
+            CodeName.Of(callback),
             GetOwner(callback),
             runWhileGamePaused,
             failedCallback,
@@ -583,11 +582,11 @@ internal sealed class CoroutineScheduler
             "Cannot call something at a later tick: there is no active game"
         );
 
-    private static string GetSourceName(IEnumerable<IResumeCondition> coroutine) =>
-        sourceNames.GetOrAdd(coroutine.GetType(), ReadableNameExtensions.GetReadableTypeName);
+    private static CodeName GetSourceName(IEnumerable<IResumeCondition> coroutine) =>
+        sourceNames.GetOrAdd(coroutine.GetType(), CodeName.Of);
 
     private static string GetDefaultDebugHandle(IEnumerable<IResumeCondition> coroutine) =>
-        $"{GetSourceName(coroutine)}({coroutine.GetHashCode()})";
+        $"{GetSourceName(coroutine).WithTypes}({coroutine.GetHashCode()})";
 
     /// <summary>
     /// Adds the coroutine of a new handle to the list it is to run on, or cancels it if it must not
@@ -933,7 +932,7 @@ public class CoroutineHandle
     /// The name given when the coroutine was started, or else that of the method that created it.
     /// Unlike <see cref="DebugHandle"/>, it is then the same each time the method is called.
     /// </summary>
-    internal string Name { get; }
+    internal CodeName Name { get; }
 
     // The method or generated type whose code the coroutine runs, since names aren't unique.
     private readonly MemberInfo _code;
@@ -968,7 +967,7 @@ public class CoroutineHandle
         IEnumerator<IResumeCondition> coroutine,
         Assembly ownerAssembly,
         CoroutineHandle? parent,
-        string name,
+        CodeName name,
         string debugHandle,
         Action? coroutineFinishedCallback,
         Action<Exception>? coroutineFailedCallback,
@@ -1388,7 +1387,7 @@ public sealed class CoroutineHandle<T> : CoroutineHandle
         Assembly ownerAssembly,
         AnyBoxed<T?> result,
         CoroutineHandle? parent,
-        string name,
+        CodeName name,
         string debugHandle,
         Action? coroutineFinishedCallback,
         Action<Exception>? coroutineFailedCallback,

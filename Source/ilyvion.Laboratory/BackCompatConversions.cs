@@ -1,5 +1,5 @@
 // BackCompatConversions.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory.Extensions;
 
@@ -261,8 +261,15 @@ internal sealed class BackCompatFailedEvent(
     Type baseType,
     string className,
     Exception exception
-) : DiagnosticEvent(replacement.GetReadableName(), SourcesOf(replacement), replacement.Method)
+)
+    : DiagnosticEvent(
+        ReadableNameExtensions.GetNameForAllTypes(replacement.Method),
+        SourcesOf(replacement),
+        replacement.Method
+    )
 {
+    private readonly string _name = replacement.GetReadableName();
+
     // As text, so that the event doesn't keep any of the game's objects alive.
     private readonly string _exceptionText = exception.ToString();
     private readonly string _messages = PatchAllFailedEvent.MessagesOf(exception);
@@ -273,7 +280,7 @@ internal sealed class BackCompatFailedEvent(
     internal override HealthStatus Status => HealthStatus.Broken;
 
     internal string LogText =>
-        $"Error in the custom type replacement {Numbered(Subject)} for class '{_className}' (base type '{baseType}').";
+        $"Error in the custom type replacement {Numbered(_name)} for class '{_className}' (base type '{baseType}').";
 
     internal override string ReportText =>
         _involvedPatches.AddToReportText($"{LogText}\n{_exceptionText}", Sources);
@@ -285,7 +292,7 @@ internal sealed class BackCompatFailedEvent(
             VerbatimDetails details = new();
             var description = details.InsertInto(
                 LanguageData.Diagnostics.BackCompatFailed(
-                    details.Add(Numbered(Subject)),
+                    details.Add(Numbered(_name)),
                     details.Add(_className),
                     details.Add(_messages)
                 )

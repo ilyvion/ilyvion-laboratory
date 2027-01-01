@@ -1,8 +1,6 @@
 // LifecycleTracker.cs
 // Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
-using ilyvion.Laboratory.Extensions;
-
 namespace ilyvion.Laboratory;
 
 /// <summary>
@@ -124,7 +122,7 @@ internal static class LifecycleCallbacks
             catch (Exception e)
 #pragma warning restore CA1031
             {
-                var name = $"{callback.GetReadableName()} ({occasion})";
+                var name = CodeName.Of(callback).Append($" ({occasion})");
                 FeatureFailedEvent failure = new(
                     name,
                     e,
@@ -133,7 +131,7 @@ internal static class LifecycleCallbacks
                     code: callback.Method
                 );
                 DiagnosticsRegistry.Current.Record(failure);
-                Logger.LogError($"The callback {failure.Numbered(name)} failed:\n{e}");
+                Logger.LogError($"The callback {failure.Numbered(name.WithTypes)} failed:\n{e}");
             }
         }
     }

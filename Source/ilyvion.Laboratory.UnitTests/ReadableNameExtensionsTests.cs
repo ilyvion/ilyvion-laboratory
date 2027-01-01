@@ -1,7 +1,9 @@
 // ReadableNameExtensionsTests.cs
 // Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
+using System.Diagnostics;
 using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using ilyvion.Laboratory.Extensions;
 
 namespace ilyvion.Laboratory.UnitTests;
@@ -138,11 +140,18 @@ public sealed class ReadableNameExtensionsTests
         );
     }
 
+    private sealed class Foo;
+
     private sealed class Generic<T>
     {
         internal Func<Type> FromConstructor { get; } = () => typeof(T);
 
         internal static Type Method() => typeof(T);
+
+        internal Type InstanceMethod() => typeof(T);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static MethodBase FindOwnFrame() => new StackFrame(0).GetMethod()!;
 
         internal static IEnumerable<T> Iterator()
         {
@@ -151,28 +160,149 @@ public sealed class ReadableNameExtensionsTests
 
         internal static Func<(Type, TOther)> Lambda<TOther>(TOther captured) =>
             () => (typeof(T), captured);
+
+        internal static Func<Type> LambdaWithoutClosure<TOther>() => () => typeof(TOther);
+
+        internal static IEnumerable<TOther> GenericIterator<TOther>()
+        {
+            yield break;
+        }
+
+        internal sealed class Nested
+        {
+            internal Type Method() => typeof(T);
+        }
+
+        internal sealed class GenericNested<TOther>
+        {
+            internal Type Method() => typeof(TOther);
+        }
+    }
+
+    private static Type GenericMethod<T>() => typeof(T);
+
+    private static void AssertNames(string withTypes, string forAllTypes, MethodBase method)
+    {
+        Assert.Equal(withTypes, method.GetReadableName());
+        Assert.Equal(forAllTypes, ReadableNameExtensions.GetNameForAllTypes(method));
     }
 
     // The names of generic classes have a suffix in .NET, such as 'Generic`1'.
     [Fact]
-    public void GenericClassesAreNamedAsTheyAreWritten()
+    public void GenericClassesHaveTheirTypeArguments()
     {
-        const string name = nameof(Generic<>);
+        AssertNames(
+            "Generic<Int32>.Method",
+            "Generic<>.Method",
+            ((Func<Type>)Generic<int>.Method).Method
+        );
+        AssertNames(
+            "Generic<Foo>.Method",
+            "Generic<>.Method",
+            ((Func<Type>)Generic<Foo>.Method).Method
+        );
+        AssertNames(
+            "Generic<Foo>.InstanceMethod",
+            "Generic<>.InstanceMethod",
+            ((Func<Type>)new Generic<Foo>().InstanceMethod).Method
+        );
+        AssertNames(
+            "Generic<Foo>.Iterator",
+            "Generic<>.Iterator",
+            MoveNextOf(Generic<Foo>.Iterator())
+        );
+        AssertNames(
+            "Generic<Foo> constructor",
+            "Generic<> constructor",
+            new Generic<Foo>().FromConstructor.Method
+        );
+        Assert.Equal(
+            "Generic<Foo>",
+            ReadableNameExtensions.GetReadableTypeName(typeof(Generic<Foo>))
+        );
+    }
+
+    [Fact]
+    public void GenericMethodsHaveTheirTypeArguments()
+    {
+        AssertNames(
+            $"{ClassName}.GenericMethod<Int32>",
+            $"{ClassName}.GenericMethod<>",
+            ((Func<Type>)GenericMethod<int>).Method
+        );
+        AssertNames(
+            $"{ClassName}.GenericMethod<Foo>",
+            $"{ClassName}.GenericMethod<>",
+            ((Func<Type>)GenericMethod<Foo>).Method
+        );
+        AssertNames(
+            "Generic<Foo>.Lambda<String>",
+            "Generic<>.Lambda<>",
+            Generic<Foo>.Lambda("captured").Method
+        );
+        AssertNames(
+            "Generic<Foo>.LambdaWithoutClosure<String>",
+            "Generic<>.LambdaWithoutClosure<>",
+            Generic<Foo>.LambdaWithoutClosure<string>().Method
+        );
+        AssertNames(
+            "Generic<Foo>.GenericIterator<String>",
+            "Generic<>.GenericIterator<>",
+            MoveNextOf(Generic<Foo>.GenericIterator<string>())
+        );
+    }
+
+    [Fact]
+    public void ClassesInGenericOnesAreNamedWithThem()
+    {
+        AssertNames(
+            "Generic<Foo>.Nested.Method",
+            "Generic<>.Nested.Method",
+            ((Func<Type>)new Generic<Foo>.Nested().Method).Method
+        );
+        AssertNames(
+            "Generic<Foo>.GenericNested<Int32>.Method",
+            "Generic<>.GenericNested<>.Method",
+            ((Func<Type>)new Generic<Foo>.GenericNested<int>().Method).Method
+        );
+    }
+
+    [Theory]
+    [InlineData(typeof(Generic<Foo[]>), "Generic<Foo[]>")]
+    [InlineData(typeof(Generic<List<Foo>[,]>), "Generic<List<Foo>[,]>")]
+    [InlineData(
+        typeof(Dictionary<string, Generic<Foo>.Nested>),
+        "Dictionary<String, Generic<Foo>.Nested>"
+    )]
+    [InlineData(typeof(Generic<>), "Generic<>")]
+    [InlineData(typeof(Dictionary<,>), "Dictionary<,>")]
+    [InlineData(typeof(Generic<>.GenericNested<>), "Generic<>.GenericNested<>")]
+    public void TypeArgumentsAreNamedWithTheirOwn(Type type, string name) =>
+        Assert.Equal(name, ReadableNameExtensions.GetReadableTypeName(type));
+
+    // .NET shares the compiled code between all classes as type arguments, so a stack frame only has
+    // a placeholder for them. On Mono, which has no such placeholder, it has the actual ones.
+    private static readonly Type? _placeholder = Type.GetType("System.__Canon");
+
+    [Fact]
+    public void AStackFrameOfSharedCodeIsNamedWithoutThePlaceholder()
+    {
+        var method = Generic<Foo>.FindOwnFrame();
 
         Assert.Equal(
-            $"{name}.{nameof(Generic<>.Method)}",
-            ((Func<Type>)Generic<int>.Method).GetReadableName()
+            _placeholder == null ? "Generic<Foo>.FindOwnFrame" : "Generic<>.FindOwnFrame",
+            method.GetReadableName()
         );
-        Assert.Equal(
-            $"{name}.{nameof(Generic<>.Iterator)}",
-            MoveNextOf(Generic<int>.Iterator()).GetReadableName()
-        );
-        Assert.Equal(
-            $"{name}.{nameof(Generic<>.Lambda)}",
-            Generic<int>.Lambda("captured").GetReadableName()
-        );
-        Assert.Equal($"{name} constructor", new Generic<int>().FromConstructor.GetReadableName());
-        Assert.Equal(name, ReadableNameExtensions.GetReadableTypeName(typeof(Generic<int>)));
+        Assert.Equal("Generic<>.FindOwnFrame", ReadableNameExtensions.GetNameForAllTypes(method));
+    }
+
+    [Fact]
+    public void AnUnknownTypeArgumentLeavesAllOfThemOut()
+    {
+        var unknown = _placeholder ?? typeof(List<>).GetGenericArguments()[0];
+        var type = typeof(Dictionary<,>).MakeGenericType(typeof(int), unknown);
+
+        Assert.Equal("Dictionary<,>", ReadableNameExtensions.GetReadableTypeName(type));
     }
 
     [Fact]

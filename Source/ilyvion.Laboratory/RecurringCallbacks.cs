@@ -136,7 +136,7 @@ internal sealed class RecurringCallbacks
                 .. _entries
                     .Keys.GroupBy(callback => callback.Method)
                     .GroupBy(
-                        callbacks => callbacks.Key.GetReadableName(),
+                        callbacks => ReadableNameExtensions.GetNameForAllTypes(callbacks.Key),
                         callbacks => callbacks.Count()
                     )
                     .Select(counts => (counts.Key, counts.Sum()))
@@ -245,7 +245,7 @@ internal sealed class RecurringCallbacks
 
         private void Fail(Entry entry, Exception exception)
         {
-            var name = entry.Callback.GetReadableName();
+            var name = CodeName.Of(entry.Callback);
             entry.FailuresInARow++;
             var response = GetResponse(entry, name, exception, out var reason);
             RecurringCallbackFailedEvent failure = new(
@@ -270,7 +270,7 @@ internal sealed class RecurringCallbacks
             {
                 var consequence = isStopping ? $" It is no longer called, {reason}." : "";
                 Logger.LogError(
-                    $"{failure.Numbered(name)}, which is called every {interval} ticks, threw an "
+                    $"{failure.Numbered(name.WithTypes)}, which is called every {interval} ticks, threw an "
                         + $"exception.{consequence}\n{exception}"
                 );
             }
@@ -282,7 +282,7 @@ internal sealed class RecurringCallbacks
         /// </summary>
         private FailureResponse GetResponse(
             Entry entry,
-            string name,
+            CodeName name,
             Exception exception,
             out string reason
         )
@@ -306,7 +306,7 @@ internal sealed class RecurringCallbacks
                     );
                     DiagnosticsRegistry.Current.Record(failure);
                     Logger.LogError(
-                        $"The failed callback of {failure.Numbered(name)} threw an exception:\n{e}"
+                        $"The failed callback of {failure.Numbered(name.WithTypes)} threw an exception:\n{e}"
                     );
                 }
 #pragma warning restore CA1031

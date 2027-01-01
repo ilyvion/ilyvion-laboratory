@@ -187,7 +187,7 @@ public sealed class CoroutineSnapshotTests : CoroutineTestBase
 
             ExpectName("CoroutineSnapshotTests.WaitsForever(", WaitsForever());
             ExpectName("CoroutineSnapshotTests.Local(", Local());
-            ExpectName("List(", Enumerable.Empty<IResumeCondition>().ToList());
+            ExpectName("List<IResumeCondition>(", Enumerable.Empty<IResumeCondition>().ToList());
 
             static void ExpectName(string expectedStart, Coroutine coroutine)
             {

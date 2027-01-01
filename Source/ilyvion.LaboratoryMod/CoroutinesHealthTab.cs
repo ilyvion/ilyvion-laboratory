@@ -1,5 +1,5 @@
 // CoroutinesHealthTab.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory;
 using ilyvion.Laboratory.Coroutines;
@@ -78,13 +78,30 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
         coroutine.ResumeConditionType is null
         || coroutine.ResumeConditionType == typeof(ResumeImmediately);
 
-    private static string DescribeState(CoroutineSnapshot coroutine) =>
+    private static string DescribeState(CoroutineSnapshot coroutine, VerbatimDetails details) =>
         coroutine is { IsPausedItself: false, PausedAncestorDebugHandle: { } ancestor }
-            ? LanguageData.Health.Coroutines.State.PausedAlongWith(ancestor)
+            ? LanguageData.Health.Coroutines.State.PausedAlongWith(details.Add(ancestor))
         : coroutine.IsPaused ? LanguageData.Health.Coroutines.State.Paused
         : !coroutine.IsStarted ? LanguageData.Health.Coroutines.State.NotStarted
         : IsRunning(coroutine) ? LanguageData.Health.Coroutines.State.Running
-        : LanguageData.Health.Coroutines.State.Waiting(DebugActions.DescribeWait(coroutine));
+        : LanguageData.Health.Coroutines.State.Waiting(
+            details.Add(DebugActions.DescribeWait(coroutine))
+        );
+
+    private static string DescribeProgress(CoroutineSnapshot coroutine)
+    {
+        VerbatimDetails details = new();
+        var state = DescribeState(coroutine, details);
+        return details.InsertInto(
+            coroutine.AverageMilliseconds is { } average
+                ? LanguageData.Health.Coroutines.Details(
+                    state,
+                    coroutine.TicksAlive,
+                    Format(average, CultureInfo.CurrentCulture)
+                )
+                : LanguageData.Health.Coroutines.DetailsNotRun(state, coroutine.TicksAlive)
+        );
+    }
 
     private static string Format(double milliseconds, CultureInfo culture) =>
         milliseconds.ToString("0.000", culture);
@@ -112,17 +129,7 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
                 HealthDisplay.DrawText(ref rect, coroutine.DebugHandle);
             }
             rect.xMin += Indent;
-            var state = DescribeState(coroutine);
-            HealthDisplay.DrawText(
-                ref rect,
-                coroutine.AverageMilliseconds is { } average
-                    ? LanguageData.Health.Coroutines.Details(
-                        state,
-                        coroutine.TicksAlive,
-                        Format(average, CultureInfo.CurrentCulture)
-                    )
-                    : LanguageData.Health.Coroutines.DetailsNotRun(state, coroutine.TicksAlive)
-            );
+            HealthDisplay.DrawText(ref rect, DescribeProgress(coroutine));
             rect.xMin -= Indent;
         }
     }
@@ -199,7 +206,12 @@ internal sealed class CoroutinesHealthTab : LiveHealthTab
         }
         if (coroutine.PausedAncestorDebugHandle is { } ancestor)
         {
-            texts.Add(LanguageData.Health.Coroutines.Unpause.PausedAlongWith(ancestor));
+            VerbatimDetails details = new();
+            texts.Add(
+                details.InsertInto(
+                    LanguageData.Health.Coroutines.Unpause.PausedAlongWith(details.Add(ancestor))
+                )
+            );
         }
         return string.Join("\n\n", texts);
     }
