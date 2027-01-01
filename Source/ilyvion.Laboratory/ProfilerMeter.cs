@@ -1,5 +1,5 @@
 // ProfilerMeter.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using System.Diagnostics;
 
@@ -121,12 +121,6 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
         {
             return default;
         }
-        if (getTimestamp() - _lastFrame > Timeout * Stopwatch.Frequency)
-        {
-            Stop();
-            return default;
-        }
-
         if (!_owners.TryGetValue(owner, out var ownerTotal))
         {
             _owners[owner] = ownerTotal = new OwnerTotal();
@@ -135,10 +129,17 @@ internal sealed class ProfilerMeter(Func<long> getTimestamp)
         {
             ownerTotal.Labels[label] = total = new LabelTotal(this, ownerTotal);
         }
+        // After the lookups, so that they aren't measured. It is read only once, since reading it
+        // takes a large part of a scope's cost.
+        var start = getTimestamp();
+        if (start - _lastFrame > Timeout * Stopwatch.Frequency)
+        {
+            Stop();
+            return default;
+        }
         ownerTotal.Begin();
         total.Begin();
-        // Last, so that the work above isn't measured.
-        return new ProfilerScope(total, getTimestamp());
+        return new ProfilerScope(total, start);
     }
 
     internal void End(LabelTotal total, long startTimestamp)

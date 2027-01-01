@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The k, M and G that shorten large numbers, such as 1.5 k for 1500 in graphs, can be translated. Mods that use FormatCount without unit prefixes of their own get the translated ones too.
 - When an error happened in code that other mods patch, the copied health report also says which of these mods always replaces a whole method, with a prefix that always returns false. Such a mod is a likelier cause of the error.
+- Measuring code with IlyvionMod.Profile costs less while the mod health window is open: about 60 ns per call on RimWorld 1.7 and 130 ns on 1.6, down from 80 and 150 ns. Code that has many short measured parts inside it therefore looks less slow than before in the 'Timings' tab.
 
 ### Fixed
 

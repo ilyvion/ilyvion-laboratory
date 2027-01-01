@@ -1,5 +1,5 @@
 // ProfilerMeterTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using System.Diagnostics;
 
@@ -165,6 +165,34 @@ public sealed class ProfilerMeterTests : CoroutineTestBase
         Run("too late", 1);
         Assert.Null(ProfilerMeter.Current);
         Assert.Equal(["in time"], _meter.GetTimes().Select(code => code.Label));
+    }
+
+    [Fact]
+    public void AScopeThatStartsTooLateDoesNotCountAsOpen()
+    {
+        _milliseconds = (ProfilerMeter.Timeout * 1000d) + 1;
+        Run("late", 1);
+        _meter.AddFrame();
+        Run("late", 2);
+
+        // The time is only added once no scope is open.
+        AssertTimes("late", calls: 1, perCall: 2, perFrame: 1);
+        Assert.Equal(1, _meter.GetMillisecondsPerFrame(Own), precision: 3);
+    }
+
+    // Reading the time takes a large part of a scope's cost, which is in the time of outer scopes.
+    [Fact]
+    public void AScopeReadsTheTimeOnlyWhenItStartsAndEnds()
+    {
+        var readings = 0;
+        var meter = new ProfilerMeter(() => readings++);
+        meter.AddFrame();
+        readings = 0;
+
+        meter.Begin(Own, "a").Dispose();
+
+        meter.Stop();
+        Assert.Equal(2, readings);
     }
 
     [Fact]

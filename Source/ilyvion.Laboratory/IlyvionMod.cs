@@ -1,5 +1,5 @@
 ﻿// IlyvionMod.cs
-// Copyright (c) 2024–2026 Alexander Krivács Schrøder
+// Copyright (c) 2024–2027 Alexander Krivács Schrøder
 
 using System.Diagnostics;
 
@@ -384,10 +384,10 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
     /// it only once.
     /// <para>
     /// While the window is closed, a call costs about 2 to 3 ns on RimWorld 1.7 and 15 ns on 1.6, so
-    /// 10,000 calls in a tick cost about 0.03 and 0.15 ms. While it is open, a call costs about 80 ns
-    /// on 1.7 and 150 ns on 1.6. About 20 and 50 ns of that are in the time shown for the code
+    /// 10,000 calls in a tick cost about 0.03 and 0.15 ms. While it is open, a call costs about 60 ns
+    /// on 1.7 and 130 ns on 1.6. About 20 and 50 ns of that are in the time shown for the code
     /// itself, and all of it is in the time of the scopes around it: 1,000 short scopes inside
-    /// another one make that one look about 0.08 and 0.15 ms slower. These are measurements from one
+    /// another one make that one look about 0.06 and 0.13 ms slower. These are measurements from one
     /// computer.
     /// </para>
     /// <para>
