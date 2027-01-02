@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.40.0] - 2027-01-02
+
 ### Added
 
 - Mods can lay out a grid with a Rect for each cell, such as for a small table. DivideIntoGrid divides a Rect into cells of equal size, and IlyvionWidgets.BuildGridRects makes a grid from the width of each column and the height of each row. Both can leave gaps between the columns and between the rows.
@@ -703,7 +705,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First implementation of the library.
 
-[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.39.0...HEAD
+[Unreleased]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.40.0...HEAD
+[0.40.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.39.0..v0.40.0
 [0.39.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.38.0..v0.39.0
 [0.38.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.37.0..v0.38.0
 [0.37.0]: https://github.com/ilyvion/ilyvion-laboratory/compare/v0.36.0..v0.37.0
