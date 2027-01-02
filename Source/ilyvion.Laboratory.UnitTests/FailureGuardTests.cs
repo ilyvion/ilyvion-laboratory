@@ -1,5 +1,5 @@
 // FailureGuardTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory.UnitTests;
 
@@ -109,6 +109,26 @@ public sealed class FailureGuardTests : IDisposable
 
         Assert.Equal(HealthStatus.Degraded, Recorded().Status);
         Assert.Equal(2, Recorded().Count);
+    }
+
+    // Regression guard: on RimWorld 1.6 and earlier, the log only had a reference to the stack trace,
+    // since the health report had asked for it first, and a second failure took it from the report.
+    [Fact]
+    public void TheLogAndTheReportBothHaveAStackTraceThatHarmonyOnlyGivesOnce()
+    {
+        HarmonyTraceException.ForgetTraces();
+        const string Frame = "at Radar.Draw ()";
+        var guard = Guard();
+
+        guard.Fail(new HarmonyTraceException("first", Frame));
+
+        Assert.Contains(Frame, Assert.Single(_errors), StringComparison.Ordinal);
+        Assert.Contains(Frame, Recorded().ReportText, StringComparison.Ordinal);
+
+        guard.Fail(new HarmonyTraceException("second", Frame));
+
+        Assert.Contains("second", Recorded().ReportText, StringComparison.Ordinal);
+        Assert.Contains(Frame, Recorded().ReportText, StringComparison.Ordinal);
     }
 
     [Fact]

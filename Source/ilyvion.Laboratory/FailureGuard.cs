@@ -1,5 +1,5 @@
 // FailureGuard.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 namespace ilyvion.Laboratory;
 
@@ -111,7 +111,9 @@ public sealed class FailureGuard
         );
         if (count == 1)
         {
-            _logError($"{Name} failed. Further errors in it are not logged:\n{exception}");
+            _logError(
+                $"{Name} failed. Further errors in it are not logged:\n{ExceptionText.ForLog(exception)}"
+            );
         }
         if (count == MaxFailures)
         {

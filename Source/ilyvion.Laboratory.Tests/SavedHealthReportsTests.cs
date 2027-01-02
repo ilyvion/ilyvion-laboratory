@@ -1,5 +1,5 @@
 // SavedHealthReportsTests.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using System.Text.RegularExpressions;
 using DevTools.Testing;
@@ -521,6 +521,10 @@ internal sealed class SavedHealthReportsTests
         }
     }
 
+    private static void UseTinyFont() => Text.Font = GameFont.Tiny;
+
+    private static void UseSmallFont() => Text.Font = GameFont.Small;
+
     /// <summary>The words of <paramref name="text"/> that don't fit on one line.</summary>
     private static string BrokenWords(string text, float width) =>
         string.Join(
@@ -552,6 +556,12 @@ internal sealed class SavedHealthReportsTests
             ),
             prefix: new HarmonyMethod(typeof(SavedHealthReportsTests), nameof(RecordLabelRect))
         );
+        // As after a window that leaves its font to the next one.
+        using var fonts = new ScopedMethodHook(
+            AccessTools.Method(typeof(HealthWindow), nameof(HealthWindow.DoWindowContents)),
+            prefix: new HarmonyMethod(typeof(SavedHealthReportsTests), nameof(UseTinyFont)),
+            postfix: new HarmonyMethod(typeof(SavedHealthReportsTests), nameof(UseSmallFont))
+        );
 
         // From widths at which the date doesn't fit beside the buttons to widths at which it does.
         for (var width = 640f; width <= 670f; width += 3f)
@@ -578,7 +588,8 @@ internal sealed class SavedHealthReportsTests
                 );
                 Expect.IsTrue(
                     drawn.height >= Text.CalcHeight(label, drawn.width),
-                    $"The label is as high as its text in a window {width} wide"
+                    $"The label is as high as its text in a window {width} wide: {drawn}, text "
+                        + $"{Text.CalcHeight(label, drawn.width)}, size {Text.CalcSize(label)}"
                 );
             });
         }

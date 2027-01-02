@@ -213,7 +213,7 @@ internal sealed class PatchAllFailedEvent(PatchSet patches, Exception exception)
 {
     internal override HealthStatus Status => HealthStatus.Broken;
 
-    internal override string ReportText => $"Could not {Subject}:\n{exception}";
+    internal override string ReportText => $"Could not {Subject}:\n{ExceptionText.Of(exception)}";
 
     internal override string DisplayText
     {
@@ -262,7 +262,7 @@ internal sealed class IntegrationFailedEvent(
 
     internal override string ReportText =>
         $"Integration with {modName} ({packageId}) is disabled, its patches could not be applied:\n"
-        + exception;
+        + ExceptionText.Of(exception);
 
     internal override string DisplayText
     {
@@ -298,7 +298,7 @@ internal sealed class IntegrationNotBoundEvent(
 
     internal override string ReportText =>
         $"Integration with {modName} ({packageId}) is disabled, it did not find what it needs in "
-        + $"the mod:\n{exception}";
+        + $"the mod:\n{ExceptionText.Of(exception)}";
 
     internal override string DisplayText
     {

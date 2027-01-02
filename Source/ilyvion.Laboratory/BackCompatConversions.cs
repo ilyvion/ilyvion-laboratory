@@ -271,7 +271,7 @@ internal sealed class BackCompatFailedEvent(
     private readonly string _name = replacement.GetReadableName();
 
     // As text, so that the event doesn't keep any of the game's objects alive.
-    private readonly string _exceptionText = exception.ToString();
+    private readonly string _exceptionText = ExceptionText.Of(exception);
     private readonly string _messages = PatchAllFailedEvent.MessagesOf(exception);
     private readonly string _className = className;
     private readonly InvolvedPatches _involvedPatches = new(exception);

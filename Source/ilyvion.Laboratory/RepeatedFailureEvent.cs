@@ -19,7 +19,7 @@ internal abstract class RepeatedFailureEvent(
     MemberInfo? code = null
 ) : DiagnosticEvent(subject, sources, code)
 {
-    private readonly string _exceptionText = exception.ToString();
+    private readonly string _exceptionText = ExceptionText.Of(exception);
     private readonly string _messages = PatchAllFailedEvent.MessagesOf(exception);
     private readonly InvolvedPatches _involvedPatches = new(exception);
 

@@ -131,7 +131,9 @@ internal static class LifecycleCallbacks
                     code: callback.Method
                 );
                 DiagnosticsRegistry.Current.Record(failure);
-                Logger.LogError($"The callback {failure.Numbered(name.WithTypes)} failed:\n{e}");
+                Logger.LogError(
+                    $"The callback {failure.Numbered(name.WithTypes)} failed:\n{ExceptionText.ForLog(e)}"
+                );
             }
         }
     }

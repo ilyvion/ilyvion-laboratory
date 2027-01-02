@@ -1081,7 +1081,7 @@ public class CoroutineHandle
                 var name = RecordFailure(CoroutinePart.Body, exception);
                 var subject = IsDelayedCall ? "A delayed call of" : "Coroutine";
                 Logger.LogError(
-                    $"{subject} {name} threw an exception after it was cancelled:\n{exception}"
+                    $"{subject} {name} threw an exception after it was cancelled:\n{ExceptionText.ForLog(exception)}"
                 );
                 (exceptions ??= []).Add(exception);
             }
@@ -1094,8 +1094,8 @@ public class CoroutineHandle
                 var name = RecordFailure(CoroutinePart.Body, exception);
                 Logger.LogWarning(
                     IsDelayedCall
-                        ? $"A delayed call of {name} threw an exception:\n{exception}"
-                        : $"MoveNext caused exception on coroutine {name}:\n{exception}"
+                        ? $"A delayed call of {name} threw an exception:\n{ExceptionText.ForLog(exception)}"
+                        : $"MoveNext caused exception on coroutine {name}:\n{ExceptionText.ForLog(exception)}"
                 );
             }
             Fail(exception, ref exceptions);
@@ -1117,7 +1117,7 @@ public class CoroutineHandle
         {
             var name = RecordFailure(CoroutinePart.ResumeCondition, exception);
             Logger.LogWarning(
-                $"The resume condition of coroutine {name} threw an exception:\n{exception}"
+                $"The resume condition of coroutine {name} threw an exception:\n{ExceptionText.ForLog(exception)}"
             );
         }
         Fail(exception, ref exceptions);
@@ -1182,7 +1182,7 @@ public class CoroutineHandle
             );
             var subject = IsDelayedCall ? name : $"coroutine {name}";
             Logger.LogError(
-                $"The failed callback of {subject} threw an exception:\n{callbackException}"
+                $"The failed callback of {subject} threw an exception:\n{ExceptionText.ForLog(callbackException)}"
             );
             (exceptions ??= []).Add(callbackException);
         }
@@ -1209,7 +1209,7 @@ public class CoroutineHandle
                 _coroutineFinishedCallback
             );
             Logger.LogError(
-                $"The finished callback of coroutine {name} threw an exception:\n{callbackException}"
+                $"The finished callback of coroutine {name} threw an exception:\n{ExceptionText.ForLog(callbackException)}"
             );
             (exceptions ??= []).Add(callbackException);
         }
@@ -1345,7 +1345,9 @@ public class CoroutineHandle
         catch (Exception disposeException)
         {
             var name = RecordFailure(CoroutinePart.Cleanup, disposeException);
-            Logger.LogError($"Disposing coroutine {name} threw an exception:\n{disposeException}");
+            Logger.LogError(
+                $"Disposing coroutine {name} threw an exception:\n{ExceptionText.ForLog(disposeException)}"
+            );
             (exceptions ??= []).Add(disposeException);
         }
 #pragma warning restore CA1031

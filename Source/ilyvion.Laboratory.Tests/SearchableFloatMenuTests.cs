@@ -269,7 +269,7 @@ internal sealed class SearchableFloatMenuTests
         yield return WaitForRepaint();
 
         // The corner is outside of the text field and its icon.
-        yield return SendMouseDown(menu, new Vector2(1f, 1f));
+        yield return MenuClick.Send(menu, new Vector2(1f, 1f));
         Expect.IsTrue(menu.IsOpen);
     }
 
@@ -733,29 +733,6 @@ internal sealed class SearchableFloatMenuTests
                 }
             )
         );
-
-    private static IEnumerator SendMouseDown(SearchableFloatMenu menu, Vector2 position) =>
-        DrawingWindow.RunOnce(() =>
-        {
-            // Without one, 1.7 ignores clicks while the real mouse is outside of the window.
-            var hotControl = GUIUtility.hotControl;
-            GUIUtility.hotControl = int.MaxValue;
-            try
-            {
-                WithEvent(
-                    new Event { type = EventType.MouseDown, mousePosition = position },
-                    () =>
-                    {
-                        menu.DoWindowContents(menu.windowRect.AtZero());
-                        Expect.IsTrue(Event.current.type == EventType.Used, "The click is used");
-                    }
-                );
-            }
-            finally
-            {
-                GUIUtility.hotControl = hotControl;
-            }
-        });
 
     private static void WithEvent(Event e, Action action)
     {

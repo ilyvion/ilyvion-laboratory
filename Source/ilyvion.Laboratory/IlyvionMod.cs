@@ -544,7 +544,9 @@ public abstract class IlyvionMod(ModContentPack content) : Mod(content)
         {
             return;
         }
-        LogError(InvolvedPatches.AddToLogText($"{msg}\n{e}", e, GetType().Assembly));
+        LogError(
+            InvolvedPatches.AddToLogText($"{msg}\n{ExceptionText.ForLog(e)}", e, GetType().Assembly)
+        );
     }
 
     private static bool IsGameLogOff =>

@@ -21,6 +21,7 @@ internal sealed class FloatMenuOptionTypesTests
     private static string? _drawnLabel;
     private static readonly List<Texture> _checks = [];
     private static readonly List<SoundDef> _sounds = [];
+    private static readonly List<Rect> _borders = [];
 
     private readonly List<IDisposable> hooks = [];
 
@@ -221,6 +222,34 @@ internal sealed class FloatMenuOptionTypesTests
         );
     }
 
+    // Regression guard: the corners of the border were squeezed into the low divider, which left no
+    // border at its sides.
+    [Test]
+    public IEnumerator TheBorderOfADividerIsDrawnAtItsFullSize()
+    {
+        Hook(
+            AccessTools.Method(
+                typeof(Widgets),
+                nameof(Widgets.DrawAtlas),
+                [typeof(Rect), typeof(Texture2D), typeof(bool)]
+            )!,
+            prefix: nameof(RecordBorder)
+        );
+        var menu = Open(new FloatMenuDivider(), new FloatMenuDivider("Title"));
+        _borders.Clear();
+        yield return WaitForRepaint();
+
+        Expect.IsTrue(menu.IsOpen);
+        Expect.GreaterThan(_borders.Count, 0);
+        foreach (var border in _borders)
+        {
+            Expect.IsTrue(
+                border.height >= TexUI.FloatMenuOptionBG.width / 2f,
+                $"Room for the corners above each other in {border}"
+            );
+        }
+    }
+
     [Test]
     public static IEnumerator ADividerHasRoomForItsTitle()
     {
@@ -248,28 +277,7 @@ internal sealed class FloatMenuOptionTypesTests
 
         var divider = menu.options[1];
         var y = first.RequiredHeight - 1f + (divider.RequiredHeight / 2f);
-        yield return DrawingWindow.RunOnce(() =>
-        {
-            var current = Event.current;
-            var hotControl = GUIUtility.hotControl;
-            // Without one, 1.7 ignores clicks while the real mouse is outside of the window.
-            GUIUtility.hotControl = int.MaxValue;
-            Event.current = new Event
-            {
-                type = EventType.MouseDown,
-                mousePosition = new Vector2(20f, y),
-            };
-            try
-            {
-                menu.DoWindowContents(menu.windowRect.AtZero());
-                Expect.IsTrue(Event.current.type == EventType.Used, "The click is used");
-            }
-            finally
-            {
-                Event.current = current;
-                GUIUtility.hotControl = hotControl;
-            }
-        });
+        yield return MenuClick.Send(menu, new Vector2(20f, y));
 
         Expect.IsTrue(menu.IsOpen);
     }
@@ -355,6 +363,14 @@ internal sealed class FloatMenuOptionTypesTests
         {
             _clickedLabel = null;
             __result = true;
+        }
+    }
+
+    private static void RecordBorder(Rect rect, Texture2D atlas)
+    {
+        if (atlas == TexUI.FloatMenuOptionBG)
+        {
+            _borders.Add(rect);
         }
     }
 

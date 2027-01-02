@@ -1,5 +1,5 @@
 // Verse_BackCompatibility_GetBackCompatibleType.cs
-// Copyright (c) 2024, 2026 Alexander Krivács Schrøder
+// Copyright (c) 2024, 2026–2027 Alexander Krivács Schrøder
 
 using System.Xml;
 using ilyvion.Laboratory;
@@ -90,7 +90,7 @@ internal static class Verse_BackCompatibility_GetBackCompatibleType
                 );
                 DiagnosticsRegistry.Current.Record(failure);
                 Logger.LogError(
-                    $"{failure.LogText} Further errors from it are not logged.\nException: {e}"
+                    $"{failure.LogText} Further errors from it are not logged.\nException: {ExceptionText.ForLog(e)}"
                 );
             }
             return null;

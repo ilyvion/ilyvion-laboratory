@@ -56,7 +56,7 @@ internal static class MergeableDefEntries
                 DiagnosticsRegistry.Current.Record(
                     new FeatureFailedEvent(name, e, isTurnedOff: false, [type.Assembly])
                 );
-                Logger.LogError($"{name.WithTypes} on {owner} failed:\n{e}");
+                Logger.LogError($"{name.WithTypes} on {owner} failed:\n{ExceptionText.ForLog(e)}");
             }
         }
     }

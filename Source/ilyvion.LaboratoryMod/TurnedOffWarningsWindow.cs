@@ -1,5 +1,5 @@
 // TurnedOffWarningsWindow.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory.UI;
 
@@ -35,6 +35,8 @@ internal sealed class TurnedOffWarningsWindow : Window
 
     public override void DoWindowContents(Rect inRect)
     {
+        // A window starts with the font that the one drawn before it ended with.
+        using var font = GUIScope.Font(GameFont.Small);
         using (GUIScope.Font(GameFont.Medium))
         {
             Widgets.Label(

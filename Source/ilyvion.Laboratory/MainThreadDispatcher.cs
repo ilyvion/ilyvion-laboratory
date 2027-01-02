@@ -446,7 +446,7 @@ internal sealed class MainThreadQueue
             );
             DiagnosticsRegistry.Current.Record(failure);
             Logger.LogError(
-                $"The action {failure.Numbered(name.WithTypes)}, {origin}, failed:\n{e}"
+                $"The action {failure.Numbered(name.WithTypes)}, {origin}, failed:\n{ExceptionText.ForLog(e)}"
             );
         }
     }

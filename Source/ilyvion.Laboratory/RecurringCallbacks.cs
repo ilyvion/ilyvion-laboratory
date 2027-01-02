@@ -271,7 +271,7 @@ internal sealed class RecurringCallbacks
                 var consequence = isStopping ? $" It is no longer called, {reason}." : "";
                 Logger.LogError(
                     $"{failure.Numbered(name.WithTypes)}, which is called every {interval} ticks, threw an "
-                        + $"exception.{consequence}\n{exception}"
+                        + $"exception.{consequence}\n{ExceptionText.ForLog(exception)}"
                 );
             }
         }
@@ -306,7 +306,7 @@ internal sealed class RecurringCallbacks
                     );
                     DiagnosticsRegistry.Current.Record(failure);
                     Logger.LogError(
-                        $"The failed callback of {failure.Numbered(name.WithTypes)} threw an exception:\n{e}"
+                        $"The failed callback of {failure.Numbered(name.WithTypes)} threw an exception:\n{ExceptionText.ForLog(e)}"
                     );
                 }
 #pragma warning restore CA1031

@@ -64,6 +64,12 @@ public sealed class FloatMenuDivider(
     /// <inheritdoc/>
     public override bool DoGUI(Rect rect, bool colonistOrdering, FloatMenu? floatMenu)
     {
+        // A menu closes on a click that nothing in it uses.
+        if (Event.current.type == EventType.MouseDown && rect.Contains(Event.current.mousePosition))
+        {
+            Event.current.Use();
+        }
+
         if (tooltip is { } tip)
         {
             TooltipHandler.TipRegion(rect, tip);
@@ -73,7 +79,7 @@ public sealed class FloatMenuDivider(
         {
             GUI.DrawTexture(rect, BaseContent.WhiteTex);
         }
-        Widgets.DrawAtlas(rect, TexUI.FloatMenuOptionBG);
+        DrawBorder(rect);
 
         var inner = new Rect(
             rect.x + SideMargin,
@@ -89,13 +95,30 @@ public sealed class FloatMenuDivider(
             using var _ = GUIScope.Color(color);
             Widgets.DrawLineHorizontal(lineX, Mathf.Floor(rect.center.y), inner.xMax - lineX);
         }
-
-        // A menu closes on a click that nothing in it uses.
-        if (Event.current.type == EventType.MouseDown && rect.Contains(Event.current.mousePosition))
-        {
-            Event.current.Use();
-        }
         return false;
+    }
+
+    /// <summary>
+    /// Draws the border of an option as the upper and the lower end of one that is high enough for the
+    /// corners of the texture, which lose their lines when they are made smaller.
+    /// </summary>
+    private static void DrawBorder(Rect rect)
+    {
+        var atlas = TexUI.FloatMenuOptionBG;
+        var fullHeight = Mathf.Max(rect.height, atlas.width / 2f);
+        var upperHeight = Mathf.Ceil(rect.height / 2f);
+        var lowerHeight = rect.height - upperHeight;
+        using (GUIScope.WidgetGroup(rect with { height = upperHeight }))
+        {
+            Widgets.DrawAtlas(new Rect(0f, 0f, rect.width, fullHeight), atlas);
+        }
+        using (GUIScope.WidgetGroup(rect with { yMin = rect.y + upperHeight }))
+        {
+            Widgets.DrawAtlas(
+                new Rect(0f, lowerHeight - fullHeight, rect.width, fullHeight),
+                atlas
+            );
+        }
     }
 
     /// <summary>Draws the title, and returns where it ends.</summary>
