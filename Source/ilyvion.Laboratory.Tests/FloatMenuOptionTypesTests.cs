@@ -21,7 +21,9 @@ internal sealed class FloatMenuOptionTypesTests
     private static string? _drawnLabel;
     private static readonly List<Texture> _checks = [];
     private static readonly List<SoundDef> _sounds = [];
-    private static readonly List<Rect> _borders = [];
+    private static readonly List<(Rect Part, Rect Uv)> _borders = [];
+    private static bool _isDrawingDivider;
+    private static Rect _dividerRect;
 
     private readonly List<IDisposable> hooks = [];
 
@@ -32,6 +34,8 @@ internal sealed class FloatMenuOptionTypesTests
         _drawnLabel = null;
         _checks.Clear();
         _sounds.Clear();
+        _borders.Clear();
+        _isDrawingDivider = false;
         foreach (var type in new[] { typeof(FloatMenuOption), typeof(AlignedFloatMenuOption) })
         {
             Hook(
@@ -223,30 +227,85 @@ internal sealed class FloatMenuOptionTypesTests
     }
 
     // Regression guard: the corners of the border were squeezed into the low divider, which left no
-    // border at its sides.
+    // border at its sides. Cutting off two larger borders instead left a gap between them at some UI
+    // scales.
     [Test]
-    public IEnumerator TheBorderOfADividerIsDrawnAtItsFullSize()
+    public IEnumerator TheBorderOfADividerIsNeitherSqueezedNorCutOff()
     {
         Hook(
             AccessTools.Method(
-                typeof(Widgets),
-                nameof(Widgets.DrawAtlas),
-                [typeof(Rect), typeof(Texture2D), typeof(bool)]
+                typeof(GUI),
+                nameof(GUI.DrawTextureWithTexCoords),
+                [typeof(Rect), typeof(Texture), typeof(Rect)]
             )!,
             prefix: nameof(RecordBorder)
         );
-        var menu = Open(new FloatMenuDivider(), new FloatMenuDivider("Title"));
-        _borders.Clear();
+        Hook(
+            AccessTools.DeclaredMethod(typeof(FloatMenuDivider), nameof(FloatMenuDivider.DoGUI))!,
+            prefix: nameof(StartDivider),
+            postfix: nameof(EndDivider)
+        );
+        _ = Open(Option("First"), new FloatMenuDivider(), Option("Second"));
         yield return WaitForRepaint();
 
-        Expect.IsTrue(menu.IsOpen);
         Expect.GreaterThan(_borders.Count, 0);
-        foreach (var border in _borders)
+        foreach (var (part, uv) in _borders)
         {
             Expect.IsTrue(
-                border.height >= TexUI.FloatMenuOptionBG.width / 2f,
-                $"Room for the corners above each other in {border}"
+                part.height >= (uv.height * TexUI.FloatMenuOptionBG.height) - 0.01f,
+                $"Not squeezed: {uv} in {part}"
             );
+        }
+        foreach (var column in _borders.GroupBy(border => border.Part.x))
+        {
+            ExpectJoined(
+                [.. column.Select(border => border.Part).OrderBy(part => part.y)],
+                _dividerRect,
+                tolerance: 1f
+            );
+        }
+    }
+
+    [TestCase(1f)]
+    [TestCase(1.25f)]
+    [TestCase(1.5f)]
+    [TestCase(1.75f)]
+    [TestCase(2f)]
+    public static void ThePartsOfTheBorderOfADividerMeetBetweenPixels(float scale)
+    {
+        for (var y = 50f; y < 54f; y++)
+        {
+            var rect = new Rect(100f, y, 200f, 9f);
+            var parts = FloatMenuDivider.BorderParts(rect, atlasWidth: 32f, scale);
+
+            Expect.AreEqual(6, parts.Length);
+            foreach (var column in parts.GroupBy(part => part.Rect.x))
+            {
+                ExpectJoined([.. column.Select(part => part.Rect)], rect, tolerance: 1f / scale);
+            }
+            foreach (var edge in parts.SelectMany(p => new[] { p.Rect.y, p.Rect.yMax }))
+            {
+                var pixels = edge * scale;
+                Expect.IsTrue(
+                    Mathf.Abs(pixels - Mathf.Round(pixels)) < 0.01f,
+                    $"{edge} is between two pixels"
+                );
+            }
+        }
+    }
+
+    /// <summary>
+    /// Expects <paramref name="parts"/> to fill the height of <paramref name="whole"/> without gaps
+    /// or overlaps.
+    /// </summary>
+    private static void ExpectJoined(List<Rect> parts, Rect whole, float tolerance)
+    {
+        var message = $"{string.Join(", ", parts)} in {whole}";
+        Expect.IsTrue(Mathf.Abs(parts[0].y - whole.y) <= tolerance, $"Start: {message}");
+        Expect.IsTrue(Mathf.Abs(parts.Last().yMax - whole.yMax) <= tolerance, $"End: {message}");
+        for (var i = 1; i < parts.Count; i++)
+        {
+            Expect.IsTrue(Mathf.Abs(parts[i].y - parts[i - 1].yMax) < 0.01f, $"Joined: {message}");
         }
     }
 
@@ -366,13 +425,29 @@ internal sealed class FloatMenuOptionTypesTests
         }
     }
 
-    private static void RecordBorder(Rect rect, Texture2D atlas)
+    /// <summary>Starts anew, so that only the parts drawn last are recorded.</summary>
+    private static void StartDivider(Rect rect)
     {
-        if (atlas == TexUI.FloatMenuOptionBG)
+        if (Event.current.type == EventType.Repaint)
         {
-            _borders.Add(rect);
+            _isDrawingDivider = true;
+            _borders.Clear();
+            _dividerRect = OnScreen(rect);
         }
     }
+
+    private static void EndDivider() => _isDrawingDivider = false;
+
+    private static void RecordBorder(Rect position, Texture image, Rect texCoords)
+    {
+        if (_isDrawingDivider && image == TexUI.FloatMenuOptionBG)
+        {
+            _borders.Add((OnScreen(position), texCoords));
+        }
+    }
+
+    private static Rect OnScreen(Rect rect) =>
+        new(GUIUtility.GUIToScreenPoint(rect.position), rect.size);
 
     private static void RecordCheck(Texture image)
     {

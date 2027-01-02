@@ -141,6 +141,7 @@ internal sealed class VersionMismatchDialog : Window
 
     public override void DoWindowContents(Rect inRect)
     {
+        using var font = GUIScope.Font(GameFont.Small);
         var footerRect = new Rect(inRect.x, inRect.yMax - FooterHeight, inRect.width, FooterHeight);
         DoFooter(footerRect);
 

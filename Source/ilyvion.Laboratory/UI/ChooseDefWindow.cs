@@ -1,5 +1,5 @@
 // ChooseDefWindow.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory.Extensions;
 
@@ -61,6 +61,7 @@ internal sealed class ChooseDefWindow : Window
 
     public override void DoWindowContents(Rect inRect)
     {
+        using var font = GUIScope.Font(GameFont.Small);
         using (GUIScope.Font(GameFont.Medium))
         {
             Widgets.Label(inRect.TakeTopPart(TitleHeight), _title);

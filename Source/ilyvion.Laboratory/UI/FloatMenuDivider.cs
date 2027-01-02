@@ -99,25 +99,72 @@ public sealed class FloatMenuDivider(
     }
 
     /// <summary>
-    /// Draws the border of an option as the upper and the lower end of one that is high enough for the
-    /// corners of the texture, which lose their lines when they are made smaller.
+    /// Draws the border of an option. In one that is too low for the corners of the texture, the game
+    /// makes them smaller, which loses their lines.
     /// </summary>
     private static void DrawBorder(Rect rect)
     {
         var atlas = TexUI.FloatMenuOptionBG;
-        var fullHeight = Mathf.Max(rect.height, atlas.width / 2f);
-        var upperHeight = Mathf.Ceil(rect.height / 2f);
-        var lowerHeight = rect.height - upperHeight;
-        using (GUIScope.WidgetGroup(rect with { height = upperHeight }))
+        if (rect.height >= atlas.width / 2f)
         {
-            Widgets.DrawAtlas(new Rect(0f, 0f, rect.width, fullHeight), atlas);
+            Widgets.DrawAtlas(rect, atlas);
         }
-        using (GUIScope.WidgetGroup(rect with { yMin = rect.y + upperHeight }))
+        else if (Event.current.type == EventType.Repaint)
         {
-            Widgets.DrawAtlas(
-                new Rect(0f, lowerHeight - fullHeight, rect.width, fullHeight),
-                atlas
+            foreach (var (part, uv) in BorderParts(rect, atlas.width, Prefs.UIScale))
+            {
+                Widgets.DrawTexturePart(part, uv, atlas);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The parts of the border of an option that is too low for the texture's corners: the outer ends
+    /// of the corners at their full size, and what is between them. The coordinates in the texture
+    /// are from the top, as in <see cref="Widgets.DrawTexturePart"/>.
+    /// </summary>
+    /// <param name="rect">The option.</param>
+    /// <param name="atlasWidth">The width of the texture, a quarter of which is a corner.</param>
+    /// <param name="scale">The UI scale. All edges are between two pixels of the screen.</param>
+    internal static (Rect Rect, Rect Uv)[] BorderParts(Rect rect, float atlasWidth, float scale)
+    {
+        var x = Floor(Mathf.Round(rect.x));
+        var right = Ceil(Mathf.Round(rect.x) + Mathf.Round(rect.width));
+        var y = Floor(Mathf.Round(rect.y));
+        var bottom = Ceil(Mathf.Round(rect.y) + Mathf.Round(rect.height));
+        var middle = Ceil((y + bottom) / 2f);
+
+        var corner = Ceil(atlasWidth / 4f);
+        var cornerWidth = Mathf.Min(corner, (right - x) / 2f);
+        var upperUv = 0.25f * (middle - y) / corner;
+        var lowerUv = 0.25f * (bottom - middle) / corner;
+
+        var parts = new (Rect Rect, Rect Uv)[6];
+        AddColumn(0, x, x + cornerWidth, 0f, 0.25f);
+        AddColumn(2, x + cornerWidth, right - cornerWidth, 0.25f, 0.75f);
+        AddColumn(4, right - cornerWidth, right, 0.75f, 1f);
+        return parts;
+
+        void AddColumn(int index, float left, float end, float leftUv, float endUv)
+        {
+            parts[index] = (
+                Rect.MinMaxRect(left, y, end, middle),
+                Rect.MinMaxRect(leftUv, 0f, endUv, upperUv)
             );
+            parts[index + 1] = (
+                Rect.MinMaxRect(left, middle, end, bottom),
+                Rect.MinMaxRect(leftUv, 1f - lowerUv, endUv, 1f)
+            );
+        }
+
+        float Floor(float value)
+        {
+            return Mathf.Floor(value * scale) / scale;
+        }
+
+        float Ceil(float value)
+        {
+            return Mathf.Ceil(value * scale) / scale;
         }
     }
 

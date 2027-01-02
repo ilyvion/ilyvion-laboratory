@@ -1,6 +1,6 @@
 // Dialog_ColorPicker.cs
 // Copyright (c) 2018-2021 Karel Kroeze
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 // Adapted from https://github.com/fluffy-mods/ColourPicker, see LICENSE in this folder.
 
 using ilyvion.Laboratory.Extensions;
@@ -190,6 +190,7 @@ internal sealed class Dialog_ColorPicker : Window
 
     public override void DoWindowContents(Rect inRect)
     {
+        using var font = GUIScope.Font(GameFont.Small);
         CreateTextures();
 
         var squareRect = new Rect(inRect.x, inRect.y, PickerSize, PickerSize);

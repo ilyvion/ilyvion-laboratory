@@ -43,7 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The dev mode debug action 'List coroutines' marks callbacks that wait to be run once with TickCallbacks.RunAfter as delayed calls, and says that they wait for the delay to end. Before, they looked like coroutines.
 - In a SearchableFloatMenu with more than 60 options, the text stayed tiny when the search left only a few. It now gets its normal size when 60 or fewer options are left.
 - On RimWorld 1.6 and earlier, errors in code that mods run with ilyvion's Laboratory often had no stack trace in the log, and the mod health report lost it when an error happened again. Both only said 'Duplicate stacktrace, see ref for original'.
-- All text in the mod health window could be tiny while another window was open.
+- Text in all of the mod's windows could be tiny while another window was open.
 
 ## [0.39.0] - 2026-12-30
 
