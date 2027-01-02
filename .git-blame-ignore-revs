@@ -1,0 +1,17 @@
+# Adds a missing space after a comma
+be2c7a05eef7b0007331f23f93bb52a740a6db0c
+
+# Formats the code with csharpier
+4ab8dbd64f13702ef696b98781dff048adb8dc0c
+
+# Fixes lint warnings, such as with expression bodies, var and auto-properties
+3edc48dc963b730685e96c012fab26f7e727c749
+
+# Gives a method an expression body to fix a lint warning
+1f26884615fb7ab3dfde4de6a9593ecfeb588a5a
+
+# Tidies string interpolation in log calls without changing the text
+ce156e27c6da56c843354ba0405c56bd47e6c949
+
+# Adds filename and copyright lines to the source files
+704257acc317419cf44c5472afc4c821bff9d65c
