@@ -1,5 +1,5 @@
 // SampleModderTools.cs
-// Copyright (c) 2026 Alexander Krivács Schrøder
+// Copyright (c) 2026–2027 Alexander Krivács Schrøder
 
 using ilyvion.Laboratory.Extensions;
 using RimBridgeServer.Sdk;
@@ -277,7 +277,11 @@ public sealed class SampleModderTools
     {
         var point = new UnityEngine.Vector2(x, y);
         new Debouncer(
-            () => MouseInput.Send(UnityEngine.EventType.MouseDown, 0, point),
+            () =>
+            {
+                Log.Message("[BridgeTools] clicking");
+                MouseInput.Send(UnityEngine.EventType.MouseDown, 0, point);
+            },
             delaySeconds: 2f
         ).Request();
         new Debouncer(

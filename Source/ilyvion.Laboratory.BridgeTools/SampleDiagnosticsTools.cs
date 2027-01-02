@@ -159,7 +159,16 @@ public sealed class SampleDiagnosticsTools
         )]
             int options = 40,
         [ToolParameter(Description = "Whether the search field has the focus at once.")]
-            bool focusSearch = true
+            bool focusSearch = true,
+        [ToolParameter(
+            Description = "Text after the number of each numbered option, to make the menu wider."
+        )]
+            string suffix = "",
+        [ToolParameter(
+            Description = "How many of the first numbered options end with ' match', for a search "
+                + "that finds that many."
+        )]
+            int matching = 0
     )
     {
         static FloatMenuOption Option(string label)
@@ -169,7 +178,9 @@ public sealed class SampleDiagnosticsTools
 
         var menu = new SearchableFloatMenu([
             new FloatSubMenu("A submenu", [Option("Hidden treasure"), Option("Something else")]),
-            .. Enumerable.Range(1, options).Select(i => Option($"Option number {i}")),
+            .. Enumerable
+                .Range(1, options)
+                .Select(i => Option($"Option number {i}{suffix}{(i <= matching ? " match" : "")}")),
         ])
         {
             FocusSearchOnOpen = focusSearch,
